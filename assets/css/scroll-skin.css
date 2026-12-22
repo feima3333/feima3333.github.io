@@ -1,15 +1,4 @@
 /* Archive controls and shared homepage seal. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
 .skin-stage {
   position: relative;
   flex: 1;
@@ -110,6 +99,14 @@ body[data-skin="scroll"] .skin-paper:focus-visible {
   outline: 2px solid #d5984d;
   outline-offset: 4px;
 }
+/* The paper is masked, so its ring has to sit inside the box. */
+body[data-skin="scroll"] .skin-paper:focus-visible {
+  outline-color: #742812;
+  outline-offset: -3px;
+}
+body[data-skin="scroll"] .skin-paper.is-quiet:focus-visible {
+  outline: none;
+}
 body.archive-entering,
 body[data-skin="scroll"] {
   overflow: hidden;
@@ -131,14 +128,24 @@ body[data-skin="scroll"] .skin-paper {
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #70462060 transparent;
-  scroll-padding-top: 16px;
-  padding: 1.3em 4% 2em;
+  scroll-padding-block: 7%;
+  padding: 1.3em clamp(12px, 4%, 48px) 2em;
   color: #392315;
   font:
-    425 clamp(16px, 1.42vw, 21px)/1.52 "Yu Text",
+    425 clamp(16px, 1.42vw, 23px)/1.52 "Yu Text",
     Georgia,
     serif;
-  mask-image: linear-gradient(transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(
+    transparent,
+    #000 18px,
+    #000 calc(100% - 28px),
+    transparent
+  );
+}
+/* A comfortable measure, however wide the sheet is. */
+body[data-skin="scroll"] .skin-paper > section {
+  max-width: 35em;
+  margin-inline: auto;
 }
 body[data-skin="scroll"] .band {
   background: transparent;
@@ -166,7 +173,7 @@ body[data-skin="scroll"] .profile__name {
   margin: 0.1em 0;
   color: #392315;
   font:
-    600 clamp(24px, 3.05vw, 45px)/1.2 Cinzel,
+    600 clamp(24px, 3.05vw, 50px)/1.2 Cinzel,
     serif;
   letter-spacing: 0.01em;
 }
@@ -182,7 +189,7 @@ body[data-skin="scroll"] .profile__contact,
 body[data-skin="scroll"] .paper__links {
   display: flex;
   justify-content: center;
-  gap: 1.2em;
+  gap: 0 1.2em;
   flex-wrap: wrap;
   font-size: 0.91em;
   margin: 1em 0 2em;
@@ -217,11 +224,12 @@ body[data-skin="scroll"] .profile__question,
 body[data-skin="scroll"] .paper__title {
   color: #392315;
   font:
-    500 clamp(23px, 2.45vw, 35px)/1.13 "EB Garamond",
+    500 clamp(23px, 2.45vw, 39px)/1.13 "EB Garamond",
     Georgia,
     serif;
   margin: 0.36em 0;
   text-wrap: balance;
+  overflow-wrap: break-word;
 }
 body[data-skin="scroll"] .paper {
   padding: 0;
@@ -233,14 +241,25 @@ body[data-skin="scroll"] p {
   font: inherit;
 }
 body[data-skin="scroll"] a {
+  scroll-margin-top: 0;
   color: #742812;
   text-underline-offset: 4px;
 }
 body[data-skin="scroll"] .background {
   padding-top: 0;
 }
+/* Headings sit closer to their own section than to the previous one. */
+body[data-skin="scroll"] .duo__title {
+  margin: 2em 0 0.5em;
+  padding-bottom: 0;
+}
 body[data-skin="scroll"] .duo__list {
-  margin: 0.6em 0 1em;
+  gap: 0.35em;
+  margin: 0.3em 0 0;
+  font-size: 1em;
+}
+body[data-skin="scroll"] .edu__detail .muted {
+  font-size: 0.9em;
 }
 @media (max-width: 745px) {
   #archive-skip,
@@ -315,7 +334,8 @@ body[data-skin="scroll"] .profile__contact {
 #archive-close:hover span {
   background: #49321f;
 }
-.skin-seal[aria-busy="true"] .skin-seal__label {
+.skin-seal[aria-busy="true"] .skin-seal__label,
+.skin-seal.is-failed .skin-seal__label {
   display: block;
   opacity: 1;
   transform: translate(0, -50%);
@@ -323,4 +343,30 @@ body[data-skin="scroll"] .profile__contact {
   white-space: normal;
   text-align: left;
   line-height: 1.2;
+}
+
+@media (max-width: 480px) {
+  body[data-skin="scroll"] .paper__meta:after {
+    display: none;
+  }
+}
+
+/* Print the text of an open archive as an ordinary page. */
+@media print {
+  #archive-canvas,
+  #archive-skip,
+  #archive-close {
+    display: none !important;
+  }
+  body {
+    overflow: visible !important;
+  }
+  body[data-skin="scroll"] .skin-paper {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    mask-image: none !important;
+    outline: none !important;
+  }
 }

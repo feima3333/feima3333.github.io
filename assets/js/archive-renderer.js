@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   let prepared = false;
-  window.createArchiveRenderer = function (canvas, images, variant) {
+  window.createArchiveRenderer = function (canvas, images, variant, size) {
     const g = canvas.getContext("2d"),
       pi = Math.PI;
     const kind = ["A", "B", "C"].includes(variant) ? variant : "C";
@@ -36,15 +36,16 @@
       delay: i < 26 ? 0 : rand() * 0.065,
     }));
     let settled = false;
-    function resize() {
+    // `still` allows a sharper bitmap once nothing moves any more.
+    function resize(still) {
       settled = false;
-      const box = canvas.getBoundingClientRect();
+      const box = size || canvas.getBoundingClientRect();
       W = box.width;
       H = box.height;
       D = Math.min(
         window.devicePixelRatio || 1,
-        1.75,
-        2000 / Math.max(W, H, 1),
+        still ? 2 : 1.75,
+        (still ? 3840 : 2000) / Math.max(W, H, 1),
       );
       canvas.width = Math.max(1, Math.round(W * D));
       canvas.height = Math.max(1, Math.round(H * D));
@@ -52,7 +53,7 @@
       X = W / 2;
       Y = H / 2;
       U = Math.min(W, H);
-      sw = Math.min(W * 0.985, H * 1.62);
+      sw = Math.min(W * 0.985, H * 1.44);
       sh = H * 0.96;
       edge = sw * { C: 0.136, A: 0.122, B: 0.096 }[kind];
       const f = document.createElement("canvas");
@@ -83,6 +84,32 @@
             c.restore();
           }
           c.drawImage(im, 0, 423, 1536, 601, 0, hi, f.width, f.height - hi);
+          // Feather both joins so the repeated middle has no hard edge.
+          const feather = function (sy, rows, y, fadeIn) {
+            const strip = document.createElement("canvas");
+            strip.width = f.width;
+            strip.height = Math.max(1, Math.round((f.width * rows) / 1536));
+            const s = strip.getContext("2d");
+            s.imageSmoothingQuality = "high";
+            s.drawImage(im, 0, sy, 1536, rows, 0, 0, strip.width, strip.height);
+            const mask = s.createLinearGradient(0, 0, 0, strip.height);
+            mask.addColorStop(fadeIn ? 1 : 0, "#000");
+            mask.addColorStop(fadeIn ? 0 : 1, "#0000");
+            s.globalCompositeOperation = "destination-in";
+            s.fillStyle = mask;
+            s.fillRect(0, 0, strip.width, strip.height);
+            // The paper is slightly translucent, so fade the base out as the strip fades in.
+            c.save();
+            c.translate(0, fadeIn ? y - strip.height : y);
+            c.globalCompositeOperation = "destination-out";
+            c.fillStyle = mask;
+            c.fillRect(0, 0, strip.width, strip.height);
+            c.globalCompositeOperation = "lighter";
+            c.drawImage(strip, 0, 0);
+            c.restore();
+          };
+          feather(396, 34, lo, false);
+          feather(379, 44, hi, true);
         } else {
           c.drawImage(im, 0, 0, 1536, 305, 0, 0, f.width, y);
           for (let i = 0; i < n; i++) {

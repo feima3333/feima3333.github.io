@@ -54,6 +54,22 @@
     wire();
   }
 
+  // Follow a change made on another page (Back from cache) or in another tab.
+  function sync() {
+    try {
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) apply(saved === "dark" ? "dark" : "light");
+    } catch (e) {
+      /* ignore (private mode, etc.) */
+    }
+  }
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) sync();
+  });
+  window.addEventListener("storage", function (event) {
+    if (event.key === STORAGE_KEY) sync();
+  });
+
   // Expose for potential reuse on other pages.
   window.yyTheme = { apply: apply, toggle: toggle, current: function () { return current; } };
 })();

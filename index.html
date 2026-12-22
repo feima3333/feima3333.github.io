@@ -7,7 +7,9 @@
   <meta name="description" content="Yimiao Yu is a data science master's student at NYU working on the science of deep learning: inductive and implicit bias, and what pre-training leaves in a network.">
   <meta name="google-site-verification" content="q0DLfMB_cdQuvx9QyltHyKvF-im-wIfEzF6Br3nb9IU">
 
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 
   <link rel="preload" href="assets/fonts/text.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/garamond.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,10 +19,10 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css">
-  <link rel="stylesheet" href="assets/css/style.css">
-  <link rel="stylesheet" href="assets/css/scroll-skin.css?v=3">
+  <script defer src="assets/js/theme.js?v=5"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=5">
+  <link rel="stylesheet" href="assets/css/style.css?v=5">
+  <link rel="stylesheet" href="assets/css/scroll-skin.css?v=5">
 </head>
 <body data-skin="standard">
   <canvas id="archive-canvas" aria-hidden="true"></canvas>
@@ -39,15 +41,15 @@
           <a class="nav__link" href="assets/files/Yimiao_Yu_CV.pdf">CV</a>
           <a class="nav__link" href="blog/">Blog</a>
         </div>
-        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">
+        <button class="theme-toggle" type="button" data-theme-toggle>
           <span class="theme-toggle__dot" aria-hidden="true"></span>
-          <span data-theme-label>Dark</span>
+          <span data-theme-label>Dark</span><span class="sr-only"> theme</span>
         </button>
       </div>
     </nav>
 
     <main class="skin-stage" data-skin-stage>
-      <div class="skin-paper" data-skin-paper data-shared-content tabindex="0" aria-label="Yimiao Yu, research and biography">
+      <div class="skin-paper" data-skin-paper data-shared-content>
       <!-- ══ PROFILE AND FEATURED RESEARCH ══ -->
       <section class="band band--hero" id="about" aria-labelledby="about-label">
         <div class="wrap hero hero--profile">
@@ -133,7 +135,7 @@
     <!-- ══ FOOTER ══ -->
     <footer class="footer">
       <div class="wrap skin-footer">
-        <button class="skin-seal" type="button" data-skin-toggle aria-pressed="false" aria-label="Open archive view">
+        <button class="skin-seal" type="button" data-skin-toggle aria-label="Open archive view">
           <span class="skin-seal__mark" aria-hidden="true">⁂</span>
           <span class="skin-seal__label" data-skin-label>Open archive</span>
         </button>
@@ -150,6 +152,6 @@
     </footer>
 
   </div>
-  <script src="assets/js/skin-switch.js?v=4"></script>
+  <script src="assets/js/skin-switch.js?v=5"></script>
 </body>
 </html>

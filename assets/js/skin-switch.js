@@ -36,6 +36,10 @@
   let frame = 0;
   let started = null;
   let previous = null;
+  let warmed = false;
+  let failTimer = 0;
+  let sharpenTimer = 0;
+  let leaving = false;
   let audioContext = null;
   let audioBytes = null;
   let audioBuffer = null;
@@ -159,15 +163,42 @@
     if (element) element.focus({ preventScroll: true });
   }
 
+  function urlIsOpen() {
+    return new URL(window.location.href).searchParams.get("skin") === "scroll";
+  }
+
+  // Opening from the seal adds a history entry, so Back closes the scroll.
+  // A direct link is already on its own entry.
   function setUrl(open) {
     try {
       const url = new URL(window.location.href);
       if (open) url.searchParams.set("skin", "scroll");
       else url.searchParams.delete("skin");
-      window.history.replaceState(window.history.state, "", url.href);
+      if (open && !urlIsOpen()) {
+        // The open archive collapses the page. Do not let the browser record that position.
+        // Keep it on the homepage entry instead, for a return after a full reload.
+        window.history.replaceState({ archiveY: window.scrollY }, "");
+        window.history.scrollRestoration = "manual";
+        window.history.pushState({ archive: true }, "", url.href);
+      } else if (url.href !== window.location.href) {
+        window.history.replaceState(null, "", url.href);
+      }
     } catch (_) {
       // The view remains usable if history is unavailable for a local file.
     }
+  }
+
+  function entryIsOurs() {
+    const entry = window.history.state;
+    return Boolean(entry && entry.archive && urlIsOpen());
+  }
+
+  function releaseScrollRestoration() {
+    window.requestAnimationFrame(function () {
+      try {
+        if (state === "standard") window.history.scrollRestoration = "auto";
+      } catch (_) {}
+    });
   }
 
   function announce(message) {
@@ -189,7 +220,7 @@
         if (ok && typeof window.createArchiveRenderer === "function") resolve();
         else reject(new Error("Archive renderer unavailable"));
       }
-      script.src = "assets/js/archive-renderer.js";
+      script.src = "assets/js/archive-renderer.js?v=5";
       script.onload = function () {
         done(true);
       };
@@ -208,13 +239,34 @@
     // Avoid a typeface change while the ink is fading in.
     if (document.fonts)
       document.fonts.load("600 24px Cinzel").catch(function () {});
-    loadRenderer().catch(function () {});
-    loadImage(selectedVariant()).catch(function () {});
-    if (!motion.matches) loadImage("sword").catch(function () {});
+    const loads = [loadRenderer(), loadImage(selectedVariant())];
+    if (!motion.matches) loads.push(loadImage("sword"));
+    return Promise.all(loads);
+  }
+
+  // Draw one tiny off-screen sample while the pointer is still travelling to the seal.
+  // The first real frame then has no artwork left to upload.
+  function warmCanvas(images) {
+    if (warmed || state !== "standard" || !images[2]) return;
+    warmed = true;
+    try {
+      const sample = window.createArchiveRenderer(
+        document.createElement("canvas"),
+        { paper: images[1], sword: images[2] },
+        selectedVariant(),
+        { width: window.innerWidth, height: window.innerHeight },
+      );
+      sample.resize();
+      sample.destroy();
+    } catch (_) {
+      // Opening still works without the warmup.
+    }
   }
 
   function warmIntent() {
-    warmRenderer();
+    warmRenderer()
+      .then(warmCanvas)
+      .catch(function () {});
     if (ARCHIVE_CONFIG.sound && !motion.matches && !document.hidden)
       loadAudioBytes().catch(function () {});
   }
@@ -263,7 +315,7 @@
 
   function fit() {
     if (!renderer) return;
-    rect = renderer.resize();
+    rect = renderer.resize(state === "scroll");
     positionPaper();
   }
 
@@ -285,6 +337,7 @@
       paper.style.opacity = String(smoothstep(2.1, 2.83, t));
       if (body.dataset.skin !== "scroll") {
         body.dataset.skin = "scroll";
+        body.style.removeProperty("padding-right");
         positionPaper();
       }
     }
@@ -294,6 +347,20 @@
     page.removeAttribute("inert");
     toggle.removeAttribute("aria-busy");
     if (label) label.textContent = originalLabel;
+  }
+
+  // Redraw the resting sheet at full resolution after the text has settled.
+  function sharpen() {
+    window.clearTimeout(sharpenTimer);
+    sharpenTimer = window.setTimeout(function () {
+      if (state !== "scroll" || !renderer) return;
+      try {
+        fit();
+        renderer.draw(END);
+      } catch (error) {
+        fail(error);
+      }
+    }, 120);
   }
 
   function finish() {
@@ -311,27 +378,47 @@
     paper.style.opacity = "";
     paper.scrollTop = 0;
     releasePage();
-    setUrl(true);
     announce("Archive opened. Use the arrow keys or scroll to read.");
+    paper.tabIndex = 0;
+    paper.setAttribute("role", "region");
+    paper.setAttribute("aria-label", "Yimiao Yu, research and biography");
+    paper.classList.add("is-quiet"); // No focus ring until a key is used.
     focus(paper);
+    sharpen();
+  }
+
+  function clearFailure() {
+    window.clearTimeout(failTimer);
+    if (!toggle.classList.contains("is-failed")) return;
+    toggle.classList.remove("is-failed");
+    if (label) label.textContent = originalLabel;
   }
 
   function fail(error) {
     console.warn("Archive could not be opened.", error);
     const restore = previous;
     reset();
-    setUrl(false);
+    if (entryIsOurs()) window.history.back();
+    else {
+      setUrl(false);
+      releaseScrollRestoration();
+    }
     if (restore) {
       window.scrollTo(restore.x, restore.y);
       focus(restore.focus);
     }
     announce("Archive unavailable. Standard view remains open.");
+    if (!label) return;
+    label.textContent = "Archive unavailable";
+    toggle.classList.add("is-failed");
+    failTimer = window.setTimeout(clearFailure, 4000);
   }
 
   function reset() {
     ++request;
     stopAudio();
     window.cancelAnimationFrame(frame);
+    window.clearTimeout(sharpenTimer);
     if (renderer) {
       renderer.destroy();
       renderer = null;
@@ -339,9 +426,15 @@
     }
     rect = null;
     state = "standard";
+    leaving = false;
     started = null;
     body.dataset.skin = "standard";
     body.classList.remove("archive-entering");
+    body.style.removeProperty("padding-right");
+    ["tabindex", "role", "aria-label"].forEach(function (name) {
+      paper.removeAttribute(name);
+    });
+    paper.classList.remove("is-quiet");
     ["left", "top", "width", "height", "opacity"].forEach(function (key) {
       paper.style.removeProperty(key);
     });
@@ -365,8 +458,9 @@
     }
   }
 
-  async function enter() {
+  async function enter(instant) {
     if (state !== "standard") return;
+    clearFailure();
     state = "loading";
     const id = ++request;
     previous = {
@@ -379,26 +473,25 @@
     };
     toggle.setAttribute("aria-busy", "true");
     if (label) label.textContent = "Opening…";
+    announce("Opening archive.");
     try {
-      warmRenderer();
       const variant = selectedVariant();
-      const images = await Promise.all([
-        loadRenderer(),
-        loadImage(variant),
-        motion.matches ? Promise.resolve(null) : loadImage("sword"),
-      ]);
+      const images = await warmRenderer();
       if (id !== request) return;
       state = "entering";
+      // Keep the page still when its scrollbar disappears.
+      const gutter = window.innerWidth - document.documentElement.clientWidth;
+      if (gutter > 0) body.style.paddingRight = gutter + "px";
       body.classList.add("archive-entering");
       page.setAttribute("inert", "");
       renderer = window.createArchiveRenderer(
         canvas,
-        { paper: images[1], sword: motion.matches ? null : images[2] },
+        { paper: images[1], sword: motion.matches ? null : images[2] || null },
         variant,
       );
       fit();
-      announce("Opening archive.");
-      if (motion.matches) {
+      setUrl(true);
+      if (motion.matches || instant === true) {
         finish();
         return;
       }
@@ -410,17 +503,29 @@
     }
   }
 
+  // Close and Escape step back over the entry that opening added.
   function leave() {
+    if (state !== "scroll" || leaving) return;
+    if (entryIsOurs()) {
+      leaving = true; // A double click must not step back twice.
+      window.history.back();
+    } else closeView();
+  }
+
+  function closeView() {
     const restore = previous;
+    const entry = window.history.state;
     reset();
     setUrl(false);
     announce("Standard view opened.");
     if (restore) {
-      window.scrollTo(restore.x, restore.y);
+      const saved = entry && entry.archiveY;
+      window.scrollTo(restore.x, Number.isFinite(saved) ? saved : restore.y);
       focus(
         restore.focus && restore.focus.isConnected ? restore.focus : toggle,
       );
     } else focus(toggle);
+    releaseScrollRestoration();
   }
 
   toggle.addEventListener("pointerenter", warmIntent);
@@ -432,6 +537,7 @@
   skip.addEventListener("click", finish);
   close.addEventListener("click", leave);
   document.addEventListener("keydown", function (event) {
+    if (state === "scroll") paper.classList.remove("is-quiet");
     if (event.key !== "Escape") return;
     if (state === "entering") {
       event.preventDefault();
@@ -442,8 +548,38 @@
     } else if (state === "loading") {
       reset();
       setUrl(false);
+      announce("Opening cancelled.");
       focus(toggle);
     }
+  });
+  window.addEventListener("popstate", function () {
+    if (urlIsOpen()) enter(true);
+    else if (state !== "standard") closeView();
+    else releaseScrollRestoration();
+  });
+  // The rollers and backdrop are outside the text, but should still scroll it.
+  document.addEventListener(
+    "wheel",
+    function (event) {
+      if (state !== "scroll" || event.ctrlKey || paper.contains(event.target))
+        return;
+      const unit =
+        event.deltaMode === 1
+          ? 16
+          : event.deltaMode === 2
+            ? paper.clientHeight
+            : 1;
+      paper.scrollTop += event.deltaY * unit;
+    },
+    { passive: true },
+  );
+  document.addEventListener("pointerup", function (event) {
+    if (
+      state === "scroll" &&
+      !paper.contains(event.target) &&
+      !close.contains(event.target)
+    )
+      focus(paper);
   });
   window.addEventListener("resize", function () {
     if (!renderer) return;
@@ -477,6 +613,5 @@
     else if (state === "loading") reset();
   });
 
-  if (new URL(window.location.href).searchParams.get("skin") === "scroll")
-    enter();
+  if (urlIsOpen()) enter();
 })();
