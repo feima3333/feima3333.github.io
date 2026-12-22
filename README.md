@@ -43,6 +43,6 @@ Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside 
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=6`. Raise it on every page, in the two script URLs inside `skin-switch.js`, and in the import at the top of `archive-3d.js`, whenever one of those files changes. The three.js import at the top of `scroll3d.js` has its own version. Change that one only when the bundle is rebuilt.
+Local CSS and JavaScript URLs carry a shared version such as `?v=7`. Raise it on every page, in the two script URLs inside `skin-switch.js`, and in the import at the top of `archive-3d.js`, whenever one of those files changes. The three.js import at the top of `scroll3d.js` has its own version. Change that one only when the bundle is rebuilt.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.

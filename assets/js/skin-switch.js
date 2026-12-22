@@ -227,7 +227,7 @@
         if (ok && typeof window.createArchiveRenderer === "function") resolve();
         else reject(new Error("Archive renderer unavailable"));
       }
-      script.src = "assets/js/archive-renderer.js?v=6";
+      script.src = "assets/js/archive-renderer.js?v=7";
       script.onload = function () {
         done(true);
       };
@@ -293,7 +293,7 @@
         flat = true;
         return Promise.resolve(null);
       }
-      const load = import("./archive-3d.js?v=6")
+      const load = import("./archive-3d.js?v=7")
         .then(function (module) {
           if (flat) return null; // Too late, the canvas version is already in use.
           return module.createArchive3D({
@@ -694,6 +694,43 @@
     releaseScrollRestoration();
   }
 
+  // A phone has no hover, so get ready while the seal is coming into view:
+  // first the files, then the scene once the seal itself is on screen.
+  function warmOnApproach() {
+    const saver = navigator.connection && navigator.connection.saveData;
+    if (
+      saver ||
+      !window.matchMedia("(hover: none)").matches ||
+      !("IntersectionObserver" in window)
+    )
+      return;
+    const idle = window.requestIdleCallback || window.setTimeout;
+    const near = new IntersectionObserver(
+      function (entries) {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        near.disconnect();
+        if (flat || !hasGpu()) return;
+        import("./archive-3d.js?v=7").catch(function () {});
+        if (ARCHIVE_CONFIG.sound && !motion.matches)
+          loadAudioBytes().catch(function () {});
+      },
+      { rootMargin: "60% 0px" },
+    );
+    let timer = 0;
+    const seen = new IntersectionObserver(function (entries) {
+      window.clearTimeout(timer);
+      if (!entries[entries.length - 1].isIntersecting) return;
+      timer = window.setTimeout(function () {
+        seen.disconnect();
+        idle(function () {
+          if (state === "standard") loadStage();
+        });
+      }, 250);
+    });
+    near.observe(toggle);
+    seen.observe(toggle);
+  }
+
   toggle.addEventListener("pointerenter", warmIntent);
   toggle.addEventListener("focus", warmIntent);
   toggle.addEventListener("click", function (event) {
@@ -781,6 +818,7 @@
     else if (state === "loading") reset();
   });
 
+  warmOnApproach();
   if (urlIsOpen()) {
     // Coming back from another page returns to the text without a second opening.
     const visit = performance.getEntriesByType("navigation")[0];
