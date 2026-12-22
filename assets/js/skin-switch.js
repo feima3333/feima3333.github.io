@@ -8,7 +8,7 @@
     sound: true,
     volume: 0.65,
   });
-  const ARCHIVE_AUDIO_URL = "assets/audio/unseal.mp3";
+  const ARCHIVE_AUDIO_URL = "assets/audio/unseal.mp3?v=steel1";
   const END = 3.1;
   const speed =
     Number.isFinite(ARCHIVE_CONFIG.speed) && ARCHIVE_CONFIG.speed > 0
