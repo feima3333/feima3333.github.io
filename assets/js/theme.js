@@ -1,6 +1,5 @@
 /* theme.js — letterpress site theme toggle.
- * Loaded in <head> WITHOUT defer so the stored theme is applied
- * to <html> before first paint (no flash of wrong theme).
+ * The page sets the initial theme before the first paint.
  * State: "light" | "dark", persisted to localStorage key "yy-theme", default "light".
  */
 (function () {
@@ -8,15 +7,6 @@
 
   var STORAGE_KEY = "yy-theme";
   var root = document.documentElement;
-
-  function readStored() {
-    try {
-      var v = localStorage.getItem(STORAGE_KEY);
-      return v === "light" || v === "dark" ? v : null;
-    } catch (e) {
-      return null;
-    }
-  }
 
   function store(theme) {
     try {
@@ -26,9 +16,7 @@
     }
   }
 
-  // Apply as early as possible (script is in <head>, before <body> paints).
-  var current = readStored() || "light";
-  apply(current);
+  var current = root.dataset.theme === "dark" ? "dark" : "light";
 
   function apply(theme) {
     if (theme === "dark") {

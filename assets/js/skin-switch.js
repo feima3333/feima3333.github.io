@@ -1,369 +1,482 @@
 (function () {
   "use strict";
 
-  var body = document.body;
-  var toggle = document.querySelector("[data-skin-toggle]");
-  var label = document.querySelector("[data-skin-label]");
-  var nav = document.querySelector(".nav");
-  var footer = document.querySelector(".footer");
-  var stage = document.querySelector("[data-skin-stage]");
-  var paper = document.querySelector("[data-skin-paper]");
-  var rolls = Array.prototype.slice.call(document.querySelectorAll(".skin-roll"));
-  var sharedContent = document.querySelector("[data-shared-content]");
-  var contentSections = paper ? Array.prototype.slice.call(paper.children) : [];
-  var heading = document.getElementById("about-label");
+  // Choose artwork, playback speed, and optional sound volume here.
+  const ARCHIVE_CONFIG = Object.freeze({
+    variant: "C",
+    speed: 1,
+    sound: true,
+    volume: 0.65,
+  });
+  const ARCHIVE_AUDIO_URL = "assets/audio/unseal.mp3";
+  const END = 3.1;
+  const speed =
+    Number.isFinite(ARCHIVE_CONFIG.speed) && ARCHIVE_CONFIG.speed > 0
+      ? ARCHIVE_CONFIG.speed
+      : 1;
+  const body = document.body;
+  const toggle = document.querySelector("[data-skin-toggle]");
+  const label = document.querySelector("[data-skin-label]");
+  const originalLabel = label ? label.textContent : "";
+  const paper = document.querySelector(".skin-paper");
+  const page = document.querySelector(".page");
+  const canvas = document.getElementById("archive-canvas");
+  const skip = document.getElementById("archive-skip");
+  const close = document.getElementById("archive-close");
+  const status = document.getElementById("archive-status");
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!toggle || !paper || !page || !canvas || !skip || !close) return;
 
-  var entrance = document.querySelector("[data-archive-entrance]");
-  var wash = document.querySelector("[data-archive-wash]");
-  var skip = document.querySelector("[data-archive-skip]");
-  var status = document.querySelector("[data-archive-status]");
-  var caption = document.querySelector("[data-archive-caption]");
-  var scene = entrance && entrance.querySelector(".archive-entrance__scene");
-  var leftSword = document.querySelector('[data-archive-sword="left"]');
-  var rightSword = document.querySelector('[data-archive-sword="right"]');
-  var swords = [leftSword, rightSword].filter(Boolean);
-  var glints = entrance ? Array.prototype.slice.call(entrance.querySelectorAll(".archive-sword__glint")) : [];
-  var halo = document.querySelector("[data-archive-halo]");
-  var dust = entrance ? Array.prototype.slice.call(entrance.querySelectorAll("[data-archive-dust] circle")) : [];
+  let scriptLoad = null;
+  let renderer = null;
+  let rect = null;
+  const imageLoads = new Map();
+  let state = "standard";
+  let request = 0;
+  let frame = 0;
+  let started = null;
+  let previous = null;
+  let audioContext = null;
+  let audioBytes = null;
+  let audioBuffer = null;
+  let audioSession = 0;
+  let audioSource = null;
+  let audioGain = null;
 
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var gsap = window.gsap;
-  var activeTimeline = null;
-  var activeMedia = null;
-  var entranceActive = false;
-
-  if (!toggle || !label || !stage || !paper || !sharedContent || !entrance) return;
-
-  var originalSignature = sharedContent.textContent.replace(/\s+/g, " ").trim();
-
-  function updateSkinState(skin) {
-    var next = skin === "scroll" ? "scroll" : "standard";
-    body.dataset.skin = next;
-    toggle.setAttribute("aria-pressed", String(next === "scroll"));
-    toggle.setAttribute("aria-label", next === "scroll" ? "Return to standard view" : "Open archive view");
-    label.textContent = next === "scroll" ? "Return to standard" : "Open archive";
-
-    var url = new URL(window.location.href);
-    if (next === "scroll") url.searchParams.set("skin", "scroll");
-    else url.searchParams.delete("skin");
-    window.history.replaceState({}, "", url);
-
-    if (sharedContent.textContent.replace(/\s+/g, " ").trim() !== originalSignature) {
-      console.error("Skin switch changed the shared content tree.");
-    }
-  }
-
-  function refreshScrollTriggers(delay) {
-    if (!window.ScrollTrigger) return;
-    window.setTimeout(function () { window.ScrollTrigger.refresh(); }, delay || 0);
-  }
-
-  function focusBiography() {
-    if (!heading) return;
-    try {
-      heading.focus({ preventScroll: true });
-    } catch (error) {
-      heading.focus();
-    }
-  }
-
-  function setPageInert(inert) {
-    [nav, stage, footer].filter(Boolean).forEach(function (element) {
-      if (inert) element.setAttribute("inert", "");
-      else element.removeAttribute("inert");
-    });
-  }
-
-  function clearEntranceStyles() {
-    if (!gsap) return;
-    gsap.set([paper, scene, wash, caption, halo, entrance].filter(Boolean), {
-      clearProps: "opacity,visibility,transform,clipPath,willChange"
-    });
-    gsap.set(rolls.concat(swords, glints, dust, contentSections), {
-      clearProps: "opacity,visibility,transform,willChange"
-    });
-    swords.forEach(function (sword) {
-      sword.removeAttribute("data-svg-origin");
-      sword.removeAttribute("transform");
-      sword.removeAttribute("style");
-    });
-  }
-
-  function finishEntrance(options) {
-    var opts = options || {};
-    entranceActive = false;
-
-    if (activeTimeline) {
-      activeTimeline.eventCallback("onComplete", null);
-      activeTimeline.kill();
-      activeTimeline = null;
-    }
-
-    body.classList.remove("archive-pending", "archive-entering");
-    setPageInert(false);
-
-    if (activeMedia) {
-      var mediaToRevert = activeMedia;
-      activeMedia = null;
-      mediaToRevert.revert();
-    }
-
-    clearEntranceStyles();
-    entrance.setAttribute("aria-hidden", "true");
-    if (status) status.textContent = "Archive opened.";
-
-    refreshScrollTriggers(40);
-    if (opts.focus !== false) focusBiography();
-  }
-
-  function rollStartOffsets() {
-    var stageRect = stage.getBoundingClientRect();
-    var center = stageRect.left + stageRect.width / 2;
-    return rolls.map(function (roll) {
-      var rect = roll.getBoundingClientRect();
-      return center - (rect.left + rect.width / 2);
-    });
-  }
-
-  function buildEntranceTimeline(isMobile) {
-    if (!entranceActive || !gsap) return;
-
-    var rollOffsets = isMobile ? [] : rollStartOffsets();
-    var dustVectors = [
-      [-86, -44], [-54, 28], [-22, -72], [22, 61],
-      [55, -31], [88, 18], [-72, 6], [70, 52]
-    ];
-
-    gsap.set(entrance, { autoAlpha: 1 });
-    gsap.set(wash, { autoAlpha: 0.72 });
-    gsap.set(caption, { autoAlpha: 0, y: 7 });
-    gsap.set(halo, { autoAlpha: 0, scale: 0.82, rotation: -12 });
-    gsap.set(paper, { clipPath: "inset(0 49.4% round 9px)" });
-    gsap.set(contentSections, { autoAlpha: 0, y: 14 });
-    gsap.set(glints, { autoAlpha: 0 });
-    gsap.set(dust, { autoAlpha: 0, scale: 0.2, x: 0, y: 0 });
-
-    gsap.set(leftSword, {
-      autoAlpha: 0,
-      svgOrigin: "400 270",
-      x: isMobile ? -112 : -178,
-      y: isMobile ? -154 : -238,
-      rotation: 12,
-      scale: isMobile ? 0.76 : 1
-    });
-    gsap.set(rightSword, {
-      autoAlpha: 0,
-      svgOrigin: "400 270",
-      x: isMobile ? 112 : 178,
-      y: isMobile ? -154 : -238,
-      rotation: -12,
-      scale: isMobile ? 0.76 : 1
-    });
-
-    if (isMobile) {
-      gsap.set(rolls, { autoAlpha: 0 });
-    } else {
-      gsap.set(rolls, {
-        autoAlpha: 1,
-        x: function (index) { return rollOffsets[index]; }
+  function loadAudioBytes() {
+    if (!ARCHIVE_CONFIG.sound)
+      return Promise.reject(new Error("Sound disabled"));
+    if (!audioBytes) {
+      audioBytes = Promise.resolve()
+        .then(function () {
+          return fetch(ARCHIVE_AUDIO_URL);
+        })
+        .then(function (response) {
+          if (!response.ok) throw new Error("Sound unavailable");
+          return response.arrayBuffer();
+        });
+      audioBytes.catch(function () {
+        audioBytes = null;
       });
     }
-
-    activeTimeline = gsap.timeline({
-      defaults: { ease: "power2.out" },
-      onComplete: function () { finishEntrance({ focus: true }); }
-    });
-
-    activeTimeline
-      .addLabel("veil", 0)
-      .to(wash, { autoAlpha: 1, duration: 0.18, ease: "sine.out" }, "veil")
-      .to(caption, { autoAlpha: 1, y: 0, duration: 0.3 }, "veil+=0.08")
-      .to(halo, { autoAlpha: 0.62, scale: 1, rotation: 0, duration: 0.5, ease: "power2.out" }, "veil+=0.16")
-
-      .addLabel("swordsIn", 0.18)
-      .to(leftSword, {
-        autoAlpha: 1,
-        x: 0,
-        y: 0,
-        rotation: 42,
-        duration: 0.57,
-        ease: "power4.in"
-      }, "swordsIn")
-      .to(rightSword, {
-        autoAlpha: 1,
-        x: 0,
-        y: 0,
-        rotation: -42,
-        duration: 0.57,
-        ease: "power4.in"
-      }, "swordsIn")
-
-      .addLabel("impact", 0.75)
-      .to(scene, { x: 2, y: 1, duration: 0.045, repeat: 3, yoyo: true, ease: "none" }, "impact")
-      .to(swords, { scale: isMobile ? 0.79 : 1.035, duration: 0.08, repeat: 1, yoyo: true }, "impact")
-      .to(glints, { autoAlpha: 0.9, duration: 0.06, stagger: 0.025 }, "impact+=0.01")
-      .to(glints, { autoAlpha: 0, duration: 0.18, stagger: 0.02 }, "impact+=0.09")
-      .to(dust, { autoAlpha: 0.62, scale: 1, duration: 0.08, stagger: 0.012 }, "impact")
-      .to(dust, {
-        x: function (index) { return dustVectors[index][0] * (isMobile ? 0.68 : 1); },
-        y: function (index) { return dustVectors[index][1] * (isMobile ? 0.68 : 1); },
-        autoAlpha: 0,
-        duration: 0.34,
-        stagger: 0.012,
-        ease: "power2.out"
-      }, "impact+=0.07")
-      .to(halo, { rotation: 18, scale: 1.07, autoAlpha: 0.28, duration: 0.27 }, "impact")
-
-      .addLabel("release", 1.02)
-      .to(leftSword, {
-        x: isMobile ? -220 : -360,
-        y: isMobile ? -28 : -52,
-        rotation: 66,
-        autoAlpha: 0,
-        duration: 0.7,
-        ease: "power3.inOut"
-      }, "release")
-      .to(rightSword, {
-        x: isMobile ? 220 : 360,
-        y: isMobile ? -28 : -52,
-        rotation: -66,
-        autoAlpha: 0,
-        duration: 0.7,
-        ease: "power3.inOut"
-      }, "release")
-      .to(paper, {
-        clipPath: "inset(0 0% round 9px)",
-        duration: 1.1,
-        ease: "power3.inOut"
-      }, "release+=0.06")
-      .to(rolls, {
-        x: 0,
-        autoAlpha: isMobile ? 0 : 1,
-        duration: 1.1,
-        ease: "power3.inOut"
-      }, "release+=0.06")
-      .to(halo, { autoAlpha: 0, scale: 1.18, duration: 0.56 }, "release+=0.08")
-      .to(wash, { autoAlpha: 0.12, duration: 1.08, ease: "power2.inOut" }, "release+=0.04")
-
-      .addLabel("content", 1.72)
-      .to(contentSections, {
-        autoAlpha: 1,
-        y: 0,
-        duration: 0.6,
-        stagger: 0.05,
-        ease: "power2.out"
-      }, "content")
-      .to(caption, { autoAlpha: 0, y: -5, duration: 0.24 }, "content+=0.34")
-
-      .addLabel("finish", 2.32)
-      .to(entrance, { autoAlpha: 0, duration: 0.28, ease: "sine.inOut" }, "finish");
+    return audioBytes;
   }
 
-  function enterArchive() {
-    if (entranceActive) return;
-    entranceActive = true;
-    delete entrance.dataset.archiveError;
-    updateSkinState("scroll");
-    window.scrollTo(0, 0);
-    body.classList.remove("archive-pending");
-    body.classList.add("archive-entering");
-    setPageInert(true);
-    entrance.setAttribute("aria-hidden", "false");
-    if (status) status.textContent = "Unsealing the archive.";
-    if (skip) {
+  // Resume only during a trusted seal activation. Audio never holds up the view.
+  function prepareAudio(event) {
+    if (
+      !event ||
+      !event.isTrusted ||
+      !ARCHIVE_CONFIG.sound ||
+      motion.matches ||
+      document.hidden ||
+      state !== "standard"
+    )
+      return;
+    stopAudio();
+    const session = audioSession;
+    try {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContext) audioContext = new AudioContextClass();
+      const resumed = audioContext.resume();
+      Promise.all([resumed, loadAudioBytes()])
+        .then(function (values) {
+          return audioContext.decodeAudioData(values[1].slice(0));
+        })
+        .then(function (buffer) {
+          if (session !== audioSession || document.hidden || motion.matches)
+            return;
+          audioBuffer = buffer;
+          playAudio();
+        })
+        .catch(function () {});
+    } catch (_) {
+      // Unsupported audio, denied playback, and local file errors stay silent.
+    }
+  }
+
+  function playAudio() {
+    if (
+      !audioBuffer ||
+      audioSource ||
+      !audioContext ||
+      audioContext.state !== "running" ||
+      state !== "entering" ||
+      started === null ||
+      document.hidden ||
+      motion.matches
+    )
+      return;
+    const offset = Math.max(0, ((performance.now() - started) / 1000) * speed);
+    if (offset >= Math.min(END, audioBuffer.duration)) return;
+    try {
+      const source = audioContext.createBufferSource();
+      const gain = audioContext.createGain();
+      source.buffer = audioBuffer;
+      source.playbackRate.value = speed;
+      gain.gain.value = Number.isFinite(ARCHIVE_CONFIG.volume)
+        ? Math.max(0, Math.min(1, ARCHIVE_CONFIG.volume))
+        : 0.65;
+      source.connect(gain);
+      gain.connect(audioContext.destination);
+      source.start(0, offset);
+      audioBuffer = null; // The source owns this buffer. Never restart the tail on a late frame.
+      audioSource = source;
+      audioGain = gain;
+      source.onended = function () {
+        source.disconnect();
+        gain.disconnect();
+        if (audioSource === source) {
+          audioSource = null;
+          audioGain = null;
+        }
+      };
+    } catch (_) {}
+  }
+
+  function stopAudio() {
+    ++audioSession;
+    audioBuffer = null;
+    if (!audioSource) return;
+    const source = audioSource;
+    const gain = audioGain;
+    audioSource = audioGain = null;
+    try {
+      const now = audioContext.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0, now, 0.012);
+      source.stop(now + 0.06);
+    } catch (_) {
       try {
-        skip.focus({ preventScroll: true });
-      } catch (error) {
-        skip.focus();
+        source.stop();
+      } catch (_) {}
+    }
+  }
+
+  function focus(element) {
+    if (element) element.focus({ preventScroll: true });
+  }
+
+  function setUrl(open) {
+    try {
+      const url = new URL(window.location.href);
+      if (open) url.searchParams.set("skin", "scroll");
+      else url.searchParams.delete("skin");
+      window.history.replaceState(window.history.state, "", url.href);
+    } catch (_) {
+      // The view remains usable if history is unavailable for a local file.
+    }
+  }
+
+  function announce(message) {
+    if (status) status.textContent = message;
+  }
+
+  function loadRenderer() {
+    if (typeof window.createArchiveRenderer === "function")
+      return Promise.resolve();
+    if (scriptLoad) return scriptLoad;
+    scriptLoad = new Promise(function (resolve, reject) {
+      const script = document.createElement("script");
+      let timer;
+      function done(ok) {
+        window.clearTimeout(timer);
+        script.onload = script.onerror = null;
+        script.remove();
+        scriptLoad = null;
+        if (ok && typeof window.createArchiveRenderer === "function") resolve();
+        else reject(new Error("Archive renderer unavailable"));
+      }
+      script.src = "assets/js/archive-renderer.js";
+      script.onload = function () {
+        done(true);
+      };
+      script.onerror = function () {
+        done(false);
+      };
+      timer = window.setTimeout(function () {
+        done(false);
+      }, 10000);
+      document.head.appendChild(script);
+    });
+    return scriptLoad;
+  }
+
+  function warmRenderer() {
+    // Avoid a typeface change while the ink is fading in.
+    if (document.fonts)
+      document.fonts.load("600 24px Cinzel").catch(function () {});
+    loadRenderer().catch(function () {});
+    loadImage(selectedVariant()).catch(function () {});
+    if (!motion.matches) loadImage("sword").catch(function () {});
+  }
+
+  function warmIntent() {
+    warmRenderer();
+    if (ARCHIVE_CONFIG.sound && !motion.matches && !document.hidden)
+      loadAudioBytes().catch(function () {});
+  }
+
+  function selectedVariant() {
+    return ["A", "B", "C"].includes(ARCHIVE_CONFIG.variant)
+      ? ARCHIVE_CONFIG.variant
+      : "C";
+  }
+
+  function loadImage(name) {
+    if (imageLoads.has(name)) return imageLoads.get(name);
+    const load = new Promise(function (resolve, reject) {
+      const image = new Image();
+      const timer = window.setTimeout(function () {
+        reject(new Error("Image timed out"));
+      }, 10000);
+      image.onload = function () {
+        const decoded =
+          typeof image.decode === "function"
+            ? image.decode()
+            : Promise.resolve();
+        decoded.then(
+          function () {
+            window.clearTimeout(timer);
+            resolve(image);
+          },
+          function () {
+            window.clearTimeout(timer);
+            reject(new Error("Image decoding failed"));
+          },
+        );
+      };
+      image.onerror = function () {
+        window.clearTimeout(timer);
+        reject(new Error("Image unavailable"));
+      };
+      image.src = "assets/img/archive/" + name + ".webp";
+    });
+    imageLoads.set(name, load);
+    load.catch(function () {
+      if (imageLoads.get(name) === load) imageLoads.delete(name);
+    });
+    return load;
+  }
+
+  function fit() {
+    if (!renderer) return;
+    rect = renderer.resize();
+    positionPaper();
+  }
+
+  function positionPaper() {
+    if (!rect || body.dataset.skin !== "scroll") return;
+    ["left", "top", "width", "height"].forEach(function (key) {
+      paper.style[key] = rect[key] + "px";
+    });
+  }
+
+  function smoothstep(a, b, t) {
+    const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
+    return x * x * (3 - 2 * x);
+  }
+
+  function renderAt(t) {
+    renderer.draw(t);
+    if (t >= 2.09) {
+      paper.style.opacity = String(smoothstep(2.1, 2.83, t));
+      if (body.dataset.skin !== "scroll") {
+        body.dataset.skin = "scroll";
+        positionPaper();
       }
     }
+  }
 
-    if (!gsap) {
-      finishEntrance({ focus: true });
+  function releasePage() {
+    page.removeAttribute("inert");
+    toggle.removeAttribute("aria-busy");
+    if (label) label.textContent = originalLabel;
+  }
+
+  function finish() {
+    if (state !== "entering" || !renderer) return;
+    window.cancelAnimationFrame(frame);
+    stopAudio();
+    try {
+      renderAt(END);
+    } catch (error) {
+      fail(error);
       return;
     }
+    state = "scroll";
+    body.classList.remove("archive-entering");
+    paper.style.opacity = "";
+    paper.scrollTop = 0;
+    releasePage();
+    setUrl(true);
+    announce("Archive opened. Use the arrow keys or scroll to read.");
+    focus(paper);
+  }
 
+  function fail(error) {
+    console.warn("Archive could not be opened.", error);
+    const restore = previous;
+    reset();
+    setUrl(false);
+    if (restore) {
+      window.scrollTo(restore.x, restore.y);
+      focus(restore.focus);
+    }
+    announce("Archive unavailable. Standard view remains open.");
+  }
+
+  function reset() {
+    ++request;
+    stopAudio();
+    window.cancelAnimationFrame(frame);
+    if (renderer) {
+      renderer.destroy();
+      renderer = null;
+      canvas.width = canvas.height = 1;
+    }
+    rect = null;
+    state = "standard";
+    started = null;
+    body.dataset.skin = "standard";
+    body.classList.remove("archive-entering");
+    ["left", "top", "width", "height", "opacity"].forEach(function (key) {
+      paper.style.removeProperty(key);
+    });
+    releasePage();
+  }
+
+  function tick(timestamp) {
+    if (state !== "entering") return;
+    if (started === null) started = timestamp;
+    playAudio();
+    const t = Math.min(END, ((timestamp - started) / 1000) * speed);
     try {
-      activeMedia = gsap.matchMedia();
-      activeMedia.add(
-        {
-          allViewports: "(min-width: 0px)",
-          isMobile: "(max-width: 760px)",
-          reduceMotion: "(prefers-reduced-motion: reduce)"
-        },
-        function (context) {
-          if (context.conditions.reduceMotion) {
-            finishEntrance({ focus: true });
-            return undefined;
-          }
+      if (t >= END) {
+        finish();
+        return;
+      }
+      renderAt(t);
+      frame = window.requestAnimationFrame(tick);
+    } catch (error) {
+      fail(error);
+    }
+  }
 
-          buildEntranceTimeline(context.conditions.isMobile);
+  async function enter() {
+    if (state !== "standard") return;
+    state = "loading";
+    const id = ++request;
+    previous = {
+      x: window.scrollX,
+      y: window.scrollY,
+      focus:
+        document.activeElement === document.body
+          ? toggle
+          : document.activeElement,
+    };
+    toggle.setAttribute("aria-busy", "true");
+    if (label) label.textContent = "Opening…";
+    try {
+      warmRenderer();
+      const variant = selectedVariant();
+      const images = await Promise.all([
+        loadRenderer(),
+        loadImage(variant),
+        motion.matches ? Promise.resolve(null) : loadImage("sword"),
+      ]);
+      if (id !== request) return;
+      state = "entering";
+      body.classList.add("archive-entering");
+      page.setAttribute("inert", "");
+      renderer = window.createArchiveRenderer(
+        canvas,
+        { paper: images[1], sword: motion.matches ? null : images[2] },
+        variant,
+      );
+      fit();
+      announce("Opening archive.");
+      if (motion.matches) {
+        finish();
+        return;
+      }
+      focus(skip);
+      started = null;
+      frame = window.requestAnimationFrame(tick);
+    } catch (error) {
+      if (id === request) fail(error);
+    }
+  }
 
-          return function () {
-            if (activeTimeline) {
-              activeTimeline.kill();
-              activeTimeline = null;
-            }
-          };
-        }
+  function leave() {
+    const restore = previous;
+    reset();
+    setUrl(false);
+    announce("Standard view opened.");
+    if (restore) {
+      window.scrollTo(restore.x, restore.y);
+      focus(
+        restore.focus && restore.focus.isConnected ? restore.focus : toggle,
+      );
+    } else focus(toggle);
+  }
+
+  toggle.addEventListener("pointerenter", warmIntent);
+  toggle.addEventListener("focus", warmIntent);
+  toggle.addEventListener("click", function (event) {
+    prepareAudio(event);
+    enter();
+  });
+  skip.addEventListener("click", finish);
+  close.addEventListener("click", leave);
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    if (state === "entering") {
+      event.preventDefault();
+      finish();
+    } else if (state === "scroll") {
+      event.preventDefault();
+      leave();
+    } else if (state === "loading") {
+      reset();
+      setUrl(false);
+      focus(toggle);
+    }
+  });
+  window.addEventListener("resize", function () {
+    if (!renderer) return;
+    try {
+      fit();
+      renderer.draw(
+        state === "scroll"
+          ? END
+          : started === null
+            ? 0
+            : Math.min(END, ((performance.now() - started) / 1000) * speed),
       );
     } catch (error) {
-      entrance.dataset.archiveError = error && error.message ? error.message : "Animation setup failed";
-      console.error("Archive entrance animation failed.", error);
-      finishEntrance({ focus: true });
+      fail(error);
     }
+  });
+  if (typeof motion.addEventListener === "function") {
+    motion.addEventListener("change", function () {
+      if (motion.matches) {
+        stopAudio();
+        if (state === "entering") finish();
+      }
+    });
   }
-
-  function leaveArchive() {
-    finishEntrance({ focus: false });
-    updateSkinState("standard");
-
-    if (gsap && !reduceMotion.matches) {
-      gsap.fromTo(
-        paper,
-        { autoAlpha: 0.75, y: 8 },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.5,
-          ease: "power2.out",
-          clearProps: "opacity,visibility,transform"
-        }
-      );
-    }
-
-    refreshScrollTriggers(520);
-  }
-
-  function skipEntrance() {
-    if (!entranceActive) return;
-    finishEntrance({ focus: true });
-  }
-
-  var requestedSkin = new URL(window.location.href).searchParams.get("skin");
-  if (requestedSkin === "scroll") enterArchive();
-  else {
-    body.classList.remove("archive-pending", "archive-entering");
-    updateSkinState("standard");
-  }
-
-  toggle.addEventListener("click", function () {
-    if (body.dataset.skin === "scroll") leaveArchive();
-    else enterArchive();
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) stopAudio();
+  });
+  window.addEventListener("pagehide", function () {
+    stopAudio();
+    if (state === "entering") finish();
+    else if (state === "loading") reset();
   });
 
-  if (skip) skip.addEventListener("click", skipEntrance);
-
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && entranceActive) skipEntrance();
-  });
-
-  window.addEventListener(
-    "pagehide",
-    function () {
-      if (activeTimeline) activeTimeline.kill();
-      if (activeMedia) activeMedia.revert();
-    },
-    { once: true }
-  );
+  if (new URL(window.location.href).searchParams.get("skin") === "scroll")
+    enter();
 })();

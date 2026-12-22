@@ -8,14 +8,16 @@
 
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
 
-  <!-- Apply the stored theme before first paint (no flash). Loaded without defer. -->
-  <script src="assets/js/theme.js"></script>
-
-  <!-- EB Garamond (display) + Source Serif 4 (text) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&amp;display=swap" rel="stylesheet">
-
+  <link rel="preload" href="assets/fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/garamond.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Set the saved theme before painting, then wire the controls with defer. -->
+  <script>
+    try {
+      if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch { /* Storage may be unavailable. */ }
+  </script>
+  <script defer src="assets/js/theme.js"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
@@ -30,11 +32,11 @@
           <a class="nav__link nav__link--active" href="publications.html" aria-current="page">Publications</a>
           <a class="nav__link" href="assets/files/Yimiao_Yu_CV.pdf">CV</a>
           <a class="nav__link" href="blog/">Blog</a>
-          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">
-            <span class="theme-toggle__dot" aria-hidden="true"></span>
-            <span data-theme-label>Dark</span>
-          </button>
         </div>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">
+          <span class="theme-toggle__dot" aria-hidden="true"></span>
+          <span data-theme-label>Dark</span>
+        </button>
       </div>
     </nav>
 

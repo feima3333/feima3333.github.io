@@ -2,19 +2,14 @@
    Yimiao Yu — Personal website
    "Letterpress, with a wink" design system v2
 
-   Compact academic profile: identity and biography share the first view,
-   followed by an Adventure Log. Publications live on their own page.
-   The letterpress voice (EB Garamond display, ⁂ ornaments, warm paper tones)
-   stays; a few quiet adventurer touches give it play without costume.
-
    Sections:
      1. Tokens        — oklch custom properties, light + dark
      2. Base          — reset, typography defaults, links, selection
      3. Layout        — bands + centered inner wrap
      4. Nav           — sticky, backdrop-blur, theme-toggle pill
-     5. Profile       — identity (left) + biography (right)
+     5. Profile       — identity (left) + featured research (right)
      6. Section heads — ⁂ ornament + small-caps label
-     7. Components    — prose, interests/education duo, adventure log,
+     7. Components    — prose, interests/education duo,
                         research entry, project list, page masthead
      8. Footer
      9. Motion        — keyframes, load sequence, scroll reveals
@@ -30,7 +25,7 @@
   --panel: oklch(0.925 0.026 88);        /* photo mat           */
   --ink: oklch(0.28 0.016 75);
   --ink-2: oklch(0.44 0.018 78);
-  --ink-3: oklch(0.56 0.016 80);
+  --ink-3: oklch(0.51 0.016 80);
   --line: oklch(0.28 0.016 75 / 0.35);
   --line-soft: oklch(0.28 0.016 75 / 0.16);
   --accent: oklch(0.44 0.11 32);         /* oxblood             */
@@ -38,7 +33,7 @@
   --nav-bg: oklch(0.955 0.02 88 / 0.88);
   --selection: oklch(0.44 0.11 32 / 0.22);
 
-  --font: 'Source Serif 4', Georgia, serif;          /* text face — sturdy on screen */
+  --font: 'Yu Text', Georgia, serif;               /* Source Serif 4 subset */
   --font-display: 'EB Garamond', Georgia, serif;     /* display face — letterpress   */
   --wrap-width: 1280px;
 
@@ -59,7 +54,7 @@
   --panel: oklch(0.245 0.016 74);
   --ink: oklch(0.915 0.02 88);
   --ink-2: oklch(0.76 0.02 85);
-  --ink-3: oklch(0.62 0.018 82);
+  --ink-3: oklch(0.66 0.018 82);
   --line: oklch(0.915 0.02 88 / 0.36);
   --line-soft: oklch(0.915 0.02 88 / 0.15);
   --accent: oklch(0.72 0.105 40);        /* brick               */
@@ -96,7 +91,7 @@ body {
 }
 
 section[id] {
-  scroll-margin-top: 88px;
+  scroll-margin-top: 104px;
 }
 
 h1,
@@ -179,14 +174,28 @@ button:focus-visible {
 }
 
 .nav__inner {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  gap: 24px;
-  padding-block: 18px;
+  gap: 0 clamp(18px, 2.3vw, 32px);
+  padding-block: 12px;
+}
+
+.nav__brand,
+.nav__link,
+.theme-toggle,
+.profile__contact a,
+.paper__links a,
+.footer__links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .nav__brand {
+  justify-self: start;
   font-family: var(--font-display);
   font-size: clamp(21px, 1.15rem, 26px);
   font-weight: 500;
@@ -195,9 +204,9 @@ button:focus-visible {
 .nav__links {
   display: flex;
   align-items: center;
-  gap: 30px;
+  gap: clamp(12px, 1.6vw, 24px);
   font-size: var(--text-nav);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -212,8 +221,8 @@ button:focus-visible {
 
 .nav__link--active {
   color: var(--accent);
-  border-bottom: 1px solid var(--accent);
-  padding-bottom: 2px;
+  text-decoration: underline;
+  text-underline-offset: 0.55em;
 }
 
 /* Theme-toggle pill */
@@ -224,8 +233,9 @@ button:focus-visible {
   text-transform: uppercase;
   color: var(--ink);
   font-weight: 500;
+  position: relative;
   background: none;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 99px;
   padding: 6px 15px;
   cursor: pointer;
@@ -235,8 +245,19 @@ button:focus-visible {
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 
+.theme-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+}
+
 .theme-toggle:hover {
   color: var(--accent);
+}
+
+.theme-toggle:hover::before {
   border-color: var(--accent);
 }
 
@@ -249,33 +270,18 @@ button:focus-visible {
 }
 
 /* ============================================================================
-   5. HERO — masthead text (left) + hero-card photo (right)
+   5. PROFILE
    ============================================================================ */
-.hero {
+.hero--profile,
+.background {
   display: grid;
-  grid-template-columns: 1.12fr 0.88fr;
-  gap: 64px;
-  align-items: center;
-  padding-block: 76px 72px;
+  grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(42px, 5vw, 72px);
+  align-items: start;
 }
 
-.masthead {
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.masthead__eyebrow {
-  font-size: var(--text-label);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.rule-double {
-  width: 220px;
-  border-top: 3px double var(--line);
+.hero--profile {
+  padding-block: 56px 46px;
 }
 
 .rule-single {
@@ -283,86 +289,11 @@ button:focus-visible {
   border-top: 1px solid var(--line);
 }
 
-.masthead .rule-double {
-  margin-top: 22px;
-}
-
-.masthead__title {
-  margin-top: 28px;
-  font-family: var(--font-display);
-  font-size: clamp(52px, 6.5vw, 90px);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.01em;
-}
-
-.masthead__tagline {
-  margin-top: 24px;
-  font-family: var(--font-display);
-  font-size: clamp(26px, 1.45rem, 32px);
-  font-style: italic;
-  font-weight: 400;
-  color: var(--ink-2);
-  max-width: 21em;
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-
-.masthead .rule-single {
-  margin-top: 28px;
-}
-
-.masthead__contact {
-  margin-top: 22px;
-  font-size: clamp(15.5px, 0.85rem, 19px);
-  color: var(--ink-2);
-  display: flex;
-  gap: 14px;
-  align-items: baseline;
-  flex-wrap: wrap;
-}
-
-.masthead__contact .nowrap {
-  white-space: nowrap;
-}
-
-.masthead__contact .sep {
-  color: var(--line);
-}
-
-.masthead__contact a {
-  border-bottom: 1px solid var(--line);
-}
-
-.masthead__contact a:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.masthead__status {
-  margin-top: 18px;
-  font-size: var(--text-label);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent);
-  line-height: 1.7;
-}
-
-.masthead__status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  display: inline-block;
-  vertical-align: 2px;
-  margin-right: 7px;
-}
-
 /* --- Hero-card photo: framed plate with an outer hairline, like a card --- */
 .photo {
-  justify-self: end;
   width: 100%;
-  max-width: 400px;
+  max-width: 300px;
+  margin-inline: auto;
 }
 
 .photo__frame {
@@ -384,22 +315,8 @@ button:focus-visible {
   filter: var(--photo-filter);
 }
 
-/* --- Compact profile: identity column + biography column --- */
-.hero--profile {
-  grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.28fr);
-  gap: 72px;
-  align-items: start;
-  padding-block: 56px 60px;
-}
-
 .profile__identity {
   text-align: center;
-}
-
-.profile__identity .photo {
-  justify-self: center;
-  max-width: 300px;
-  margin-inline: auto;
 }
 
 .profile__name {
@@ -410,17 +327,6 @@ button:focus-visible {
   line-height: 1;
 }
 
-.profile__role {
-  margin: 18px auto 0;
-  max-width: 28ch;
-  font-family: var(--font-display);
-  font-size: clamp(21px, 1.2rem, 25px);
-  font-style: italic;
-  line-height: 1.35;
-  color: var(--ink-2);
-  text-wrap: balance;
-}
-
 .profile__affiliation {
   margin-top: 10px;
   font-size: var(--text-small);
@@ -428,55 +334,49 @@ button:focus-visible {
 }
 
 .profile__contact {
-  margin-top: 22px;
+  margin-top: 8px;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 0 14px;
   font-size: var(--text-small);
 }
 
-.profile__contact a {
-  border-bottom: 1px solid var(--line);
-}
-
-.profile__status {
-  margin-top: 20px;
-  font-size: var(--text-label);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.profile__contact a,
+.paper__links a {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.35em;
   color: var(--accent);
-  line-height: 1.55;
 }
 
-.profile__bio {
-  padding-top: 8px;
+.profile__contact a:hover,
+.paper__links a:hover {
+  text-decoration-color: currentColor;
 }
 
 .profile__eyebrow {
   font-size: var(--text-label);
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent);
 }
 
-.profile__heading {
-  margin-top: 8px;
+.profile__question {
+  margin-top: 10px;
   font-family: var(--font-display);
-  font-size: clamp(40px, 2.55rem, 52px);
+  font-size: clamp(32px, 3.1vw, 46px);
   font-weight: 500;
-  line-height: 1.05;
+  line-height: 1.12;
+  text-wrap: balance;
 }
 
-.profile__bio .prose {
-  margin: 22px 0 0;
-  max-width: 62ch;
-}
-
-.profile__bio .duo {
-  margin: 34px 0 0;
-  max-width: none;
-  gap: 32px 56px;
+/* Opening the archive moves focus to this non-interactive heading. */
+.profile__question:focus-visible {
+  outline: none;
+  box-shadow: -2px 0 var(--accent);
+  padding-inline-start: 12px;
+  margin-inline-start: -12px;
 }
 
 /* ============================================================================
@@ -510,48 +410,36 @@ button:focus-visible {
    7. COMPONENTS
    ============================================================================ */
 
-/* --- Prose + drop cap --- */
 .prose {
-  margin: 30px auto 0;
-  max-width: 64ch;
-  text-align: left;
+  margin-top: 18px;
   font-size: var(--text-prose);
-  line-height: 1.62;
+  line-height: 1.55;
   text-wrap: pretty;
-}
-
-.prose__lead .dropcap {
-  float: left;
-  font-family: var(--font-display);
-  font-size: clamp(64px, 3.1rem, 68px);
-  line-height: 0.82;
-  padding: 6px 10px 0 0;
-  color: var(--accent);
-  font-weight: 500;
-}
-
-.prose__secondary {
-  margin-top: 20px;
-  color: var(--ink-2);
 }
 
 .muted {
   color: var(--ink-2);
 }
 
-/* --- Interests / Education duo (side-by-side columns under the bio) --- */
+/* --- Biography, interests and education --- */
+.background {
+  padding-bottom: 60px;
+}
+
+.background__bio p {
+  margin-top: 16px;
+  text-wrap: pretty;
+}
+
 .duo {
-  margin: 48px auto 0;
-  max-width: 44rem;
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
-  gap: 40px 64px;
-  text-align: left;
+  gap: 32px clamp(28px, 4vw, 56px);
 }
 
 .duo__title {
   font-size: var(--text-label);
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent);
   padding-bottom: 12px;
@@ -587,81 +475,6 @@ button:focus-visible {
   font-size: var(--text-small);
 }
 
-/* --- Adventure log: gently looping vertical ledger --- */
-.log-viewport {
-  position: relative;
-  margin: 34px auto 0;
-  max-width: 68ch;
-  height: 276px;
-  overflow: hidden;
-  text-align: left;
-  border-top: 1px solid var(--line-soft);
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.log-viewport::before,
-.log-viewport::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  height: 34px;
-  pointer-events: none;
-}
-
-.log-viewport::before {
-  top: 0;
-  background: linear-gradient(to bottom, var(--bg), transparent);
-}
-
-.log-viewport::after {
-  bottom: 0;
-  background: linear-gradient(to top, var(--bg), transparent);
-}
-
-.log-viewport:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 6px;
-}
-
-.log-track {
-  will-change: transform;
-}
-
-.log {
-  margin: 0;
-  max-width: none;
-}
-
-.log__row {
-  display: grid;
-  grid-template-columns: 92px 1fr;
-  gap: 20px;
-  padding: 15px 0;
-  border-bottom: 1px solid var(--line-soft);
-  align-items: baseline;
-}
-
-.log__date {
-  font-family: var(--font-display);
-  font-variant: small-caps;
-  letter-spacing: 0.12em;
-  font-size: var(--text-label);
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.log__text {
-  font-size: var(--text-body);
-  line-height: 1.6;
-  color: var(--ink-2);
-}
-
-.log__text em {
-  color: var(--ink);
-}
-
 /* --- Research entry --- */
 .paper {
   margin: 32px auto 0;
@@ -671,7 +484,7 @@ button:focus-visible {
 
 .paper__meta {
   font-size: var(--text-label);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
@@ -719,9 +532,31 @@ button:focus-visible {
   font-size: var(--text-small);
 }
 
-.paper__links a,
-.prose__link {
-  border-bottom: 1px solid var(--line);
+/* The featured paper follows the research question, on the same text axis. */
+.research {
+  max-width: none;
+  text-align: left;
+  padding-top: 26px;
+  border-top: 3px double var(--line);
+}
+
+.research .paper__title {
+  margin-top: 10px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.research .paper__authors {
+  margin-top: 6px;
+}
+
+.research .paper__summary {
+  margin-top: 12px;
+}
+
+.research .paper__links {
+  margin-top: 10px;
+  justify-content: flex-start;
 }
 
 /* --- Page masthead (Publications / Blog): smaller than the home hero --- */
@@ -867,29 +702,6 @@ button:focus-visible {
   to   { transform: scaleX(1); }
 }
 
-@keyframes photoIn {
-  from { opacity: 0; transform: scale(1.025); }
-  to   { opacity: 1; transform: scale(1); }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.35; }
-}
-
-/* --- Masthead load sequence --- */
-.masthead__eyebrow { animation: fadeUp 0.7s ease both; }
-.masthead__title   { animation: fadeUp 0.8s ease 0.1s both; }
-.masthead .rule-double { animation: ruleGrow 0.9s ease 0.15s both; transform-origin: left; }
-.masthead__tagline { animation: fadeUp 0.8s ease 0.22s both; }
-.masthead .rule-single { animation: ruleGrow 0.9s ease 0.3s both; transform-origin: left; }
-.masthead__contact { animation: fadeUp 0.8s ease 0.34s both; }
-.masthead__status  { animation: fadeUp 0.8s ease 0.42s both; }
-
-.photo__frame { animation: photoIn 1.1s ease 0.4s both; }
-
-.masthead__status-dot { animation: pulse 2.6s ease-in-out infinite; }
-
 /* Page masthead load-in (Publications / Blog) */
 .page-head .section-head__ornament { animation: fadeUp 0.7s ease both; }
 .page-head__title { animation: fadeUp 0.8s ease 0.1s both; }
@@ -905,17 +717,7 @@ button:focus-visible {
   }
 }
 
-/* --- Reduced motion: no load animation, zoom, pulse, or scroll reveal --- */
 @media (prefers-reduced-motion: reduce) {
-  .masthead__eyebrow,
-  .masthead__title,
-  .masthead .rule-double,
-  .masthead__tagline,
-  .masthead .rule-single,
-  .masthead__contact,
-  .masthead__status,
-  .photo__frame,
-  .masthead__status-dot,
   .page-head .section-head__ornament,
   .page-head__title,
   .page-head .rule-single {
@@ -927,89 +729,78 @@ button:focus-visible {
       animation: none;
     }
   }
-
-  .log-viewport {
-    height: auto;
-    overflow: visible;
-  }
-
-  .log-viewport::before,
-  .log-viewport::after {
-    display: none;
-  }
-
-  .log-track {
-    will-change: auto;
-  }
 }
 
 /* ============================================================================
    10. RESPONSIVE
    ============================================================================ */
 @media (max-width: 880px) {
-  .hero {
-    grid-template-columns: 1fr;
-    gap: 48px;
-    padding-block: 56px 60px;
-  }
-
-  .masthead {
-    text-align: center;
-    align-items: center;
-  }
-
-  .masthead .rule-double,
-  .masthead .rule-single {
-    transform-origin: center;
-  }
-
-  .masthead__contact {
-    justify-content: center;
-  }
-
-  .photo {
-    justify-self: center;
-    max-width: min(400px, 78vw);
+  .hero--profile,
+  .background {
+    max-width: 740px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
   }
 
   .hero--profile {
-    gap: 46px;
+    padding-block: 34px 30px;
   }
 
-  .profile__bio {
-    padding-top: 0;
+  .profile__identity {
+    display: grid;
+    grid-template-columns: clamp(86px, 29vw, 154px) minmax(0, 1fr);
+    gap: clamp(16px, 5vw, 36px);
+    text-align: left;
+    align-items: center;
   }
 
-  .profile__bio .prose {
-    margin-inline: auto;
+  .photo__frame {
+    padding: 4px;
+    outline-offset: 3px;
   }
 
-  .profile__bio .duo {
-    margin-inline: auto;
+  .profile__name {
+    margin-top: 0;
+    font-size: clamp(30px, 9vw, 46px);
   }
 
+  .profile__affiliation {
+    margin-top: 8px;
+    line-height: 1.4;
+  }
+
+  .profile__contact {
+    justify-content: flex-start;
+    margin-top: 2px;
+    column-gap: clamp(5px, 2vw, 14px);
+  }
+
+  .nav__inner {
+    grid-template-columns: 1fr auto;
+    padding-block: 4px 0;
+  }
+
+  .nav__links {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 5px;
+  }
 }
 
 @media (max-width: 640px) {
   .wrap {
-    padding-inline: 24px;
+    padding-inline: clamp(16px, 6vw, 24px);
   }
 
-  .band {
-    padding: 40px 0 46px;
-  }
-
-  .nav__inner {
-    padding-block: 14px;
-    flex-wrap: wrap;
-    gap: 14px;
+  .band:not(.band--hero) {
+    padding-block: 40px 46px;
   }
 
   .nav__links {
-    gap: 12px 18px;
-    font-size: 13px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    font-size: clamp(12px, 3.4vw, 14px);
+    letter-spacing: 0.07em;
   }
 
   .duo {
@@ -1017,27 +808,41 @@ button:focus-visible {
   }
 
   .hero--profile {
-    padding-block: 42px 48px;
+    gap: 22px;
+    padding-block: 28px 24px;
   }
 
-  .profile__identity .photo {
-    max-width: min(300px, 72vw);
+  .profile__question {
+    font-size: clamp(26px, 7.5vw, 32px);
   }
 
-  .profile__name {
-    margin-top: 24px;
+  .prose {
+    margin-top: 12px;
+    font-size: 18px;
   }
 
-  .profile__bio {
-    text-align: left;
+  .profile__eyebrow,
+  .paper__meta {
+    font-size: 13px;
+    letter-spacing: 0.11em;
   }
 
-  .profile__bio .duo {
-    gap: 30px;
+  .research {
+    margin-top: 22px;
+    padding-top: 18px;
   }
 
-  .log-viewport {
-    height: 320px;
+  .research .paper__title {
+    font-size: clamp(24px, 6.7vw, 30px);
+  }
+
+  .research .paper__summary {
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+
+  .paper__links {
+    gap: 0 clamp(5px, 2.8vw, 14px);
   }
 
   .page-head {
@@ -1063,24 +868,8 @@ button:focus-visible {
 }
 
 @media (max-width: 420px) {
-  .log__row {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-
   .pub-list__row {
     grid-template-columns: 1fr;
     gap: 4px;
   }
 }
-
-/* --- Home: research highlights --- */
-.research__points {
-  margin: 14px 0 0;
-  padding-left: 1.2em;
-  color: var(--ink-2);
-  line-height: 1.65;
-}
-.research__points li + li { margin-top: 10px; }
-.research__points { text-align: left; }
-.profile__bio .prose p + p:not(.prose__secondary) { margin-top: 14px; }

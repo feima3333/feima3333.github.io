@@ -1,0 +1,50 @@
+/* Self-hosted Latin subsets. See ../fonts/README.md for sources and licenses. */
+@font-face {
+  font-family: 'Yu Text';
+  src: url('../fonts/text.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Yu Text';
+  src: url('../fonts/text-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 425;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('../fonts/garamond.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('../fonts/garamond-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 425;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cinzel';
+  src: url('../fonts/cinzel.woff2') format('woff2');
+  font-weight: 500 600;
+  font-display: swap;
+}
+
+/* U+2042 is absent from all three families above. */
+@font-face {
+  font-family: 'Noto Serif';
+  src: url('../fonts/asterism.woff2') format('woff2');
+  unicode-range: U+2042;
+  font-display: swap;
+}
+
+.section-head__ornament,
+.skin-seal .skin-seal__mark {
+  font-family: 'Noto Serif', serif;
+}
