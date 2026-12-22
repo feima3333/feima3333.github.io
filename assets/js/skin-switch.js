@@ -2,7 +2,9 @@
   "use strict";
 
   // Choose artwork, playback speed, and optional sound volume here.
+  // `variant` is the artwork of the canvas version, used where 3D is unavailable.
   const ARCHIVE_CONFIG = Object.freeze({
+    threeD: true,
     variant: "C",
     speed: 1,
     sound: true,
@@ -29,12 +31,17 @@
 
   let scriptLoad = null;
   let renderer = null;
+  let stageLoad = null;
+  let stage = null; // The 3D stage while it is on screen.
+  let flat = !ARCHIVE_CONFIG.threeD || !("WebGL2RenderingContext" in window);
   let rect = null;
   const imageLoads = new Map();
   let state = "standard";
   let request = 0;
   let frame = 0;
   let started = null;
+  let settling = 0;
+  let lastTick = 0;
   let previous = null;
   let warmed = false;
   let failTimer = 0;
@@ -220,7 +227,7 @@
         if (ok && typeof window.createArchiveRenderer === "function") resolve();
         else reject(new Error("Archive renderer unavailable"));
       }
-      script.src = "assets/js/archive-renderer.js?v=5";
+      script.src = "assets/js/archive-renderer.js?v=6";
       script.onload = function () {
         done(true);
       };
@@ -263,9 +270,75 @@
     }
   }
 
+  // Look before downloading 3D code that this device cannot use.
+  function hasGpu() {
+    try {
+      const probe = document
+        .createElement("canvas")
+        .getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+      if (!probe) return false;
+      const extension = probe.getExtension("WEBGL_lose_context");
+      if (extension) extension.loseContext();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Resolves with the 3D stage, or null when this device should use the canvas version.
+  function loadStage() {
+    if (flat) return Promise.resolve(null);
+    if (!stageLoad) {
+      if (!hasGpu()) {
+        flat = true;
+        return Promise.resolve(null);
+      }
+      const load = import("./archive-3d.js?v=6")
+        .then(function (module) {
+          if (flat) return null; // Too late, the canvas version is already in use.
+          return module.createArchive3D({
+            source: paper,
+            before: close,
+            onLost: function (wasOpen) {
+              if (stageLoad === load) stageLoad = null;
+              if (wasOpen) showFlat(new Error("WebGL context lost"));
+            },
+            onError: showFlat,
+          });
+        })
+        .then(function (ready) {
+          if (!ready || !flat) return ready;
+          ready.destroy();
+          return null;
+        })
+        .catch(function (error) {
+          console.info("Archive uses the canvas version.", error);
+          flat = true;
+          return null;
+        });
+      stageLoad = load;
+    }
+    return stageLoad;
+  }
+
+  // A slow connection should not leave the visitor waiting for 3D.
+  function stageInTime() {
+    return Promise.race([
+      loadStage(),
+      new Promise(function (resolve) {
+        window.setTimeout(resolve, 8000, null);
+      }),
+    ]).then(function (ready) {
+      if (!ready) flat = true; // Do not wait again on the next click.
+      return ready;
+    });
+  }
+
   function warmIntent() {
-    warmRenderer()
-      .then(warmCanvas)
+    loadStage()
+      .then(function (ready) {
+        if (!ready) return warmRenderer().then(warmCanvas);
+      })
       .catch(function () {});
     if (ARCHIVE_CONFIG.sound && !motion.matches && !document.hidden)
       loadAudioBytes().catch(function () {});
@@ -331,7 +404,11 @@
     return x * x * (3 - 2 * x);
   }
 
-  function renderAt(t) {
+  function renderAt(t, timestamp) {
+    if (stage) {
+      stage.draw(t, timestamp);
+      return;
+    }
     renderer.draw(t);
     if (t >= 2.09) {
       paper.style.opacity = String(smoothstep(2.1, 2.83, t));
@@ -345,6 +422,10 @@
 
   function releasePage() {
     page.removeAttribute("inert");
+    releaseSeal();
+  }
+
+  function releaseSeal() {
     toggle.removeAttribute("aria-busy");
     if (label) label.textContent = originalLabel;
   }
@@ -364,9 +445,22 @@
   }
 
   function finish() {
-    if (state !== "entering" || !renderer) return;
+    if (state !== "entering" || !(renderer || stage)) return;
     window.cancelAnimationFrame(frame);
     stopAudio();
+    if (stage) {
+      try {
+        stage.settle();
+      } catch (error) {
+        showFlat(error);
+        return;
+      }
+      state = "scroll";
+      body.classList.remove("archive-entering");
+      releaseSeal();
+      announce("Archive opened. Use the arrow keys or scroll to read.");
+      return;
+    }
     try {
       renderAt(END);
     } catch (error) {
@@ -419,6 +513,10 @@
     stopAudio();
     window.cancelAnimationFrame(frame);
     window.clearTimeout(sharpenTimer);
+    if (stage) {
+      stage.close();
+      stage = null;
+    }
     if (renderer) {
       renderer.destroy();
       renderer = null;
@@ -429,7 +527,7 @@
     leaving = false;
     started = null;
     body.dataset.skin = "standard";
-    body.classList.remove("archive-entering");
+    body.classList.remove("archive-entering", "archive-switching");
     body.style.removeProperty("padding-right");
     ["tabindex", "role", "aria-label"].forEach(function (name) {
       paper.removeAttribute(name);
@@ -443,18 +541,37 @@
 
   function tick(timestamp) {
     if (state !== "entering") return;
-    if (started === null) started = timestamp;
+    if (started === null) {
+      // The first full-size 3D frame can take a moment on a cold graphics driver.
+      // Start the clock, and with it the sound, once frames arrive evenly.
+      const gap = timestamp - lastTick;
+      lastTick = timestamp;
+      if (stage && settling < 12 && (settling < 2 || gap > 34)) {
+        ++settling;
+        try {
+          renderAt(0, timestamp);
+        } catch (error) {
+          showFlat(error);
+          return;
+        }
+        frame = window.requestAnimationFrame(tick);
+        return;
+      }
+      started = timestamp;
+    }
     playAudio();
-    const t = Math.min(END, ((timestamp - started) / 1000) * speed);
+    const end = stage ? stage.end : END;
+    const t = Math.min(end, ((timestamp - started) / 1000) * speed);
     try {
-      if (t >= END) {
+      if (t >= end) {
         finish();
         return;
       }
-      renderAt(t);
+      renderAt(t, timestamp);
       frame = window.requestAnimationFrame(tick);
     } catch (error) {
-      fail(error);
+      if (stage) showFlat(error);
+      else fail(error);
     }
   }
 
@@ -475,21 +592,19 @@
     if (label) label.textContent = "Opening…";
     announce("Opening archive.");
     try {
-      const variant = selectedVariant();
-      const images = await warmRenderer();
+      const ready = await stageInTime();
       if (id !== request) return;
-      state = "entering";
-      // Keep the page still when its scrollbar disappears.
-      const gutter = window.innerWidth - document.documentElement.clientWidth;
-      if (gutter > 0) body.style.paddingRight = gutter + "px";
-      body.classList.add("archive-entering");
-      page.setAttribute("inert", "");
-      renderer = window.createArchiveRenderer(
-        canvas,
-        { paper: images[1], sword: motion.matches ? null : images[2] || null },
-        variant,
-      );
-      fit();
+      if (ready && !ready.dead) {
+        stage = ready;
+        begin(); // Measures the scrollbar, so it comes before the skin hides it.
+        body.dataset.skin = "scroll-3d";
+        stage.open();
+      } else {
+        const images = await warmRenderer();
+        if (id !== request) return;
+        begin();
+        openCanvas(images);
+      }
       setUrl(true);
       if (motion.matches || instant === true) {
         finish();
@@ -497,9 +612,60 @@
       }
       focus(skip);
       started = null;
+      settling = 0;
       frame = window.requestAnimationFrame(tick);
     } catch (error) {
-      if (id === request) fail(error);
+      if (id !== request) return;
+      if (stage) showFlat(error);
+      else fail(error);
+    }
+  }
+
+  function begin() {
+    state = "entering";
+    // Keep the page still when its scrollbar disappears.
+    const gutter = window.innerWidth - document.documentElement.clientWidth;
+    if (gutter > 0) body.style.paddingRight = gutter + "px";
+    body.classList.add("archive-entering");
+    page.setAttribute("inert", "");
+  }
+
+  function openCanvas(images) {
+    renderer = window.createArchiveRenderer(
+      canvas,
+      { paper: images[1], sword: motion.matches ? null : images[2] || null },
+      selectedVariant(),
+    );
+    fit();
+  }
+
+  // 3D stopped working while it was on screen. Show the same text on the canvas scroll.
+  async function showFlat(error) {
+    console.warn("Archive switched to the canvas version.", error);
+    const broken = stage;
+    flat = true;
+    stageLoad = null;
+    window.cancelAnimationFrame(frame);
+    stopAudio();
+    stage = null;
+    if (broken) broken.destroy();
+    if (state !== "entering" && state !== "scroll") return;
+    state = "loading";
+    // Stay on a dark screen until the artwork arrives.
+    body.classList.add("archive-switching");
+    announce("Opening archive.");
+    const id = ++request;
+    try {
+      const images = await warmRenderer();
+      if (id !== request) return;
+      state = "entering";
+      body.classList.remove("archive-switching");
+      body.dataset.skin = "standard";
+      openCanvas(images);
+      setUrl(true);
+      finish();
+    } catch (failure) {
+      if (id === request) fail(failure);
     }
   }
 
@@ -547,7 +713,8 @@
       leave();
     } else if (state === "loading") {
       reset();
-      setUrl(false);
+      if (entryIsOurs()) window.history.back();
+      else setUrl(false);
       announce("Opening cancelled.");
       focus(toggle);
     }
@@ -561,7 +728,7 @@
   document.addEventListener(
     "wheel",
     function (event) {
-      if (state !== "scroll" || event.ctrlKey || paper.contains(event.target))
+      if (state !== "scroll" || stage || event.ctrlKey || paper.contains(event.target))
         return;
       const unit =
         event.deltaMode === 1
@@ -576,6 +743,7 @@
   document.addEventListener("pointerup", function (event) {
     if (
       state === "scroll" &&
+      !stage &&
       !paper.contains(event.target) &&
       !close.contains(event.target)
     )
@@ -613,5 +781,9 @@
     else if (state === "loading") reset();
   });
 
-  if (urlIsOpen()) enter();
+  if (urlIsOpen()) {
+    // Coming back from another page returns to the text without a second opening.
+    const visit = performance.getEntriesByType("navigation")[0];
+    enter(Boolean(visit && visit.type === "back_forward"));
+  }
 })();

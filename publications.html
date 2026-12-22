@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Publications — Yimiao Yu</title>
-  <meta name="description" content="Publications and selected projects by Yimiao Yu, M.S. Data Science at NYU.">
+  <meta name="description" content="Publications by Yimiao Yu, M.S. Data Science at NYU.">
 
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
@@ -18,9 +18,9 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js?v=5"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css?v=5">
-  <link rel="stylesheet" href="assets/css/style.css?v=5">
+  <script defer src="assets/js/theme.js?v=6"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=6">
+  <link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
 <body>
   <div class="page">
@@ -33,7 +33,6 @@
           <a class="nav__link" href="index.html#about">About</a>
           <a class="nav__link nav__link--active" href="publications.html" aria-current="page">Publications</a>
           <a class="nav__link" href="assets/files/Yimiao_Yu_CV.pdf">CV</a>
-          <a class="nav__link" href="blog/">Blog</a>
         </div>
         <button class="theme-toggle" type="button" data-theme-toggle>
           <span class="theme-toggle__dot" aria-hidden="true"></span>
@@ -54,15 +53,11 @@
       </div>
 
       <!-- ══ PAPERS ══ -->
-      <section class="band" aria-labelledby="papers-label">
+      <section class="band">
         <div class="wrap">
-          <div class="section-head" data-reveal>
-            <div class="section-head__ornament" aria-hidden="true">⁂</div>
-            <h2 class="section-head__label" id="papers-label">Papers</h2>
-          </div>
           <article class="paper" data-reveal>
             <div class="paper__meta">2026 · NeurIPS Workshop · Poster</div>
-            <h3 class="paper__title"><a href="https://arxiv.org/abs/2610.00771">Localizing Transfer Between Memorization Tasks</a> <span class="paper__title-note">NeurIPS 2026 Workshop on Neural Network Artifacts as a New Data Modality</span></h3>
+            <h2 class="paper__title"><a href="https://arxiv.org/abs/2610.00771">Localizing Transfer Between Memorization Tasks</a> <span class="paper__title-note">NeurIPS 2026 Workshop on Neural Network Artifacts as a New Data Modality</span></h2>
             <div class="paper__authors">Yimiao Yu &amp; Florentin Guth</div>
             <p class="paper__summary">Memorizing one set of random labels speeds up memorizing another: after a short warm-up, each epoch of pre-training saves about one epoch of fine-tuning. Early in pre-training, an epoch on pure noise can even save more than one downstream epoch. We decompose the speedup into a magnitude-driven part in the last layer, explained by weight-norm growth, and a structure-driven part in the convolutional layers, partly carried by their covariance.</p>
             <div class="paper__links">
@@ -71,32 +66,6 @@
               <a href="https://github.com/feima3333/transfer-between-memorization-tasks">Code</a>
             </div>
           </article>
-        </div>
-      </section>
-
-      <!-- ══ SELECTED PROJECTS ══ -->
-      <section class="band band--alt" aria-labelledby="selected-projects-label">
-        <div class="wrap">
-          <div class="section-head" data-reveal>
-            <div class="section-head__ornament" aria-hidden="true">⁂</div>
-            <h2 class="section-head__label" id="selected-projects-label">Selected Projects</h2>
-          </div>
-          <div class="pub-list" data-reveal>
-            <div class="pub-list__row">
-              <span class="pub-list__date">Dec 2025</span>
-              <div class="pub-list__body">
-                <div class="pub-list__title">Gender Bias in Student Evaluations of Teaching</div>
-                <p class="pub-list__desc">89,893 RateMyProfessor records; small but significant pro-male bias <span class="nowrap">(d = 0.064)</span>.</p>
-              </div>
-            </div>
-            <div class="pub-list__row">
-              <span class="pub-list__date">Nov 2025</span>
-              <div class="pub-list__body">
-                <div class="pub-list__title">Movie Ratings Hypothesis Testing</div>
-                <p class="pub-list__desc">400 films, 1,000+ raters; popularity predicts rating <span class="nowrap">(|r| = 0.252)</span>.</p>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 

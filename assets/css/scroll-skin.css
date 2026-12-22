@@ -353,6 +353,7 @@ body[data-skin="scroll"] .profile__contact {
 
 /* Print the text of an open archive as an ordinary page. */
 @media print {
+  #archive-3d,
   #archive-canvas,
   #archive-skip,
   #archive-close {
@@ -368,5 +369,393 @@ body[data-skin="scroll"] .profile__contact {
     overflow: visible !important;
     mask-image: none !important;
     outline: none !important;
+  }
+}
+
+/* ── 3D archive ──────────────────────────────────────────────────────────
+   Built by archive-3d.js. --f, --c, --w, --l, --r, --pad and --ends are measured there. */
+#archive-3d {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  visibility: hidden;
+  opacity: 0;
+  overflow: hidden;
+  color: #392315;
+  background: #0b0807;
+  font-family: "Yu Text", Georgia, serif;
+}
+/* Nearly invisible at first, so the browser paints it before the fade begins. */
+#archive-3d.is-open {
+  visibility: visible;
+  opacity: 0.001;
+}
+#archive-3d.is-lit {
+  opacity: 1;
+}
+.archive-entering #archive-3d.is-lit {
+  transition: opacity 320ms ease-out;
+}
+body[data-skin="scroll-3d"] {
+  overflow: hidden;
+}
+/* Between the 3D and canvas versions, if 3D fails while it is open. */
+body.archive-switching {
+  background: #0b0807;
+  transition: none;
+}
+body.archive-switching .page {
+  visibility: hidden;
+}
+body.archive-switching #archive-skip,
+body.archive-switching #archive-close {
+  display: none !important;
+}
+body[data-skin="scroll-3d"] #archive-canvas {
+  display: none;
+}
+body[data-skin="scroll-3d"]:not(.archive-entering) #archive-close {
+  display: block;
+}
+#archive-3d *,
+#archive-3d *::before,
+#archive-3d *::after {
+  box-sizing: border-box;
+}
+#archive-3d canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.a3-runner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  scrollbar-width: none;
+  outline: 0;
+}
+.a3-runner::-webkit-scrollbar {
+  display: none;
+}
+.rest .a3-runner {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.a3-runner:focus-visible:not(.is-quiet) {
+  outline: 2px solid #d5984d;
+  outline-offset: -4px;
+}
+.a3-sizer {
+  position: relative;
+}
+.a3-pin {
+  position: sticky;
+  left: 0;
+  top: 0;
+  overflow: clip;
+}
+/* Nearly invisible rather than hidden, so the text is rasterised before it is needed. */
+.a3-view {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  overflow: clip;
+  opacity: 0.001;
+  will-change: transform, opacity;
+}
+.live .a3-view {
+  opacity: 1;
+}
+.a3-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  height: 100%;
+  will-change: transform;
+  font-size: var(--f);
+  font-weight: 425;
+  line-height: 1.5;
+}
+.a3-track section {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: var(--w);
+  height: 100%;
+  padding: calc(var(--c) * 0.1) var(--r, var(--pad)) calc(var(--c) * 0.1)
+    var(--l, var(--pad));
+}
+.a3-track :is(h2, h3, p, ul, figure) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: none;
+}
+.a3-track li {
+  margin: 0;
+  padding: 0;
+}
+.a3-track li::before {
+  content: none;
+}
+.a3-track a {
+  padding-block: 0.5em;
+  color: #742812;
+  text-decoration: underline;
+  text-decoration-color: #74281266;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+}
+.a3-track a:hover {
+  text-decoration-color: currentColor;
+}
+.a3-track a:focus-visible,
+.a3-pager button:focus-visible {
+  outline: 2px solid #a8541f;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.a3-track .name {
+  color: #392315;
+  font: 600 3.3em/1 Cinzel, serif;
+  letter-spacing: 0.02em;
+}
+.a3-track .sub {
+  margin-top: 0.55em;
+  color: #5d3621;
+  font: italic 425 1.18em/1.4 "EB Garamond", Georgia, serif;
+}
+.a3-track .rub {
+  color: #76220c;
+  font: 600 0.74em/1.4 Cinzel, serif;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.a3-track .orn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9em;
+  margin: 1.15em 0 0.95em;
+  color: #85280f;
+  font-family: "Noto Serif", serif;
+  font-size: 1.15em;
+  line-height: 1;
+}
+.a3-track .orn::before,
+.a3-track .orn::after {
+  content: "";
+  width: 5.5em;
+  height: 1px;
+  background: linear-gradient(90deg, #85421800, #854218a0);
+}
+.a3-track .orn::after {
+  transform: scaleX(-1);
+}
+.a3-track .q {
+  margin-top: 0.22em;
+  color: #392315;
+  font: 500 2.45em/1.12 "EB Garamond", Georgia, serif;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.a3-track .title {
+  margin-top: 0.25em;
+  color: #392315;
+  font: 500 2.3em/1.1 "EB Garamond", Georgia, serif;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.a3-track .title a {
+  padding: 0;
+  text-decoration: none;
+}
+.a3-track .title a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.12em;
+}
+.a3-track .by {
+  margin-top: 0.45em;
+  color: #5d3621;
+  font: italic 425 1.15em/1.4 "EB Garamond", Georgia, serif;
+}
+.a3-track .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5em;
+  margin-top: 0.9em;
+}
+.a3-track .links a {
+  white-space: nowrap;
+}
+.a3-track .one {
+  align-items: center;
+  text-align: center;
+}
+.a3-track .one .links {
+  justify-content: center;
+}
+.a3-track .one .lead {
+  max-width: 34em;
+  margin-top: 0.85em;
+  font-size: 1.1em;
+  text-wrap: balance;
+}
+.a3-track .two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  gap: 3.4em;
+  align-content: center;
+  align-items: center;
+}
+.a3-track .two.plain {
+  grid-template-columns: minmax(0, 38em);
+  justify-content: center;
+}
+.a3-track .two .sum {
+  max-width: 33em;
+  margin-top: 0.8em;
+  text-wrap: pretty;
+}
+.a3-track .three {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr 1.15fr;
+  gap: 2.8em;
+  align-content: center;
+  align-items: start;
+  font-size: 1.1em;
+}
+.a3-track .three .rub {
+  margin-bottom: 1em;
+  padding-bottom: 0.65em;
+  border-bottom: 1px solid #85421866;
+}
+.a3-track li + li {
+  margin-top: 0.5em;
+}
+.a3-track li.ed + li.ed {
+  margin-top: 1em;
+}
+.a3-track .yr {
+  color: #76220c;
+  font: 500 0.95em/1.3 "EB Garamond", Georgia, serif;
+  letter-spacing: 0.04em;
+}
+.a3-track small {
+  display: block;
+  text-wrap: balance;
+  color: #5a3c26;
+  font-size: 0.88em;
+}
+.a3-track figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.a3-track figcaption {
+  margin-top: 0.7em;
+  color: #5d3621;
+  font: italic 425 0.98em/1.4 "EB Garamond", Georgia, serif;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Tall screens: one long sheet that rolls upwards. */
+.vert .a3-track {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.vert .a3-track section {
+  display: block;
+  width: auto;
+  height: auto;
+  padding: 1.5em var(--pad);
+  font-size: 1em;
+}
+.vert .a3-track section:first-child {
+  padding-top: var(--ends);
+}
+.vert .a3-track section:last-child {
+  padding-bottom: var(--ends);
+}
+.vert .a3-track .two figure {
+  margin-top: 1.8em;
+}
+.vert .a3-track .three > div + div {
+  margin-top: 2.2em;
+}
+.vert .a3-track .name {
+  font-size: 2.1em;
+}
+.vert .a3-track .q {
+  font-size: 1.75em;
+}
+.vert .a3-track .title {
+  font-size: 1.6em;
+}
+.vert .a3-track .links {
+  gap: 0 1.3em;
+}
+.vert .a3-track .sub i {
+  display: none;
+}
+.vert .a3-track .sub span {
+  display: block;
+}
+
+.a3-pager {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: max(0.8vh, 4px);
+  left: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.rest:not(.vert) .a3-pager {
+  display: flex;
+}
+.a3-pager button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  color: #ecd2a4;
+  background: none;
+  font: 17px/1.4 "EB Garamond", Georgia, serif;
+  opacity: 0.7;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.a3-pager button:hover,
+.a3-pager [aria-current] {
+  opacity: 1;
+}
+.a3-pager [aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+.a3-pager [aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
+}
+.a3-pager button:focus-visible {
+  outline-color: #d5984d;
+  outline-offset: -3px;
+  opacity: 1;
+}
+@media (max-width: 480px) {
+  .vert .a3-track figure svg text {
+    font-size: 20px;
   }
 }

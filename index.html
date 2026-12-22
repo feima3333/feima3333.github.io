@@ -19,10 +19,10 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js?v=5"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css?v=5">
-  <link rel="stylesheet" href="assets/css/style.css?v=5">
-  <link rel="stylesheet" href="assets/css/scroll-skin.css?v=5">
+  <script defer src="assets/js/theme.js?v=6"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=6">
+  <link rel="stylesheet" href="assets/css/style.css?v=6">
+  <link rel="stylesheet" href="assets/css/scroll-skin.css?v=6">
 </head>
 <body data-skin="standard">
   <canvas id="archive-canvas" aria-hidden="true"></canvas>
@@ -39,7 +39,6 @@
           <a class="nav__link nav__link--active" href="#about" aria-current="page">About</a>
           <a class="nav__link" href="publications.html">Publications</a>
           <a class="nav__link" href="assets/files/Yimiao_Yu_CV.pdf">CV</a>
-          <a class="nav__link" href="blog/">Blog</a>
         </div>
         <button class="theme-toggle" type="button" data-theme-toggle>
           <span class="theme-toggle__dot" aria-hidden="true"></span>
@@ -92,6 +91,19 @@
                 <a href="https://github.com/feima3333/transfer-between-memorization-tasks">Code</a>
                 <a href="publications.html">All publications</a>
               </div>
+              <!-- Drawing shown beside this paper in the 3D archive only. -->
+              <template data-archive-figure>
+                <figure>
+                  <svg viewBox="0 0 400 250" fill="none" stroke="#4b2c18" stroke-width="1.6" stroke-linecap="round" role="img" aria-label="Schematic: the pre-trained curve rises earlier than the curve from scratch">
+                    <path d="M34 10 33 214 390 215M29 18l5-9 5 8M382 210l9 5-9 5"/>
+                    <path d="M36 206C90 204 104 196 126 128S168 34 220 30 330 27 380 27" stroke="#85280f" stroke-width="2.4"/>
+                    <path d="M36 207C160 206 196 200 224 130S268 38 316 32 360 29 380 28" stroke-width="2"/>
+                    <path d="M130 121h89M137 116l-8 5 8 5M212 116l8 5-8 5" stroke-dasharray="none" stroke-width="1.2"/>
+                    <g fill="#4b2c18" stroke="none" font-family="EB Garamond,serif" font-style="italic" font-size="17"><text x="180" y="112" text-anchor="middle">time saved</text><text x="133" y="88" text-anchor="end" fill="#85280f">pre-trained</text><text x="262" y="142">from scratch</text><text x="180" y="240">training time</text><text transform="translate(20 158) rotate(-90)">accuracy</text></g>
+                  </svg>
+                  <figcaption>Schematic, not measured data</figcaption>
+                </figure>
+              </template>
             </article>
           </div>
         </div>
@@ -101,7 +113,7 @@
       <section class="wrap background" aria-label="Background">
         <section class="background__bio">
           <h2 class="duo__title">Biography</h2>
-          <p>I'm a data science master's student at NYU in New York. Before moving here, I studied data science in Zhoushan, an island city in China.</p>
+          <p>I'm a data science master's student at NYU in New York. Before moving here, I studied data science in Zhoushan, an island city in China. I'm applying to PhD programs for Fall 2027.</p>
         </section>
         <div class="duo">
           <section>
@@ -152,6 +164,6 @@
     </footer>
 
   </div>
-  <script src="assets/js/skin-switch.js?v=5"></script>
+  <script src="assets/js/skin-switch.js?v=6"></script>
 </body>
 </html>
