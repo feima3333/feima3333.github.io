@@ -1,8 +1,8 @@
 // The reading stage around the 3D scroll: builds its pages from the homepage's own
 // text, keeps that text on the vellum, and handles paging. skin-switch.js decides
 // when it opens and falls back to the canvas version if anything here fails.
-import { createScroll, END } from "./scroll3d.js?v=13";
-import { createHorn } from "./horn.js?v=13";
+import { createScroll, END } from "./scroll3d.js?v=14";
+import { createHorn } from "./horn.js?v=14";
 
 const FACES = [
   ["600 24px Cinzel", "A"],
@@ -45,10 +45,19 @@ function buildPages(source) {
 
   // The name keeps its classes: they pick the lettering and hide the plain text.
   const name = one(".profile__name");
+  const portrait = make("img");
+  portrait.src = "assets/img/archive/portrait.webp";
+  portrait.alt = "Ink drawing of Yimiao Yu";
+  portrait.width = 760;
+  portrait.height = 1030;
+  pages.push(make("section", "cover", [
+    make("figure", "", [portrait]),
+    ...(name ? [make("h2", "name", [...name.cloneNode(true).childNodes])] : []),
+  ]));
+
   const ornament = make("p", "orn", "⁂");
   ornament.setAttribute("aria-hidden", "true");
   pages.push(make("section", "one", [
-    ...(name ? [make("h2", "name", [...name.cloneNode(true).childNodes])] : []),
     ornament,
     ...put("p", "rub", one(".profile__eyebrow")),
     ...put("h3", "q", one(".profile__question")),
@@ -95,7 +104,7 @@ export async function createArchive3D({ source, before, onLost, onError }) {
   const track = make("div", "a3-track", buildPages(source));
   const pages = [...track.children];
   const horn = createHorn();
-  pages[0].append(horn.button);
+  track.querySelector(".one").append(horn.button);
   const view = make("div", "a3-view", [track]);
   const pin = make("div", "a3-pin", [view]);
   const sizer = make("div", "a3-sizer", [pin]);

@@ -29,7 +29,7 @@ A click or keyboard activation of the seal enables the original stereo effect in
 The parts of the archive:
 
 - [assets/js/skin-switch.js](assets/js/skin-switch.js) owns opening, closing, history, sound and the choice between the two versions.
-- [assets/js/archive-3d.js](assets/js/archive-3d.js) builds the pages from the homepage's own text, so an edit to `index.html` also changes the scroll. Each `.paper` article becomes a page. A `<template data-archive-figure>` inside it adds a drawing beside the text.
+- [assets/js/archive-3d.js](assets/js/archive-3d.js) builds the pages from the homepage's own text, so an edit to `index.html` also changes the scroll. Each `.paper` article becomes a page. A `<template data-archive-figure>` inside it adds a drawing beside the text. The first page holds only the portrait (`assets/img/archive/portrait.webp`) and the signature; the 2D version leaves the portrait out.
 - [assets/js/scroll3d.js](assets/js/scroll3d.js) draws the scene. It uses no image files.
 - [assets/js/vendor/three.js](assets/js/vendor/three.js) is the part of [three.js](https://threejs.org) 0.187.0 that the scene imports ([MIT license](assets/js/vendor/three-LICENSE.txt)). To rebuild it, list the names used in `scroll3d.js` in an `entry.js` of the form `export { Scene, … } from "three";` and run `npx esbuild entry.js --bundle --format=esm --minify --target=es2020 --outfile=three.js`.
 
@@ -57,6 +57,6 @@ The records are acoustic recordings from 1915 to 1923, in the public domain in t
 
 ## War horn
 
-The war horn (`horn.js`, `horn-art.js`, `horn.css`) hangs on the first page of the 3D archive only; the 2D version has none. It sounds once per click, never by itself, and a second click silences it. The drawing and the sound load with the archive, so homepage visitors download neither.
+The war horn (`horn.js`, `horn-art.js`, `horn.css`) hangs on the second page of the 3D archive only; the 2D version has none. It sounds once per click, never by itself, and a second click silences it. The drawing and the sound load with the archive, so homepage visitors download neither.
 
 The sound ([assets/audio/war-horn.mp3](assets/audio/war-horn.mp3), 21 seconds) is a two-note call followed by war drums. The horn is a CC0 sound from The Battle for Wesnoth. The drums are "Taiko 1" from the game 0 A.D. by Wildfire Games, so the whole file is under CC BY-SA 3.0. Keep the credit in [assets/audio/SOURCES.txt](assets/audio/SOURCES.txt) with it. The movement in `horn.css` is timed to the two notes (0.18 and 1.6 seconds) and to the beat of the drums from 5.29 seconds; `DRUMS` and `LAST` in `horn.js` say when the drums take over and end.

@@ -1,4 +1,4 @@
-/* The aurochs war horn on the first page of the 3D archive. horn.js sets data-state: idle, blowing or drums.
+/* The aurochs war horn on the second page of the 3D archive. horn.js sets data-state: idle, blowing or drums.
    The sound (war-horn.mp3): silence to 0.18 s, a low note, the second note from 1.6 s to about 5 s. From 5.29 s the
    drums take over at 97.5 beats a minute (one beat is 615.4 ms), up to the last blow at 17.6 s. */
 .a3-track .one {

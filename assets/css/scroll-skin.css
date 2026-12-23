@@ -594,6 +594,21 @@ body[data-skin="scroll-3d"]:not(.archive-entering) #archive-close {
 .a3-track .links a {
   white-space: nowrap;
 }
+.a3-track .cover {
+  align-items: center;
+}
+.a3-track .cover figure {
+  width: 18.2em;
+}
+.a3-track .cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.a3-track .cover .name {
+  margin-top: 0.35em;
+  font-size: 2.3em;
+}
 .a3-track .one {
   align-items: center;
   text-align: center;
@@ -685,6 +700,13 @@ body[data-skin="scroll-3d"]:not(.archive-entering) #archive-close {
 }
 .vert .a3-track section:last-child {
   padding-bottom: var(--ends);
+}
+.vert .a3-track .cover figure {
+  width: 66%;
+  margin: 0 auto;
+}
+.vert .a3-track .cover .name {
+  font-size: 2.3em;
 }
 .vert .a3-track .two figure {
   margin-top: 1.8em;
