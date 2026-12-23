@@ -82,7 +82,9 @@ html {
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  /* A faint concrete grain. It is transparent, so both themes keep their own colour;
+     two sizes hide the repeat. */
+  background: url("../img/grain.webp") 0 0 / 256px, var(--bg) url("../img/grain.webp") 0 0 / 362px;
   color: var(--ink);
   font-family: var(--font);
   font-size: 1rem;

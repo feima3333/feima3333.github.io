@@ -18,9 +18,10 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js?v=10"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css?v=10">
-  <link rel="stylesheet" href="assets/css/style.css?v=10">
+  <script defer src="assets/js/theme.js?v=11"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=11">
+  <link rel="stylesheet" href="assets/css/style.css?v=11">
+  <link rel="stylesheet" href="assets/css/gramophone.css?v=11">
 </head>
 <body>
   <div class="page">
@@ -73,7 +74,11 @@
 
     <!-- ══ FOOTER ══ -->
     <footer class="footer">
-      <div class="wrap">
+      <div class="wrap skin-footer">
+        <div class="footer__pair">
+          <button type="button" class="gramophone" data-gramophone aria-label="Gramophone" aria-pressed="false" hidden><svg class="gramophone__art" aria-hidden="true" focusable="false"></svg></button>
+        </div>
+        <p class="gramophone__caption" data-gramophone-caption aria-live="polite"></p>
         <p class="footer__motto">— the adventure continues —</p>
         <div class="footer__inner">
           <span class="footer__name">Yimiao Yu</span>
@@ -87,5 +92,6 @@
     </footer>
 
   </div>
+  <script defer src="assets/js/gramophone.js?v=11"></script>
 </body>
 </html>

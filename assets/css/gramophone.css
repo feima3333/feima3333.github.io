@@ -3,6 +3,9 @@
    It stays in the right margin while the page scrolls. A phone has no margin to
    spare, so there it stands in the footer. While it plays, its record follows the
    reader, and a tap on the record opens a small player. */
+/* Seconds per turn, for the gramophone and for the record that follows. */
+:root { --turn: 7; }
+
 .footer__pair {
   display: flex;
   justify-content: center;
@@ -157,7 +160,7 @@
   transition: transform 220ms ease-out;
 }
 .g-spin {
-  animation: gramophone-turn 2s linear infinite paused;
+  animation: gramophone-turn calc(var(--turn) * 1s) linear infinite paused;
 }
 /* While .g-spin turns at a constant rate, this layer turns against it and eases out,
    so the sum starts from rest; on stopping it carries on alone and slows down. */
@@ -202,7 +205,7 @@
 }
 [data-state="loading"] .g-coast,
 [data-state="playing"] .g-coast {
-  transform: rotate(-135deg);
+  transform: rotate(calc(-270deg / var(--turn)));
 }
 [data-state="playing"] .g-horn {
   animation: gramophone-breathe 1.5s ease-in-out 600ms infinite;
@@ -261,7 +264,7 @@
 .disc__mark { fill: none; stroke: var(--bg); stroke-width: 1.8; }
 .disc__hole { fill: var(--bg); }
 .disc__light { fill: var(--bg); opacity: 0.8; }
-.disc__turn { animation: gramophone-turn 4s linear infinite paused; }
+.disc__turn { animation: gramophone-turn calc(var(--turn) * 1s) linear infinite paused; }
 [data-state="loading"] .disc__turn,
 [data-state="playing"] .disc__turn { animation-play-state: running; }
 

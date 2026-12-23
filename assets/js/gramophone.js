@@ -157,6 +157,14 @@
       follow();
     }).observe(button);
 
+  // After a reload, Back can still reach a page that was swapped in: load it.
+  let turning = false;
+  const file = () => location.pathname.replace(/index\.html$/, "");
+  const loaded = file();
+  window.addEventListener("popstate", function () {
+    if (!turning && file() !== loaded) location.reload();
+  });
+
   function create() {
     audio = new Audio();
     audio.preload = "none";
@@ -181,6 +189,10 @@
     audio.addEventListener("timeupdate", progress);
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
+    // From now on the site's own pages are swapped in place, so the music goes on.
+    import("./page-turn.js?v=11").then(function () {
+      turning = true;
+    }, function () {});
   }
 
   function fail() {
@@ -255,6 +267,22 @@
     stop(0);
   });
 
+  // The drawing is kept in the homepage only; other pages borrow it.
+  function draw() {
+    const art = button.querySelector("svg");
+    if (art.firstChild) return Promise.resolve();
+    return fetch("index.html")
+      .then(function (response) {
+        return response.text();
+      })
+      .then(function (html) {
+        const home = new DOMParser().parseFromString(html, "text/html");
+        art.replaceWith(home.querySelector("[data-gramophone] svg"));
+      });
+  }
+
   show("idle");
-  button.hidden = false;
+  draw().then(function () {
+    button.hidden = false;
+  }, function () {});
 })();

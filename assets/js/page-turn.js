@@ -1,0 +1,131 @@
+/* Swaps the site's own pages in place, so the gramophone plays on.
+   gramophone.js loads this with the first play; until then links work as usual. */
+const PAGES = ["index.html", "publications.html"];
+const root = new URL("../../", import.meta.url);
+const views = new Map();
+let turn = 0;
+
+function nameOf(href) {
+  const url = new URL(href, location.href);
+  const name = url.pathname.slice(root.pathname.length) || "index.html";
+  const ours = url.origin === root.origin && url.pathname.startsWith(root.pathname);
+  return ours && PAGES.includes(name) ? name : null;
+}
+
+function links() {
+  return document.querySelector(".nav__links");
+}
+
+let shown = nameOf(location.href);
+views.set(shown, { title: document.title, main: document.querySelector("main"), links: links(), y: scrollY });
+
+function whenLoaded(element, place) {
+  return new Promise(function (resolve, reject) {
+    element.onload = resolve;
+    element.onerror = reject;
+    place.append(element);
+  });
+}
+
+async function load(name) {
+  const response = await fetch(new URL(name, root));
+  if (!response.ok) throw new Error("No such page");
+  const page = new DOMParser().parseFromString(await response.text(), "text/html");
+  const here = new Set([...document.querySelectorAll("link[rel=stylesheet]")].map((sheet) => sheet.href));
+  await Promise.all(
+    [...page.querySelectorAll("link[rel=stylesheet]")]
+      .map((sheet) => new URL(sheet.getAttribute("href"), root).href)
+      .filter((href) => !here.has(href))
+      .map((href) => whenLoaded(Object.assign(document.createElement("link"), { rel: "stylesheet", href }), document.head)),
+  );
+  return {
+    title: page.title,
+    main: document.adoptNode(page.querySelector("main")),
+    links: document.adoptNode(page.querySelector(".nav__links")),
+    y: 0,
+    page,
+  };
+}
+
+// The homepage brings the seal and the archive view with it.
+function settle(view) {
+  const page = view.page;
+  delete view.page;
+  if (!page.body.dataset.skin || document.body.dataset.skin) return;
+  document.body.dataset.skin = page.body.dataset.skin;
+  document.querySelector(".page").before(...[...page.body.children].filter((part) => part.id.startsWith("archive-")));
+  document.querySelector(".footer__pair").append(page.querySelector("[data-skin-toggle]"));
+  const script = page.querySelector('script[src*="skin-switch"]').getAttribute("src");
+  whenLoaded(Object.assign(document.createElement("script"), { src: new URL(script, root).href }), document.body).catch(function () {});
+}
+
+function show(name) {
+  const old = views.get(shown);
+  const view = views.get(name);
+  if (view === old) return;
+  old.main.replaceWith(view.main);
+  links().replaceWith(view.links);
+  document.title = view.title;
+  shown = name;
+  if (view.page) settle(view);
+  const seal = document.querySelector("[data-skin-toggle]");
+  if (seal) seal.style.display = name === "index.html" ? "" : "none";
+}
+
+function scrollToPlace(y, hash) {
+  const target = hash && document.getElementById(decodeURIComponent(hash.slice(1)));
+  if (target) target.scrollIntoView({ behavior: "instant" });
+  else scrollTo({ top: y, behavior: "instant" });
+}
+
+async function go(url, back) {
+  const name = nameOf(url);
+  const id = ++turn;
+  try {
+    if (!views.has(name)) {
+      const view = await load(name);
+      if (id !== turn) return;
+      if (!views.has(name)) views.set(name, view);
+    }
+  } catch {
+    if (id === turn) back ? location.reload() : location.assign(url);
+    return;
+  }
+  // A link starts at the top of the page; Back returns to where the reader was.
+  const y = back ? views.get(name).y : 0;
+  if (!back && url.href !== location.href) history.pushState(null, "", url);
+  show(name);
+  scrollToPlace(y, back ? "" : url.hash);
+  if (!back) {
+    const main = views.get(name).main;
+    main.tabIndex = -1;
+    main.style.outline = "none";
+    main.focus({ preventScroll: true });
+  }
+}
+
+addEventListener("scroll", function () {
+  const skin = document.body.dataset.skin;
+  if (nameOf(location.href) === shown && (!skin || skin === "standard")) views.get(shown).y = scrollY;
+}, { passive: true });
+
+document.addEventListener("click", function (event) {
+  const link = event.target.closest && event.target.closest("a[href]");
+  const skin = document.body.dataset.skin;
+  if (
+    !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
+    event.shiftKey || event.altKey || link.target || link.getAttribute("href").startsWith("#") ||
+    (skin && skin !== "standard") || !nameOf(link.href)
+  )
+    return;
+  event.preventDefault();
+  go(new URL(link.href), false);
+});
+
+// Before the archive's own listener, which needs the homepage in place.
+addEventListener("popstate", function () {
+  const name = nameOf(location.href);
+  if (!name) return;
+  if (name !== shown) go(new URL(location.href), true);
+  else turn++;
+}, true);
