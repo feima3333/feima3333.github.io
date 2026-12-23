@@ -5,15 +5,29 @@
   const button = document.querySelector("[data-gramophone]");
   if (!button || typeof Audio === "undefined") return;
 
-  // The file opens with 0.6 s of silence, the time the needle takes to drop.
-  const track = {
-    src: "assets/audio/the-swan.mp3",
-    title: "The Swan",
-    by: "Hans\u00a0Kindler,\u00a01916",
-    length: 162,
-  };
+  // Every file opens with 0.6 s of silence, the time the needle takes to drop.
+  const records = [
+    ["the-swan", "The Swan", "Saint-Sa\u00ebns", "Hans Kindler, 1916", 163],
+    ["bach-largo", "Largo for Two Violins", "Bach", "Kreisler & Zimbalist, 1915", 283],
+    ["first-arabesque", "First Arabesque", "Debussy", "Ada Sassoli, 1920", 188],
+    ["mazurka", "Mazurka in C-sharp Minor", "Chopin", "Sergei Rachmaninoff, 1923", 111],
+    ["marche-miniature", "Marche Miniature", "Tchaikovsky", "Boston Symphony, 1917", 124],
+    ["scherzo", "Scherzo", "Tchaikovsky", "Jascha Heifetz, 1919", 180],
+    ["cello-prelude", "Prelude in C", "Bach", "Pablo Casals, 1915", 217],
+  ].map(function (r) {
+    return {
+      src: "assets/audio/" + r[0] + ".mp3",
+      title: r[1],
+      composer: r[2],
+      by: r[3].replace(", ", ",\u00a0"),
+      length: r[4],
+    };
+  });
+  const SOURCES = "assets/audio/SOURCES.txt";
+  let track = records[0];
   const VOLUME = 0.55;
   const caption = document.querySelector("[data-gramophone-caption]");
+  const more = document.querySelector("[data-gramophone-more]");
   let audio = null;
   let fade = 0;
 
@@ -29,9 +43,10 @@
         state === "error"
           ? "The record would not play"
           : on || state === "paused"
-            ? track.title + (track.by ? "\u00a0— " + track.by : "")
+            ? track.title + "\u00a0— " + track.by
             : "";
     }
+    if (more) more.hidden = state === "idle" && !shelf;
   }
 
   // Phones only: while it plays, the record follows the reader away from the
@@ -40,14 +55,15 @@
   let offstage = false;
   let lingering = 0;
   let open = false;
+  let asked = false; // Opened from the footer, so it stays when the gramophone is in view.
   let ui = null;
 
   function follow() {
     const state = button.dataset.state;
     const on = state === "loading" || state === "playing";
     const away = offstage && phone.matches;
-    if (!away) open = false;
-    if (!ui && !(away && on)) return;
+    if (!phone.matches || (!away && !asked)) open = asked = false;
+    if (!ui && !open && !(away && on)) return;
     if (!ui) ui = build();
     // After a stop the record rests for a moment before it leaves.
     if (on) {
@@ -64,6 +80,8 @@
     ui.record.dataset.state = ui.player.dataset.state = state;
     ui.record.setAttribute("aria-expanded", String(open));
     ui.toggle.setAttribute("aria-label", on ? "Pause" : "Play");
+    ui.record.setAttribute("aria-label", track.title + ", open player");
+    ui.title.textContent = track.title;
     ui.by.textContent = state === "error" ? "The record would not play" : track.by;
     progress();
   }
@@ -86,6 +104,83 @@
     ui.end.textContent = clock(length);
   }
 
+  // The list of records: in a card beside the gramophone, or in the phone's player.
+  function list() {
+    const box = document.createElement("div");
+    const rows = document.createElement("ol");
+    box.className = "records";
+    records.forEach(function (record) {
+      const row = document.createElement("li");
+      const pick = document.createElement("button");
+      const title = document.createElement("span");
+      const by = document.createElement("small");
+      pick.type = "button";
+      title.textContent = record.title;
+      by.textContent = record.composer + " · " + record.by;
+      pick.append(title, " ", by);
+      pick.addEventListener("click", function () {
+        choose(record);
+      });
+      row.append(pick);
+      rows.append(row);
+    });
+    const sources = document.createElement("a");
+    sources.href = SOURCES;
+    sources.target = "_blank";
+    sources.rel = "noopener";
+    sources.textContent = "Sources";
+    box.append(rows, sources);
+    return box;
+  }
+
+  function mark() {
+    document.querySelectorAll(".records ol").forEach(function (rows) {
+      [...rows.children].forEach(function (row, i) {
+        if (records[i] === track) row.firstChild.setAttribute("aria-current", "true");
+        else row.firstChild.removeAttribute("aria-current");
+      });
+    });
+  }
+
+  let shelf = null;
+  function unshelve(refocus) {
+    if (!shelf) return;
+    shelf.remove();
+    shelf = null;
+    more.setAttribute("aria-expanded", "false");
+    if (refocus) more.focus({ preventScroll: true });
+    more.hidden = button.dataset.state === "idle";
+  }
+
+  if (more) {
+    more.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", function () {
+      if (phone.matches) {
+        open = asked = true;
+        follow();
+        ui.toggle.focus({ preventScroll: true });
+        return;
+      }
+      if (shelf) return unshelve();
+      shelf = list();
+      shelf.classList.add("records--card");
+      shelf.setAttribute("role", "group");
+      shelf.setAttribute("aria-label", "Records");
+      more.parentNode.after(shelf);
+      more.setAttribute("aria-expanded", "true");
+      mark();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && shelf) unshelve(shelf.contains(document.activeElement));
+    });
+    document.addEventListener("pointerdown", function (event) {
+      if (shelf && ![shelf, more, button].some((part) => part.contains(event.target))) unshelve();
+    });
+    phone.addEventListener("change", function () {
+      unshelve();
+    });
+  }
+
   function build() {
     // The grooves turn; the light on them stays where it is.
     const grooves = [45, 41, 37, 33, 29, 25]
@@ -102,7 +197,6 @@
     const record = document.createElement("button");
     record.type = "button";
     record.className = "record";
-    record.setAttribute("aria-label", track.title + ", open player");
     record.innerHTML = disc;
 
     const player = document.createElement("div");
@@ -115,13 +209,15 @@
       '<button type="button" class="player__toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="player__play" d="M8 5l11 7-11 7z"/><path class="player__pause" d="M8 5v14M16 5v14"/></svg></button>' +
       '<button type="button" class="player__close" aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>' +
       '<div class="player__time"><span></span><input type="range" min="0" step="1" aria-label="Position"><span></span></div>';
-    player.querySelector(".player__title").textContent = track.title;
+    player.append(list());
     document.body.append(record, player);
+    mark();
 
     const times = player.querySelectorAll(".player__time span");
     const parts = {
       record: record,
       player: player,
+      title: player.querySelector(".player__title"),
       by: player.querySelector(".player__by"),
       toggle: player.querySelector(".player__toggle"),
       seek: player.querySelector("input"),
@@ -129,9 +225,10 @@
       end: times[1],
     };
     function close() {
-      open = false;
+      open = asked = false;
       follow();
-      if (record.classList.contains("is-shown")) record.focus({ preventScroll: true });
+      const back = record.classList.contains("is-shown") ? record : more;
+      if (back) back.focus({ preventScroll: true });
     }
     record.addEventListener("click", function () {
       open = true;
@@ -175,9 +272,12 @@
     audio.addEventListener("waiting", function () {
       if (button.dataset.state === "playing") show("loading");
     });
+    // The next record follows; after the last one the first is back on, at rest.
     audio.addEventListener("ended", function () {
-      audio.currentTime = 0;
-      show("idle");
+      const next = records[records.indexOf(track) + 1];
+      put(next || records[0]);
+      if (next) play();
+      else show("idle");
     });
     // Headphones unplugged, a phone call, or the system media keys.
     audio.addEventListener("pause", function () {
@@ -201,6 +301,31 @@
     show("error");
   }
 
+  function put(record) {
+    track = record;
+    if (audio) audio.src = track.src;
+    mark();
+  }
+
+  function choose(record) {
+    if (record !== track || !audio) put(record);
+    play();
+  }
+
+  function skip(by) {
+    choose(records[(records.indexOf(track) + by + records.length) % records.length]);
+  }
+
+  // Next and previous on a keyboard, headphones or a lock screen.
+  if ("mediaSession" in navigator)
+    [["previoustrack", -1], ["nexttrack", 1]].forEach(function (key) {
+      try {
+        navigator.mediaSession.setActionHandler(key[0], function () {
+          if (audio) skip(key[1]);
+        });
+      } catch { /* Not every browser knows these keys. */ }
+    });
+
   function play() {
     window.clearInterval(fade);
     if (!audio) create();
@@ -218,7 +343,7 @@
     if ("mediaSession" in navigator && window.MediaMetadata)
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
-        artist: track.by,
+        artist: track.composer + " · " + track.by,
       });
   }
 
@@ -255,7 +380,8 @@
       document.body.classList.contains("archive-entering") ||
       (skin && skin !== "standard")
     ) {
-      open = false;
+      open = asked = false;
+      unshelve();
       stop(300);
       follow();
     }

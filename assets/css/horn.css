@@ -1,5 +1,6 @@
-/* The aurochs war horn on the first page of the 3D archive. horn.js sets data-state: idle or blowing.
-   The call (horn.mp3): silence to 0.25 s, a low note, the second note from about 1.05 s, almost gone by 3 s. */
+/* The aurochs war horn on the first page of the 3D archive. horn.js sets data-state: idle, blowing or drums.
+   The sound (war-horn.mp3): silence to 0.18 s, a low note, the second note from 1.6 s to about 5 s. From 5.29 s the
+   drums take over at 97.5 beats a minute (one beat is 615.4 ms), up to the last blow at 17.6 s. */
 .a3-track .one {
   position: relative;
 }
@@ -121,22 +122,22 @@
   /* Second note: it surges further. */
   .horn[data-state="blowing"] .w-surge {
     transform: rotate(-5.5deg) scale(1.036);
-    transition: transform 380ms var(--heave) 960ms;
+    transition: transform 380ms var(--heave) 1500ms;
   }
   /* The breath gives out: the bell sinks a little before it drops. */
   .horn[data-state="blowing"] .w-ebb {
     transform: rotate(6deg) scale(0.985);
-    transition: transform 1500ms cubic-bezier(0.5, 0, 0.6, 1) 2500ms;
+    transition: transform 1100ms cubic-bezier(0.5, 0, 0.6, 1) 4200ms;
   }
   .w-shake,
   .w-quake {
     transform-origin: 110px 60px;
   }
   .horn[data-state="blowing"] .w-shake {
-    animation: horn-shake 110ms linear 260ms 28;
+    animation: horn-shake 110ms linear 200ms 45;
   }
   .horn[data-state="blowing"] .w-quake {
-    animation: horn-quake 94ms linear 1060ms 15;
+    animation: horn-quake 94ms linear 1600ms 30;
   }
 
   /* What hangs stays plumb, but late, and whips past before it settles. */
@@ -160,15 +161,15 @@
   }
   .horn[data-state="blowing"] .w-t1 {
     transform: rotate(8deg);
-    transition: transform 2s var(--swing) 1020ms;
+    transition: transform 2s var(--swing) 1560ms;
   }
   .horn[data-state="blowing"] .w-t2 {
     transform: rotate(5deg);
-    transition: transform 2.3s var(--swing) 1090ms;
+    transition: transform 2.3s var(--swing) 1630ms;
   }
   .horn[data-state="blowing"] .w-t3 {
     transform: rotate(-6deg);
-    transition: transform 2.1s var(--swing) 1160ms;
+    transition: transform 2.1s var(--swing) 1700ms;
   }
   /* == RAG begin == The only rules for the pennon. It is tied to the neck; its strips w-p1..w-p5 lie one inside the
      other and each shears along the seam it shares with the one before, so the cloth never opens. w-q takes part of
@@ -197,11 +198,11 @@
   }
   .horn[data-state="blowing"] .w-p1 {
     transform: skewY(3.75deg);
-    transition: transform 3400ms var(--whip) 60ms;
+    transition: transform 4500ms var(--whip) 60ms;
   }
   .horn[data-state="blowing"] .w-q1 {
     transform: skewY(-2.25deg);
-    transition: transform 3400ms var(--back) 60ms;
+    transition: transform 4500ms var(--back) 60ms;
   }
   .w-p2,
   .w-q2 {
@@ -210,11 +211,11 @@
   }
   .horn[data-state="blowing"] .w-p2 {
     transform: skewY(4.75deg);
-    transition: transform 3400ms var(--whip) 130ms;
+    transition: transform 4500ms var(--whip) 130ms;
   }
   .horn[data-state="blowing"] .w-q2 {
     transform: skewY(-2.85deg);
-    transition: transform 3400ms var(--back) 130ms;
+    transition: transform 4500ms var(--back) 130ms;
   }
   .w-p3,
   .w-q3 {
@@ -223,11 +224,11 @@
   }
   .horn[data-state="blowing"] .w-p3 {
     transform: skewY(5.5deg);
-    transition: transform 3400ms var(--whip) 200ms;
+    transition: transform 4500ms var(--whip) 200ms;
   }
   .horn[data-state="blowing"] .w-q3 {
     transform: skewY(-3.3deg);
-    transition: transform 3400ms var(--back) 200ms;
+    transition: transform 4500ms var(--back) 200ms;
   }
   .w-p4,
   .w-q4 {
@@ -236,11 +237,11 @@
   }
   .horn[data-state="blowing"] .w-p4 {
     transform: skewY(6.25deg);
-    transition: transform 3400ms var(--whip) 270ms;
+    transition: transform 4500ms var(--whip) 270ms;
   }
   .horn[data-state="blowing"] .w-q4 {
     transform: skewY(-3.75deg);
-    transition: transform 3400ms var(--back) 270ms;
+    transition: transform 4500ms var(--back) 270ms;
   }
   .w-p5,
   .w-q5 {
@@ -249,11 +250,11 @@
   }
   .horn[data-state="blowing"] .w-p5 {
     transform: skewY(7deg);
-    transition: transform 3400ms var(--whip) 340ms;
+    transition: transform 4500ms var(--whip) 340ms;
   }
   .horn[data-state="blowing"] .w-q5 {
     transform: skewY(-4.2deg);
-    transition: transform 3400ms var(--back) 340ms;
+    transition: transform 4500ms var(--back) 340ms;
   }
   /* == RAG end == */
   /* Its shadow thins out as it leaves the sheet. */
@@ -288,13 +289,22 @@
     animation-delay: 530ms;
   }
   .horn[data-state="blowing"] .wa3 {
-    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1080ms 2;
+    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1620ms 3;
   }
   .horn[data-state="blowing"] .wa4 {
-    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1210ms 2;
+    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1750ms 3;
   }
   .horn[data-state="blowing"] .wa5 {
-    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1350ms;
+    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1890ms 2;
+  }
+}
+/* The horn hangs still again and every beat of the drums jolts it; the teeth rattle on every second one. */
+@media (prefers-reduced-motion: no-preference) {
+  .horn[data-state="drums"] .w-quake {
+    animation: horn-beat 615.4ms linear 21;
+  }
+  .horn[data-state="drums"] .w-teeth {
+    animation: horn-rattle 1230.8ms ease-in-out 10;
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -328,6 +338,37 @@
   }
   80% {
     transform: translate(0.5px, 1.1px) rotate(0.15deg);
+  }
+}
+@keyframes horn-beat {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  7% {
+    transform: translate(0.6px, -2.6px) rotate(-0.7deg);
+  }
+  20% {
+    transform: translate(-0.3px, 0.9px) rotate(0.25deg);
+  }
+  34% {
+    transform: translateY(-0.4px);
+  }
+}
+@keyframes horn-rattle {
+  0%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: rotate(5deg);
+  }
+  38% {
+    transform: rotate(-3deg);
+  }
+  64% {
+    transform: rotate(1.4deg);
   }
 }
 @keyframes horn-call {

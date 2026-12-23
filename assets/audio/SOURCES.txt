@@ -1,0 +1,67 @@
+SOUND SOURCES
+=============
+
+THE GRAMOPHONE
+--------------
+Seven acoustic recordings made between 1915 and 1923. They are in the public
+domain in the United States. The transfers come from the Library of Congress
+National Jukebox (https://www.loc.gov/collections/national-jukebox/) through
+the Internet Archive. They were converted to mono, set to one loudness and
+trimmed at the ends, with 0.6 seconds of silence added at the start.
+
+the-swan.mp3
+  Saint-Saëns, The Swan. Hans Kindler, cello; Rosario Bourdon, piano.
+  Victor 45096-A, recorded 9 May 1916.
+  https://archive.org/details/loc-jukebox-17639-le-cygne
+
+bach-largo.mp3
+  Bach, Concerto for Two Violins in D minor, BWV 1043: Largo ma non tanto.
+  Fritz Kreisler and Efrem Zimbalist, violins; string quartet conducted by
+  Walter B. Rogers. Victor 76029, recorded 4 January 1915.
+  https://archive.org/details/loc-jukebox-11986-concerto-for-two-violins
+
+first-arabesque.mp3
+  Debussy, First Arabesque. Ada Sassoli, harp.
+  Victor 45243, recorded 14 December 1920.
+  https://archive.org/details/loc-jukebox-131743-first-arabesque
+
+mazurka.mp3
+  Chopin, Mazurka in C-sharp minor, Op. 63 No. 3. Sergei Rachmaninoff, piano.
+  Victor 1008, recorded 27 December 1923.
+  https://archive.org/details/loc-jukebox-38676-mazurka-in-c-sharp-minor-op-63-no-3
+
+marche-miniature.mp3
+  Tchaikovsky, Marche miniature from Suite No. 1, Op. 43.
+  Boston Symphony Orchestra conducted by Karl Muck.
+  Victor 64766, recorded 5 October 1917.
+  https://archive.org/details/loc-jukebox-26041-march-miniature
+
+scherzo.mp3
+  Tchaikovsky, Scherzo, Op. 42 No. 2. Jascha Heifetz, violin;
+  Samuel Chotzinoff, piano. Victor 1024, recorded 13 October 1919.
+  https://archive.org/details/loc-jukebox-34423-scherzo-op-42-no-2
+
+cello-prelude.mp3
+  Bach, Cello Suite No. 3 in C major, BWV 1009: Prelude. Pablo Casals, cello.
+  Columbia matrix 37257, recorded 23 April 1915.
+  https://archive.org/details/loc-jukebox-751264-suite-in-c-major-prelude
+
+
+THE WAR HORN
+------------
+war-horn.mp3 is an edited mix of two sources and is licensed as a whole under
+Creative Commons Attribution-ShareAlike 3.0
+(http://creativecommons.org/licenses/by-sa/3.0/).
+
+  Drums: "Taiko 1" from the game 0 A.D., Copyright (C) 2009 Wildfire Games
+  (http://www.wildfiregames.com/, https://play0ad.com/), CC BY-SA 3.0.
+  Changes: shortened, with the horn laid over it.
+
+  Horn: "warhorn" by adharca, from The Battle for Wesnoth
+  (https://github.com/wesnoth/wesnoth), CC0. Changes: slowed and lowered in
+  pitch, shortened, with a lower octave and a valley echo added.
+
+
+THE SEAL
+--------
+unseal.mp3 is an original effect made for this site.
