@@ -1,5 +1,5 @@
 // The war horn on the first page of the 3D archive. It sounds once per click, never by itself.
-import { ART } from "./horn-art.js?v=11";
+import { ART } from "./horn-art.js?v=12";
 
 const SOUND = "assets/audio/horn.mp3"; // Opens with 0.25 s of silence while the horn is raised.
 const VOLUME = 0.7;

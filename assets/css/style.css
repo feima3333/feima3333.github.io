@@ -350,8 +350,23 @@ button:focus-visible {
   line-height: 1;
 }
 
+/* The name is drawn lettering: roman on the page, script on the scroll. */
+.mark {
+  display: block;
+  width: 5.3em;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  fill: currentColor;
+  overflow: visible;
+}
+
+.mark--script {
+  display: none;
+}
+
 .profile__affiliation {
-  margin-top: 10px;
+  margin-top: 18px;
   font-size: var(--text-small);
   color: var(--ink-3);
 }
@@ -806,8 +821,12 @@ button:focus-visible {
     font-size: clamp(30px, 9vw, 46px);
   }
 
+  .mark {
+    margin: 0;
+  }
+
   .profile__affiliation {
-    margin-top: 8px;
+    margin-top: 12px;
     line-height: 1.4;
   }
 
