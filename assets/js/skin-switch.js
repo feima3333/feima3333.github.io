@@ -227,7 +227,7 @@
         if (ok && typeof window.createArchiveRenderer === "function") resolve();
         else reject(new Error("Archive renderer unavailable"));
       }
-      script.src = "assets/js/archive-renderer.js?v=7";
+      script.src = "assets/js/archive-renderer.js?v=8";
       script.onload = function () {
         done(true);
       };
@@ -293,7 +293,7 @@
         flat = true;
         return Promise.resolve(null);
       }
-      const load = import("./archive-3d.js?v=7")
+      const load = import("./archive-3d.js?v=8")
         .then(function (module) {
           if (flat) return null; // Too late, the canvas version is already in use.
           return module.createArchive3D({
@@ -710,7 +710,7 @@
         if (!entries.some((entry) => entry.isIntersecting)) return;
         near.disconnect();
         if (flat || !hasGpu()) return;
-        import("./archive-3d.js?v=7").catch(function () {});
+        import("./archive-3d.js?v=8").catch(function () {});
         if (ARCHIVE_CONFIG.sound && !motion.matches)
           loadAudioBytes().catch(function () {});
       },
