@@ -1,7 +1,8 @@
 /* A gramophone drawn as a catalogue wood engraving (inline SVG).
    gramophone.js sets data-state; everything that moves is in this file.
    It stays in the right margin while the page scrolls. A phone has no margin to
-   spare, so there it stands in the footer and only follows while it plays. */
+   spare, so there it stands in the footer. While it plays, its record follows the
+   reader, and a tap on the record opens a small player. */
 .footer__pair {
   display: flex;
   justify-content: center;
@@ -54,7 +55,6 @@
 
 /* ── Ink ── */
 @media (min-width: 641px) {
-  .gramophone__slot { display: contents; }
   .footer__pair .skin-seal { margin: 0 0 10px; }
   .gramophone,
   .gramophone__caption {
@@ -171,9 +171,6 @@
 .g-w {
   opacity: 0;
 }
-@keyframes gramophone-arrive {
-  from { opacity: 0; transform: translateY(10px); }
-}
 @keyframes gramophone-turn {
   to { transform: rotate(360deg); }
 }
@@ -224,19 +221,6 @@
 
 @media (max-width: 640px) {
   .gramophone__art { width: 64px; height: 93px; }
-  .gramophone__slot { width: 64px; height: 93px; }
-  .gramophone.is-away {
-    position: fixed;
-    z-index: 20;
-    right: 10px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    animation: gramophone-arrive 260ms ease-out;
-  }
-  .gramophone.is-away .gramophone__art { width: 40px; height: 58px; }
   /* Two smaller lines, so the performer is not cut off. */
   .gramophone__caption {
     display: grid;
@@ -257,7 +241,143 @@
   }
 }
 
+/* ── The record that follows, and its player (phones only) ── */
+.disc {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.disc svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.disc__paper { fill: var(--bg); stroke: var(--ink-2); stroke-width: 2.2; }
+.disc__groove { fill: none; stroke: var(--ink-2); }
+.disc__label { fill: var(--accent); stroke: var(--ink-2); stroke-width: 1.2; }
+.disc__mark { fill: none; stroke: var(--bg); stroke-width: 1.8; }
+.disc__hole { fill: var(--bg); }
+.disc__light { fill: var(--bg); opacity: 0.8; }
+.disc__turn { animation: gramophone-turn 4s linear infinite paused; }
+[data-state="loading"] .disc__turn,
+[data-state="playing"] .disc__turn { animation-play-state: running; }
+
+.record,
+.player {
+  position: fixed;
+  z-index: 30;
+  visibility: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.record {
+  right: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 54px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* A rim of paper keeps it clear of the words behind it. */
+  background: var(--bg);
+  box-shadow: 0 0 0 3px var(--bg);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(24px) rotate(-60deg);
+  transition: opacity 0.28s ease, transform 0.4s cubic-bezier(0.2, 0.7, 0.3, 1), visibility 0s 0.4s;
+}
+.record:focus-visible { border-radius: 50%; }
+.player {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 44px 44px;
+  column-gap: 12px;
+  align-items: center;
+  padding: 12px 12px calc(10px + env(safe-area-inset-bottom)) 20px;
+  border-top: 3px double var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.3, 1), visibility 0s 0.3s;
+}
+.record.is-shown,
+.player.is-shown {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+.player p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player__title { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.25; }
+.player__by { font-family: var(--font-display); font-size: 0.875rem; font-style: italic; line-height: 1.4; color: var(--ink-2); }
+.player button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.player button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.player .player__toggle { color: var(--accent); }
+.player__toggle svg { width: 28px; height: 28px; }
+.player__toggle .player__play { fill: currentColor; }
+.player__toggle .player__pause { stroke-width: 3; }
+.player:not([data-state="loading"], [data-state="playing"]) .player__pause,
+.player:is([data-state="loading"], [data-state="playing"]) .player__play { display: none; }
+.player__time {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding-right: 8px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.player__time input {
+  --at: 0%;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(to right, var(--accent) var(--at), var(--line) var(--at)) center / 100% 1.5px no-repeat;
+  cursor: pointer;
+}
+.player__time input::-webkit-slider-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  -webkit-appearance: none;
+  background: var(--accent);
+}
+.player__time input::-moz-range-track { background: none; }
+.player__time input::-moz-range-thumb { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--accent); }
+.player__time input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
 @media (prefers-reduced-motion: reduce) {
+  .record,
+  .player,
+  .disc__turn,
   .gramophone,
   .gramophone * {
     animation: none !important;
@@ -277,7 +397,9 @@ body.archive-entering .gramophone__caption {
 @media print {
   .footer__pair .skin-seal { margin: 0 0 10px; }
   .gramophone,
-  .gramophone__caption { display: none; }
+  .gramophone__caption,
+  .record,
+  .player { display: none; }
 }
 @media (scripting: none) {
   .footer__pair .skin-seal { margin: 0 0 10px; }
