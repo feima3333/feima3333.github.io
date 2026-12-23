@@ -166,7 +166,8 @@ body[data-skin="scroll"] .profile__identity {
   text-align: center;
   margin: 0 auto 1.25em;
 }
-body[data-skin="scroll"] .photo {
+body[data-skin="scroll"] .photo,
+body[data-skin="scroll"] .profile__affiliation {
   display: none;
 }
 body[data-skin="scroll"] .profile__name {
@@ -177,7 +178,17 @@ body[data-skin="scroll"] .profile__name {
     serif;
   letter-spacing: 0.01em;
 }
-body[data-skin="scroll"] .profile__affiliation,
+body[data-skin="scroll"] .mark--roman,
+.a3-track .mark--roman {
+  display: none;
+}
+body[data-skin="scroll"] .mark--script,
+.a3-track .mark--script {
+  display: block;
+  width: 7em;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
 body[data-skin="scroll"] .paper__authors {
   color: #643a23;
   font:
@@ -298,14 +309,6 @@ body[data-skin="scroll"] .paper__summary {
 }
 body[data-skin="scroll"] .profile__contact {
   margin: 0.35em 0 1em;
-}
-@media (min-width: 746px) {
-  body[data-skin="scroll"] .profile__affiliation br {
-    display: none;
-  }
-  body[data-skin="scroll"] .profile__affiliation span::before {
-    content: " · ";
-  }
 }
 /* A 44px target surrounds the smaller antique close button. */
 #archive-close {
@@ -521,13 +524,11 @@ body[data-skin="scroll-3d"]:not(.archive-entering) #archive-close {
 }
 .a3-track .name {
   color: #392315;
-  font: 600 3.3em/1 Cinzel, serif;
+  font: 600 2.75em/1 Cinzel, serif;
   letter-spacing: 0.02em;
 }
-.a3-track .sub {
-  margin-top: 0.55em;
-  color: #5d3621;
-  font: italic 425 1.18em/1.4 "EB Garamond", Georgia, serif;
+.a3-track .mark--script {
+  margin: -0.35em auto 0.05em;
 }
 .a3-track .rub {
   color: #76220c;
@@ -702,12 +703,6 @@ body[data-skin="scroll-3d"]:not(.archive-entering) #archive-close {
 }
 .vert .a3-track .links {
   gap: 0 1.3em;
-}
-.vert .a3-track .sub i {
-  display: none;
-}
-.vert .a3-track .sub span {
-  display: block;
 }
 
 .a3-pager {

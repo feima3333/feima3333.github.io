@@ -290,7 +290,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=11").then(function () {
+    import("./page-turn.js?v=13").then(function () {
       turning = true;
     }, function () {});
   }

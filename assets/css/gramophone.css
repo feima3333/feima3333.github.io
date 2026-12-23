@@ -447,6 +447,7 @@
 .player .records {
   grid-column: 1 / -1;
   max-height: min(44vh, 400px);
+  max-height: calc(round(down, 44vh, 60px) + 32px); /* Cuts a row in half, so the list looks scrollable. */
   margin: 4px 8px 0 0;
   overflow-y: auto;
   border-top: 1px solid var(--line);

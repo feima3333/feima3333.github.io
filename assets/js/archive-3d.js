@@ -1,8 +1,8 @@
 // The reading stage around the 3D scroll: builds its pages from the homepage's own
 // text, keeps that text on the vellum, and handles paging. skin-switch.js decides
 // when it opens and falls back to the canvas version if anything here fails.
-import { createScroll, END } from "./scroll3d.js?v=11";
-import { createHorn } from "./horn.js?v=11";
+import { createScroll, END } from "./scroll3d.js?v=13";
+import { createHorn } from "./horn.js?v=13";
 
 const FACES = [
   ["600 24px Cinzel", "A"],
@@ -43,20 +43,12 @@ function buildPages(source) {
     }))] : [];
   const pages = [];
 
-  const place = make("p", "sub");
-  const affiliation = one(".profile__affiliation");
-  if (affiliation) {
-    const parts = [...affiliation.childNodes].map((n) => n.textContent.trim()).filter(Boolean);
-    parts.forEach((part, i) => {
-      if (i) place.append(make("i", "", " · "));
-      place.append(make("span", "", part));
-    });
-  }
+  // The name keeps its classes: they pick the lettering and hide the plain text.
+  const name = one(".profile__name");
   const ornament = make("p", "orn", "⁂");
   ornament.setAttribute("aria-hidden", "true");
   pages.push(make("section", "one", [
-    ...put("h2", "name", one(".profile__name")),
-    place,
+    ...(name ? [make("h2", "name", [...name.cloneNode(true).childNodes])] : []),
     ornament,
     ...put("p", "rub", one(".profile__eyebrow")),
     ...put("h3", "q", one(".profile__question")),
