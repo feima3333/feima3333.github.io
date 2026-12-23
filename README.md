@@ -43,7 +43,7 @@ Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside 
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=8`. Raise it on every page, in the two script URLs inside `skin-switch.js`, and in the import at the top of `archive-3d.js`, whenever one of those files changes. The three.js import at the top of `scroll3d.js` has its own version. Change that one only when the bundle is rebuilt.
+Local CSS and JavaScript URLs carry a shared version such as `?v=9`. Raise it on every page, in the two script URLs inside `skin-switch.js`, and in the import at the top of `archive-3d.js`, whenever one of those files changes. The three.js import at the top of `scroll3d.js` has its own version. Change that one only when the bundle is rebuilt.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
 
@@ -52,3 +52,9 @@ Publish the contents of this directory to a static host. The included `.nojekyll
 The gramophone (`gramophone.js`, `gramophone.css`, inline SVG in `index.html`) stays in the right margin of the homepage. On phones it stands in the footer and follows the reader only while it plays. It is silent and downloads no music until it is clicked, and it stops when the archive opens.
 
 The record is Saint-Saëns, *The Swan*, played by Hans Kindler (cello) and Rosario Bourdon (piano): Victor 45096-A, recorded 9 May 1916 and issued that year. The recording is in the public domain in the United States. The transfer comes from the [Library of Congress National Jukebox](https://www.loc.gov/item/jukebox-17639/) through the [Internet Archive](https://archive.org/details/loc-jukebox-17639-le-cygne), converted to mono MP3 with 0.6 seconds of silence added at the start.
+
+## War horn
+
+The war horn (`horn.js`, `horn-art.js`, `horn.css`) hangs on the first page of the 3D archive only; the 2D version has none. It sounds once per click, never by itself. The drawing and the sound load with the archive, so homepage visitors download neither.
+
+The call (`assets/audio/horn.mp3`) is built from French horn samples of the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios (CC0), lowered in pitch and given a valley echo. It starts with 0.25 seconds of silence, and the movement in `horn.css` is timed to its two notes, the second about 0.9 seconds in.

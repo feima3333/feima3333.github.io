@@ -1,0 +1,360 @@
+/* The aurochs war horn on the first page of the 3D archive. horn.js sets data-state: idle or blowing.
+   The call (horn.mp3): silence to 0.25 s, a low note, the second note from about 1.05 s, almost gone by 3 s. */
+.a3-track .one {
+  position: relative;
+}
+.horn {
+  position: absolute;
+  right: calc(var(--r) - 0.5em);
+  bottom: calc(var(--c) * 0.1 - 0.6em);
+  /* As wide as the parchment beside the text allows. Up to 8.8em it stays below the question
+     and has only the shorter lines beside it. */
+  --room: calc(var(--w) / 2 - var(--r));
+  width: clamp(4.4em, max(var(--room) - 17.4em, min(8.8em, var(--room) - 16.2em)), 12em);
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  line-height: 0;
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#archive-3d.vert .horn {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  display: block;
+  width: 9em;
+  margin: 1.4em auto 0.5em;
+}
+.horn:focus-visible {
+  outline: 2px solid #a8541f;
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+/* ── Ink ── */
+.horn__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.horn .wo,
+.horn .wf,
+.horn .wa {
+  fill: #392315;
+}
+/* wn: the finer half of the hatching. */
+.horn .wn,
+.horn .wg {
+  fill: #4b2c18;
+}
+.horn .wh {
+  fill: #5d3621;
+}
+.horn .wr,
+.horn .wR {
+  fill: #85280f;
+}
+.horn .wk {
+  fill: #5a1a0c;
+}
+/* The pennon: tears and lights are left open. */
+.horn .w-p path {
+  fill-rule: evenodd;
+}
+/* Bare parchment, where one thing hangs in front of another. */
+.horn .wx {
+  fill: #edc58d;
+}
+/* Ordinary screens: no hairlines, slightly fuller contours. */
+@media (max-resolution: 1.4dppx) {
+  .horn .wn,
+  .horn .wh {
+    display: none;
+  }
+  .horn .wo {
+    stroke: #392315;
+    stroke-width: 0.35;
+  }
+}
+@media (max-resolution: 1.4dppx) and (max-width: 1100px) {
+  .horn .wg {
+    display: none;
+  }
+}
+
+/* ── Movement ── Lengths are drawing units: the horn is 322 wide. It pivots by the mouthpiece. */
+.w-arcs {
+  opacity: 0;
+}
+.horn[data-state="blowing"] .w-arcs {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .horn {
+    /* A pendulum losing its swing; it can turn back at any moment. */
+    --swing: linear(0, 0.03 3%, 0.29 8%, 0.82 14%, 1.32 20%, 1.5 25%, 1.38 30%, 1.05 36%, 0.78 42%, 0.7 47%, 0.8 53%, 1.01 60%, 1.14 66%, 1.13 71%, 1.02 78%, 0.95 85%, 0.97 92%, 1);
+    /* A weight dropped on a table: it falls, knocks twice and lies still. */
+    --drop: linear(0, 0.05 10%, 0.2 20%, 0.45 30%, 0.8 40%, 1 45%, 0.93 52%, 0.9 57%, 0.93 62%, 1 69%, 0.98 74%, 0.975 78%, 1 86%, 1);
+    --heave: cubic-bezier(0.2, 0.9, 0.25, 1.25);
+  }
+  .w-lift,
+  .w-surge,
+  .w-ebb {
+    transform-origin: -100px -78px;
+    transition: transform 900ms var(--drop);
+  }
+  /* First note: heaved up during the silence. */
+  .horn[data-state="blowing"] .w-lift {
+    transform: rotate(-7.5deg) scale(1.02);
+    transition: transform 340ms var(--heave);
+  }
+  /* Second note: it surges further. */
+  .horn[data-state="blowing"] .w-surge {
+    transform: rotate(-5.5deg) scale(1.036);
+    transition: transform 380ms var(--heave) 960ms;
+  }
+  /* The breath gives out: the bell sinks a little before it drops. */
+  .horn[data-state="blowing"] .w-ebb {
+    transform: rotate(6deg) scale(0.985);
+    transition: transform 1500ms cubic-bezier(0.5, 0, 0.6, 1) 2500ms;
+  }
+  .w-shake,
+  .w-quake {
+    transform-origin: 110px 60px;
+  }
+  .horn[data-state="blowing"] .w-shake {
+    animation: horn-shake 110ms linear 260ms 28;
+  }
+  .horn[data-state="blowing"] .w-quake {
+    animation: horn-quake 94ms linear 1060ms 15;
+  }
+
+  /* What hangs stays plumb, but late, and whips past before it settles. */
+  .w-teeth,
+  .w-t1,
+  .w-t2,
+  .w-t3 {
+    transition: transform 2.4s var(--swing);
+  }
+  .w-teeth {
+    transform-origin: -43px 103px;
+  }
+  .w-t1,
+  .w-t2,
+  .w-t3 {
+    transform-origin: -46px 128px;
+  }
+  .horn[data-state="blowing"] .w-teeth {
+    transform: rotate(10deg);
+    transition: transform 2.4s var(--swing) 90ms;
+  }
+  .horn[data-state="blowing"] .w-t1 {
+    transform: rotate(8deg);
+    transition: transform 2s var(--swing) 1020ms;
+  }
+  .horn[data-state="blowing"] .w-t2 {
+    transform: rotate(5deg);
+    transition: transform 2.3s var(--swing) 1090ms;
+  }
+  .horn[data-state="blowing"] .w-t3 {
+    transform: rotate(-6deg);
+    transition: transform 2.1s var(--swing) 1160ms;
+  }
+  /* == RAG begin == The only rules for the pennon. It is tied to the neck; its strips w-p1..w-p5 lie one inside the
+     other and each shears along the seam it shares with the one before, so the cloth never opens. w-q takes part of
+     the shear of w-p away again: with no curve below zero, a call cut short swings back instead of snapping. */
+  .horn {
+    /* Dragged down by the first note, whipping; torn at harder by the second; then the wind drops. */
+    --whip: linear(0, 0.16 1.5%, 0.44 2.9%, 0.6 4.4%, 0.6 5.9%, 0.6 7.4%, 0.6 8.8%, 0.61 10.3%, 1.07 11.8%, 1.32 13.2%, 1.36 14.7%, 1.23 16.2%, 0.98 17.6%, 0.72 19.1%, 0.6 20.6%, 0.6 22.1%, 0.6 23.5%, 0.6 25.0%, 0.61 26.5%, 0.6 27.9%, 0.6 29.4%, 0.6 30.9%, 0.6 32.4%, 0.6 33.8%, 1.05 35.3%, 2.11 36.8%, 2.7 38.2%, 2.7 39.7%, 2.2 41.2%, 1.42 42.6%, 0.62 44.1%, 0.6 45.6%, 0.6 47.1%, 0.6 48.5%, 0.6 50.0%, 0.93 51.5%, 1.4 52.9%, 1.69 54.4%, 1.74 55.9%, 1.57 57.4%, 1.26 58.8%, 0.92 60.3%, 0.65 61.8%, 0.6 63.2%, 0.6 64.7%, 0.92 67.6%, 1.27 70.6%, 1.25 73.5%, 1 76.5%, 0.81 79.4%, 0.88 82.4%, 1.02 85.3%, 1.07 88.2%, 1.03 91.2%, 0.99 94.1%, 0.99 97.1%, 1);
+    --back: linear(0, 0.31 1.5%, 1.78 2.9%, 3 4.4%, 3.24 5.9%, 2.78 7.4%, 1.92 8.8%, 1 10.3%, 1 11.8%, 1 13.2%, 1 14.7%, 1 16.2%, 1 17.6%, 1 19.1%, 1.15 20.6%, 1.35 22.1%, 1.36 23.5%, 1.22 25.0%, 1 26.5%, 1.36 27.9%, 3.26 29.4%, 4.36 30.9%, 3.93 32.4%, 2.32 33.8%, 1 35.3%, 1 36.8%, 1 38.2%, 1 39.7%, 1 41.2%, 1 42.6%, 1 44.1%, 1.92 45.6%, 2.29 47.1%, 2.04 48.5%, 1.34 50.0%, 1 51.5%, 1 52.9%, 1 54.4%, 1 55.9%, 1 57.4%, 1 58.8%, 1 60.3%, 1 61.8%, 1.13 63.2%, 1.08 64.7%, 1 67.6%, 1 70.6%, 1 73.5%, 1 76.5%, 1 79.4%, 1 82.4%, 1 85.3%, 1 88.2%, 1 91.2%, 1 94.1%, 1 97.1%, 1);
+  }
+  .w-p1,
+  .w-q1,
+  .w-p2,
+  .w-q2,
+  .w-p3,
+  .w-q3,
+  .w-p4,
+  .w-q4,
+  .w-p5,
+  .w-q5 {
+    transition: transform 2.2s var(--swing);
+  }
+  .w-p1,
+  .w-q1 {
+    transform-origin: -84px 0;
+    transition-delay: 0ms;
+  }
+  .horn[data-state="blowing"] .w-p1 {
+    transform: skewY(3.75deg);
+    transition: transform 3400ms var(--whip) 60ms;
+  }
+  .horn[data-state="blowing"] .w-q1 {
+    transform: skewY(-2.25deg);
+    transition: transform 3400ms var(--back) 60ms;
+  }
+  .w-p2,
+  .w-q2 {
+    transform-origin: -101px 0;
+    transition-delay: 45ms;
+  }
+  .horn[data-state="blowing"] .w-p2 {
+    transform: skewY(4.75deg);
+    transition: transform 3400ms var(--whip) 130ms;
+  }
+  .horn[data-state="blowing"] .w-q2 {
+    transform: skewY(-2.85deg);
+    transition: transform 3400ms var(--back) 130ms;
+  }
+  .w-p3,
+  .w-q3 {
+    transform-origin: -119px 0;
+    transition-delay: 90ms;
+  }
+  .horn[data-state="blowing"] .w-p3 {
+    transform: skewY(5.5deg);
+    transition: transform 3400ms var(--whip) 200ms;
+  }
+  .horn[data-state="blowing"] .w-q3 {
+    transform: skewY(-3.3deg);
+    transition: transform 3400ms var(--back) 200ms;
+  }
+  .w-p4,
+  .w-q4 {
+    transform-origin: -137px 0;
+    transition-delay: 135ms;
+  }
+  .horn[data-state="blowing"] .w-p4 {
+    transform: skewY(6.25deg);
+    transition: transform 3400ms var(--whip) 270ms;
+  }
+  .horn[data-state="blowing"] .w-q4 {
+    transform: skewY(-3.75deg);
+    transition: transform 3400ms var(--back) 270ms;
+  }
+  .w-p5,
+  .w-q5 {
+    transform-origin: -154px 0;
+    transition-delay: 180ms;
+  }
+  .horn[data-state="blowing"] .w-p5 {
+    transform: skewY(7deg);
+    transition: transform 3400ms var(--whip) 340ms;
+  }
+  .horn[data-state="blowing"] .w-q5 {
+    transform: skewY(-4.2deg);
+    transition: transform 3400ms var(--back) 340ms;
+  }
+  /* == RAG end == */
+  /* Its shadow thins out as it leaves the sheet. */
+  .w-shade {
+    transition: opacity 500ms ease-in 300ms;
+  }
+  .horn[data-state="blowing"] .w-shade {
+    opacity: 0.25;
+    transition: opacity 260ms ease-out;
+  }
+
+  /* Torn strokes thrown from the bell: three on the first note, three larger ones on the second. */
+  .w-arcs {
+    transform: rotate(-9deg);
+    transform-origin: -100px -78px;
+    transition: opacity 260ms ease-out;
+  }
+  .horn[data-state="blowing"] .w-arcs {
+    transition: none;
+  }
+  .wa {
+    opacity: 0;
+    transform-origin: 100px 60px;
+  }
+  .horn[data-state="blowing"] .wa {
+    animation: horn-call 900ms cubic-bezier(0.2, 0.6, 0.4, 1) 280ms;
+  }
+  .horn[data-state="blowing"] .wa1 {
+    animation-delay: 400ms;
+  }
+  .horn[data-state="blowing"] .wa2 {
+    animation-delay: 530ms;
+  }
+  .horn[data-state="blowing"] .wa3 {
+    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1080ms 2;
+  }
+  .horn[data-state="blowing"] .wa4 {
+    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1210ms 2;
+  }
+  .horn[data-state="blowing"] .wa5 {
+    animation: horn-roar 1150ms cubic-bezier(0.2, 0.6, 0.4, 1) 1350ms;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .horn[data-state="idle"]:hover .w-surge {
+    transform: rotate(-1.3deg);
+    transition: transform 260ms ease-out;
+  }
+}
+@keyframes horn-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translate(0.4px, -0.5px) rotate(0.1deg);
+  }
+  60% {
+    transform: translate(-0.4px, 0.4px) rotate(-0.12deg);
+  }
+}
+@keyframes horn-quake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate(1.2px, -1.3px) rotate(0.35deg);
+  }
+  55% {
+    transform: translate(-1.3px, 0.8px) rotate(-0.4deg);
+  }
+  80% {
+    transform: translate(0.5px, 1.1px) rotate(0.15deg);
+  }
+}
+@keyframes horn-call {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  20%,
+  45% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@keyframes horn-roar {
+  0% {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+  14%,
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}

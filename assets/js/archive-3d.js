@@ -1,7 +1,8 @@
 // The reading stage around the 3D scroll: builds its pages from the homepage's own
 // text, keeps that text on the vellum, and handles paging. skin-switch.js decides
 // when it opens and falls back to the canvas version if anything here fails.
-import { createScroll, END } from "./scroll3d.js?v=8";
+import { createScroll, END } from "./scroll3d.js?v=9";
+import { createHorn } from "./horn.js?v=9";
 
 const FACES = [
   ["600 24px Cinzel", "A"],
@@ -101,6 +102,8 @@ export async function createArchive3D({ source, before, onLost, onError }) {
   canvas.setAttribute("aria-hidden", "true");
   const track = make("div", "a3-track", buildPages(source));
   const pages = [...track.children];
+  const horn = createHorn();
+  pages[0].append(horn.button);
   const view = make("div", "a3-view", [track]);
   const pin = make("div", "a3-pin", [view]);
   const sizer = make("div", "a3-sizer", [pin]);
@@ -166,7 +169,7 @@ export async function createArchive3D({ source, before, onLost, onError }) {
   // True when every page fits between the rods at the current type size.
   function fits() {
     return pages.every((page) => {
-      const kids = [...page.children];
+      const kids = [...page.children].filter((k) => k !== horn.button); // It hangs in the margin.
       const top = Math.min(...kids.map((k) => k.offsetTop)), bottom = Math.max(...kids.map((k) => k.offsetTop + k.offsetHeight));
       return bottom - top <= page.clientHeight - box.cross * 0.21 && page.scrollWidth <= page.clientWidth + 1;
     });
@@ -418,9 +421,11 @@ export async function createArchive3D({ source, before, onLost, onError }) {
     paint();
     mark();
     runner.focus({ preventScroll: true });
+    horn.ready();
   }
 
   function close() {
+    horn.stop();
     cancelAnimationFrame(raf);
     clearTimeout(restTimer);
     raf = 0;
