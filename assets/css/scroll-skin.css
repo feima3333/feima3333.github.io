@@ -178,14 +178,24 @@ body[data-skin="scroll"] .profile__name {
     serif;
   letter-spacing: 0.01em;
 }
-body[data-skin="scroll"] .mark--roman,
-.a3-track .mark--roman {
-  display: none;
+body[data-skin="scroll"] .profile__plain,
+.a3-track .profile__plain {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 body[data-skin="scroll"] .mark--script,
 .a3-track .mark--script {
   display: block;
   width: 7em;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  fill: currentColor;
+  overflow: visible;
   stroke: currentColor;
   stroke-width: 1.7;
 }
