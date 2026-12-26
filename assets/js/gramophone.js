@@ -192,6 +192,7 @@
     }
     if (on || open || !away) ui.record.classList.toggle("is-shown", on && away && !open);
     ui.player.classList.toggle("is-shown", open);
+    ui.show(open);
     ui.record.dataset.state = ui.player.dataset.state = state;
     ui.record.setAttribute("aria-expanded", String(open));
     ui.toggle.setAttribute("aria-label", on ? "Pause" : "Play");
@@ -219,11 +220,86 @@
     ui.end.textContent = clock(length);
   }
 
-  // The list of records: in a card beside the gramophone, or in the phone's player.
+  // The records: in a card beside the gramophone, or in the phone's player.
   function list() {
     const box = document.createElement("div");
-    const rows = document.createElement("ol");
+    const sources = document.createElement("a");
     box.className = "records";
+    box.innerHTML = '<div class="records__sleeves"></div>';
+    sources.href = SOURCES;
+    sources.target = "_blank";
+    sources.rel = "noopener";
+    sources.textContent = "Sources";
+    box.append(sources);
+    return box;
+  }
+
+  // They stand in their sleeves (sleeves.js), which load with the first opening.
+  let sleeves = null; // a promise of what draws them
+  function seat(box, disc, shut) {
+    if (sleeves) return;
+    const stage = box.querySelector(".records__sleeves");
+    const mine = (sleeves = import("../sleeves/sleeves.js?v=27")
+      .then(function (m) {
+        if (mine !== sleeves) return null;
+        return m.createSleeves(stage, {
+          records: records,
+          current: records.indexOf(track),
+          target: function () {
+            const at = disc.getBoundingClientRect();
+            return at.width ? at : null;
+          },
+          choose: function (i) {
+            if (records[i] !== track) change(m.LABELS[i]);
+            choose(records[i]);
+          },
+          close: function () {
+            shut();
+            note(false);
+          },
+        });
+      })
+      .catch(function (error) {
+        console.info("The records are shown as a list.", error);
+        if (mine === sleeves) stage.replaceChildren(rows(shut));
+        box.classList.add("is-list");
+        return null;
+      }));
+    mine.then(function (made) {
+      if (made && mine !== sleeves) made.destroy();
+    });
+  }
+  function unseat() {
+    land();
+    if (!sleeves) return;
+    sleeves.then((made) => made && made.destroy());
+    sleeves = null;
+  }
+
+  // The old record leaves, the new one comes down, the arm swings back, and then there is music.
+  let changing = 0;
+  function change(label) {
+    button.dataset.changing = "";
+    button.style.setProperty("--label", label);
+    window.clearTimeout(changing);
+    changing = window.setTimeout(land, 2500);
+    if (!audio) create();
+    audio.muted = true; // It starts within the click, or a phone would not let it play.
+  }
+  function land() {
+    if (!("changing" in button.dataset)) return;
+    window.clearTimeout(changing);
+    delete button.dataset.changing;
+    changing = window.setTimeout(function () {
+      if (!audio) return;
+      if (audio.currentTime) audio.currentTime = 0;
+      audio.muted = false;
+    }, 480);
+  }
+
+  // Without the sleeves: plain rows.
+  function rows(shut) {
+    const rows = document.createElement("ol");
     records.forEach(function (record) {
       const row = document.createElement("li");
       const pick = document.createElement("button");
@@ -234,24 +310,19 @@
       by.textContent = record.composer + " · " + record.by;
       pick.append(title, " ", by);
       pick.addEventListener("click", function () {
-        open = asked = false;
         choose(record);
-        unshelve(true);
+        shut();
         note(false);
       });
       row.append(pick);
       rows.append(row);
     });
-    const sources = document.createElement("a");
-    sources.href = SOURCES;
-    sources.target = "_blank";
-    sources.rel = "noopener";
-    sources.textContent = "Sources";
-    box.append(rows, sources);
-    return box;
+    window.setTimeout(mark);
+    return rows;
   }
 
   function mark() {
+    if (sleeves) sleeves.then((made) => made && made.update({ current: records.indexOf(track) }));
     document.querySelectorAll(".records ol").forEach(function (rows) {
       [...rows.children].forEach(function (row, i) {
         if (records[i] === track) row.firstChild.setAttribute("aria-current", "true");
@@ -263,6 +334,7 @@
   let shelf = null;
   function unshelve(refocus) {
     if (!shelf) return;
+    unseat();
     shelf.remove();
     shelf = null;
     more.setAttribute("aria-expanded", "false");
@@ -301,11 +373,15 @@
         const left = box.left + box.width / 2 > wide / 2;
         shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
         shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
-        shelf.style.bottom = Math.max(8, Math.min(window.innerHeight - box.bottom, window.innerHeight - shelf.offsetHeight - 80)) + "px";
+        // Where there is no room beside it, the card stands above it or below.
+        const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
+        const above = !beside && box.top >= shelf.offsetHeight + 16;
+        const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
+        shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
         note(false);
       }
       more.setAttribute("aria-expanded", "true");
-      mark();
+      seat(shelf, button.querySelector(".gr"), () => unshelve(true));
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && shelf) unshelve(shelf.contains(document.activeElement));
@@ -350,9 +426,9 @@
       '<button type="button" class="player__toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="player__play" d="M8 5l11 7-11 7z"/><path class="player__pause" d="M8 5v14M16 5v14"/></svg></button>' +
       '<button type="button" class="player__close" aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>' +
       '<div class="player__time"><span></span><input type="range" min="0" step="1" aria-label="Position"><span></span></div>';
-    player.append(list());
+    const box = list();
+    player.append(box);
     document.body.append(record, player);
-    mark();
 
     const times = player.querySelectorAll(".player__time span");
     const parts = {
@@ -387,6 +463,10 @@
     player.addEventListener("keydown", function (event) {
       if (event.key === "Escape") close();
     });
+    parts.show = function (on) {
+      if (on) seat(box, player.querySelector(".disc"), close);
+      else if (!shelf) unseat();
+    };
     return parts;
   }
 
@@ -436,7 +516,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=26").then(function () {
+    import("./page-turn.js?v=27").then(function () {
       turning = true;
     }, function () {});
   }

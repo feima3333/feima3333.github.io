@@ -8,7 +8,7 @@
 /* Keyboard focus: a short rule under the shelf. */
 .bookshelf__shelf.by-key:focus-within::after { content: ""; position: absolute; inset: auto auto 0 50%; width: 96px; height: 2px; margin-left: -48px; background: #a8541f; }
 .bookshelf--layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 0.35s, visibility 0.35s; }
-.bookshelf--layer.is-resting { position: absolute; bottom: auto; }
+.bookshelf--layer.is-resting { position: absolute; z-index: 6; bottom: auto; } /* Under the music player. */
 .bookshelf--layer.is-shown { visibility: visible; opacity: 1; }
 .bookshelf--layer:focus { outline: 0; }
 .bookshelf--layer.is-away { pointer-events: auto; }
@@ -16,6 +16,8 @@
 .bookshelf__veil { position: absolute; inset: 0; background: #e8dbbe; opacity: 0; transition: opacity 0.6s; }
 .is-open .bookshelf__veil { opacity: 0.92; }
 .bookshelf__words { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); visibility: hidden; }
+.bookshelf__type { position: absolute; overflow: visible; pointer-events: none; }
+.bookshelf__type[hidden] { display: none; }
 .bookshelf__link { position: absolute; visibility: hidden; border-radius: 3px; }
 .is-ready :is(.bookshelf__link, .bookshelf__words) { visibility: visible; }
 .bookshelf__link:hover { background: #8a2a1614; }

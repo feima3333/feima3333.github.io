@@ -264,8 +264,8 @@
   visibility: visible;
   transition-delay: 0s;
 }
-/* The list lies over the note. */
-.page .gramophone__caption.is-loose:has(+ .records--card) { opacity: 0; }
+/* The card takes the place of the note. */
+.page .gramophone__caption.is-loose:has(+ .records--card) { opacity: 0; visibility: hidden; }
 @media (max-width: 640px) {
   .gramophone {
     right: 8px;
@@ -336,19 +336,44 @@
 .records--card {
   position: fixed;
   z-index: 25;
-  width: 312px;
-  max-height: calc(100vh - 96px);
-  overflow-y: auto;
-  padding: 8px 18px 10px;
+  width: min(340px, 100vw - 16px);
+  height: 240px;
+  padding: 6px 32px 24px 22px;
   border: 3px double var(--line);
   background: var(--bg);
+}
+
+.records__sleeves { height: 100%; }
+.records:not(.is-list) > a {
+  position: absolute;
+  right: 14px;
+  bottom: 5px;
+  padding: 0;
+}
+.records--card.is-list {
+  height: auto;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+/* While a record is changed the turntable is bare and the arm stands in its rest. */
+.gramophone .ga { fill: var(--label, var(--accent)); }
+.gramophone[data-changing] .gr,
+.gramophone[data-changing] g:has(> .g-spin) { opacity: 0; }
+.gramophone[data-changing] .g-swing {
+  transform: skewY(8.58deg) scaleX(0.942);
+  transition: transform 300ms ease-in-out 60ms;
+}
+.gramophone[data-changing] .g-lift {
+  transform: rotate(-5deg);
+  transition: transform 90ms ease-out;
 }
 
 .records__close {
   position: absolute;
   z-index: 1;
-  top: 4px;
-  right: 4px;
+  top: 0;
+  right: 0;
   display: grid;
   place-items: center;
   width: 40px;
@@ -469,13 +494,17 @@
 .player__toggle .player__play { fill: currentColor; }
 .player__toggle .player__pause { stroke-width: 3; }
 .player .records {
+  position: relative;
   grid-column: 1 / -1;
-  max-height: min(44vh, 400px);
-  max-height: calc(round(down, 44vh, 60px) + 32px); /* Cuts a row in half, so the list looks scrollable. */
+  height: 214px;
   margin: 4px 8px 0 0;
-  overflow-y: auto;
+  padding: 8px 0 20px;
   border-top: 1px solid var(--line);
   overscroll-behavior: contain;
+}
+.player .records.is-list {
+  max-height: 44vh;
+  overflow-y: auto;
 }
 .player .records ol button { padding-block: 8px; }
 .player:not([data-state="loading"], [data-state="playing"]) .player__pause,

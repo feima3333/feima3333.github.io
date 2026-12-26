@@ -1,0 +1,20 @@
+/* The records in their sleeves. The box belongs to the page; the deep version draws over it on a canvas. */
+.sleeves { position: relative; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.sleeves button { position: absolute; top: 0; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sleeves button:focus-visible { outline: 0; }
+.sleeves.by-key button:focus::after { content: ""; position: absolute; inset: auto 12% 0; height: 2px; background: var(--accent); }
+.sleeves__caption { position: absolute; inset: auto 0 0; height: 46px; margin: 0; overflow: hidden; text-align: center; font-family: "EB Garamond", Georgia, serif; font-size: 14.5px; font-style: italic; line-height: 1.25; color: var(--ink-2); pointer-events: none; }
+.sleeves__caption :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sleeves__caption b { font-size: 18px; font-style: normal; font-weight: 500; color: var(--ink); }
+.sleeves__canvas { position: fixed; inset: 0; z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.16s; }
+.sleeves__words { position: fixed; z-index: 61; pointer-events: none; }
+.sleeves svg, .sleeves__words svg { display: block; width: 100%; height: 100%; overflow: visible; text-anchor: middle; }
+
+/* Flat: paper squares with the disc behind them. */
+.sleeves button > span { display: none; }
+.is-flat button > span { position: absolute; bottom: 8px; left: 0; display: block; width: var(--side); height: var(--side); pointer-events: none; transition: transform 0.22s ease-out; }
+.is-flat .sleeves__disc { transform: translateY(-40%) scale(0.94); border-radius: 50%; background: radial-gradient(circle, #15110d 3%, var(--label) 4% 33%, #15110d 34% 40%, #2c261f 41%, #15110d 43% 52%, #2c261f 53%, #15110d 55%); }
+.is-flat .sleeves__paper { border: 1px solid #5a432655; background: radial-gradient(circle, #5c4d3b 17%, var(--label) 18% 19%, var(--paper) 19.5%); box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 6px var(--label), -2px 1px 5px #2a160640; }
+.is-flat .is-out .sleeves__disc { transform: translateY(-58%) scale(0.94); }
+.is-flat .is-empty .sleeves__disc { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .sleeves button > span, .sleeves__canvas { transition: none; } }

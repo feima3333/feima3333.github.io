@@ -1,7 +1,7 @@
 // The bookshelf: one paper as a pencilled book that turns into a real one when it is taken down.
 // The scene is 3D. At rest it is drawn as pencil: outlines and hatching made from the same models.
-import * as THREE from "./three.js";
-import { RoundedBoxGeometry, RoomEnvironment } from "./three.js";
+import * as THREE from "./three.js?v=2";
+import { RoundedBoxGeometry, RoomEnvironment } from "./three.js?v=2";
 
 // One entry per paper; the bookends move apart as the row grows. A new entry also needs a new shelf.webp.
 const BOOKS = [{
@@ -58,9 +58,9 @@ async function build(shelf, layer, still) {
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-modal", "true");
   layer.innerHTML = `<div class="bookshelf__veil"></div><canvas aria-hidden="true"></canvas>
-    <p class="bookshelf__words"></p><div class="bookshelf__links"></div>
+    <p class="bookshelf__words"></p><svg class="bookshelf__type" viewBox="0 0 900 1420" aria-hidden="true" hidden></svg><div class="bookshelf__links"></div>
     <div class="bookshelf__bar"><button type="button">Put back</button></div>`;
-  const canvas = layer.querySelector("canvas"), back = layer.querySelector("button"), printed = layer.querySelector(".bookshelf__links");
+  const canvas = layer.querySelector("canvas"), back = layer.querySelector("button"), printed = layer.querySelector(".bookshelf__links"), type = layer.querySelector(".bookshelf__type");
   const stops = new AbortController();
   const listen = (on, type, act, options) => on.addEventListener(type, act, { ...(options === true ? { capture: true } : options), signal: stops.signal });
   document.body.append(layer);
@@ -233,26 +233,28 @@ async function build(shelf, layer, still) {
   }
   // The opening: the left page carries only a faint device, the right one is set like a paper on the homepage.
   const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96;
-  // Returns the page and where its links are: [x, y, width, height] on a page of 900 by 1420.
+  // Returns the page, where its links are ([x, y, width, height] on a page of 900 by 1420), and its lines of type,
+  // which the page sets again over the drawing once the book lies still.
   function paperPage(b) {
-    const spots = [];
+    const spots = [], type = [];
     const page = sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
       const wide = PAGE[0] - 2 * MARGIN + 24;
+      const set = (write) => (text, x, y) => { type.push({ text, x, y, font: g.font, fill: g.fillStyle, firm: write === firm }); if (write === firm) firm(g, text, x, y); else g.fillText(text, x, y); };
       g.scale(2, 2); paperGround(g, ...PAGE);
       g.textAlign = "left"; g.fillStyle = INK;
-      let y = lines(g, b.title, FONT(80, "600"), MARGIN, 300, wide, 90);
-      y = lines(g, b.by, FONT(52, "italic"), MARGIN, y + 6, wide, 60, (...a) => firm(g, ...a));
-      y = lines(g, b.about, FONT(54, "600"), MARGIN, y + 42, wide, 70) + 62;
+      let y = lines(g, b.title, FONT(80, "600"), MARGIN, 300, wide, 90, set());
+      y = lines(g, b.by, FONT(52, "italic"), MARGIN, y + 6, wide, 60, set(firm));
+      y = lines(g, b.about, FONT(54, "600"), MARGIN, y + 42, wide, 70, set()) + 62;
       g.fillStyle = RED; g.font = FONT(62, "600");
       let x = MARGIN;
       for (const [name] of b.links) {
         const width = g.measureText(name).width;
-        g.fillText(name, x, y); g.fillRect(x, y + 14, width, 3);
+        set()(name, x, y); g.fillRect(x, y + 14, width, 3); type.push({ x, y: y + 14, width, fill: g.fillStyle });
         spots.push([x - 24, y - 82, width + 48, 124]);
         x += width + 74;
       }
     });
-    return { page, spots };
+    return { page, spots, type };
   }
   const facingPage = () => sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
     g.scale(2, 2); paperGround(g, ...PAGE);
@@ -343,7 +345,7 @@ async function build(shelf, layer, still) {
       others.forEach((o) => { o.root.visible = false; });
       // Off the shelf the book throws a soft shadow of its own in place of the hatched one.
       const drawn = wall.material.opacity;
-      wall.visible = true; wall.material.opacity = (view.tall ? 0.16 : 0.4) * pencil.uniforms.away.value;
+      wall.visible = true; wall.material.opacity = 0.16 * pencil.uniforms.away.value;
       furniture.traverse((o) => { o.castShadow = false; });
       renderer.shadowMap.needsUpdate = true;
       pass(real);
@@ -377,6 +379,7 @@ async function build(shelf, layer, still) {
   const boardGeo = new RoundedBoxGeometry(W, H, BOARD, 3, 0.009);
   const blockGeo = new THREE.BoxGeometry(PW, PH, T - 0.012);
 
+  const unprinted = tex(blank);
   class Book {
     constructor(data) {
       this.data = data;
@@ -413,8 +416,8 @@ async function build(shelf, layer, still) {
         const t = tex(s);
         return back ? mirrored(t) : t;
       };
-      const { page, spots } = paperPage(this.data);
-      this.spots = spots;
+      const { page, spots, type } = paperPage(this.data);
+      this.spots = spots; this.type = type;
       [[blank, blank], [blank, blank], [blank, facingPage()], [page, blank], [blank, blank]].forEach(([a, b]) => {
         const g = new THREE.PlaneGeometry(PW, PH, SEG, 1);
         const leaf = new THREE.Group();
@@ -429,9 +432,17 @@ async function build(shelf, layer, still) {
         this.leaves.push(leaf);
       });
     }
+    // The page that is read: printed while it moves, bare while the browser sets its words.
+    bare(yes) {
+      const sheet = this.leaves[3]?.children[0].userData.real;
+      if (!sheet) return;
+      this.print ||= sheet.map;
+      sheet.map = yes ? unprinted : this.print;
+    }
     get papers() { return this.leaves.flatMap((leaf) => leaf.children.map((m) => m.userData.real)); }
     release() {
       if (this.p > 0) return;
+      this.bare(false); this.print = null;
       this.papers.forEach((m) => { m.map.dispose(); m.dispose(); });
       this.leaves.forEach((leaf) => { leaf.userData.g.dispose(); this.root.remove(leaf); });
       this.leaves = [];
@@ -564,9 +575,10 @@ async function build(shelf, layer, still) {
     const target = V(mix(-W / 2, view.tall ? -PW / 2 : 0, open) * readPose.s, readPose.y, readPose.z);
     const p = pos.clone().add(V(0, lift, 0)).addScaledVector(b.nudge, b.hover * (1 - out)).addScaledVector(b.out, out).lerp(target, move);
     p.z += Math.sin(PI * move) * 0.25;
+    const sway = move * (1 - ease(b.p, 0.7, 1)); // Square to the reader while it is read, so that the type is sharp.
     b.root.position.copy(p);
     b.root.quaternion.slerpQuaternions(q, FACE, move);
-    if (b.p > 0) b.root.quaternion.multiply(quat(tiltY * 0.05 * move, tiltX * 0.07 * move, 0));
+    if (b.p > 0) b.root.quaternion.multiply(quat(tiltY * 0.05 * sway, tiltX * 0.07 * sway, 0));
     b.root.scale.setScalar(mix(s, readPose.s, move));
   }
 
@@ -660,6 +672,30 @@ async function build(shelf, layer, still) {
     if (ready && layer.classList.contains("by-key") && document.activeElement === back) links[0].focus({ preventScroll: true });
   }
 
+  // While the book lies open and still, its page is set in real type, as sharp as the rest of the site.
+  let set = null;
+  function letter() {
+    const b = current && current.p === 1 ? current : null;
+    if (b) {
+      const { root } = b, px = (x, y) => { corner.set(x * PW, (0.5 - y) * PH, T / 2 + 0.01); root.localToWorld(corner).project(camera); return [((corner.x + 1) / 2) * screen.w, ((1 - corner.y) / 2) * screen.h]; };
+      root.updateMatrixWorld();
+      const [x0, y0] = px(0, 0), [x1, y1] = px(1, 1);
+      type.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
+    }
+    if (set === b) return;
+    set?.bare(false); b?.bare(true); set = b;
+    type.toggleAttribute("hidden", !b);
+    type.replaceChildren();
+    if (b) for (const o of b.type) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", o.text ? "text" : "rect");
+      node.setAttribute("x", o.x); node.setAttribute("y", o.y);
+      node.style.fill = o.fill;
+      if (o.text) { node.textContent = o.text; node.style.font = o.font; } else { node.setAttribute("width", o.width); node.setAttribute("height", 3); }
+      if (o.firm) { node.style.stroke = o.fill; node.style.strokeWidth = 1.5; }
+      type.append(node);
+    }
+  }
+
   let down = null;
   for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
   listen(window, "pointercancel", () => { down = null; });
@@ -717,7 +753,7 @@ async function build(shelf, layer, still) {
     anchor();
     follow();
     all.forEach((b) => { if (b.root.visible) pose(b); });
-    placeLinks();
+    placeLinks(); letter();
     pencil.uniforms.slide.value = (screen.h - shelf.getBoundingClientRect().top);
     draw();
     return busy;
@@ -729,9 +765,11 @@ async function build(shelf, layer, still) {
     if (shown && step(dt)) raf = requestAnimationFrame(frameLoop);
   }
   function wake() { if (!raf && shown) { last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
+  // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
+  const sharp = () => Math.min(devicePixelRatio || 1, Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
   function resize() {
     screen.w = layer.clientWidth || innerWidth; screen.h = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(sharp());
     renderer.setSize(screen.w, screen.h, false);
     renderer.getDrawingBufferSize(size);
     for (const t of [light, shape, real, row]) t.setSize(size.x, size.y);
@@ -747,7 +785,7 @@ async function build(shelf, layer, still) {
   const api = {
     // Call when the page around the shelf is in place, and again when it goes.
     show() { shown = true; layer.classList.add("is-shown"); resize(); if (all.length === 1) warm(all[0]); },
-    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); bar(); all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); },
+    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); letter(); bar(); all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); },
     destroy() { shown = false; stops.abort(); layer.remove(); renderer.dispose(); },
   };
   return api;
