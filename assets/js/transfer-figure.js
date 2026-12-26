@@ -1,6 +1,6 @@
 // The draggable figure on the publications page: how long the network was pre-trained, against when fine-tuning
 // gets halfway (t0) and when it stops early. page-turn.js mounts it when that page is swapped in.
-import { DATA } from "./transfer-figure-data.js?v=17";
+import { DATA } from "./transfer-figure-data.js?v=18";
 
 export function mount(root) {
   if (!root || root.dataset.mounted) return;
@@ -225,3 +225,10 @@ export function mount(root) {
 }
 
 mount(document.querySelector("[data-transfer-figure]"));
+
+// A link straight to the figure opens it.
+const fold = document.getElementById("transfer-figure");
+if (fold && location.hash === "#transfer-figure") {
+  fold.open = true;
+  fold.scrollIntoView({ behavior: "instant" });
+}
