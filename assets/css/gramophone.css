@@ -259,18 +259,10 @@
   text-wrap: balance;
 }
 .page .gramophone__caption.is-loose button { min-height: 36px; padding: 0 12px; }
-.page .gramophone__caption.is-loose:is(.is-shown, :has(:focus-visible)) {
+.page .gramophone__caption.is-loose.is-shown {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
-}
-@media (hover: hover) {
-  .page .gramophone__caption.is-loose:hover,
-  .page .footer__pair:has(.gramophone:not(.is-held, [data-state="idle"]):hover) + .gramophone__caption.is-loose {
-    opacity: 1;
-    visibility: visible;
-    transition-delay: 0s;
-  }
 }
 /* The list lies over the note. */
 .page .gramophone__caption.is-loose:has(+ .records--card) { opacity: 0; }

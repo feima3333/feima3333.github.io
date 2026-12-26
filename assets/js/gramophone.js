@@ -49,12 +49,13 @@
             : "";
     }
     if (more) more.hidden = state === "idle" && !shelf;
-    note(state !== "idle");
+    if (state === "idle") note(false);
+    if (state === "error") note(true);
   }
 
   // On the homepage and the publications page it can be dragged, and it stays where it
   // is put. Where the margin is narrow, or once moved, its caption is a note beside it
-  // that soon fades.
+  // that a click, the mouse or the keyboard brings up, and that soon fades.
   const KEY = "yy-gramophone";
   const EDGE = 4; // Pixels kept between it and the edge of the screen.
   const label = caption && caption.parentNode;
@@ -90,8 +91,28 @@
     window.clearTimeout(fading);
     if (on) place();
     label.classList.toggle("is-shown", on);
-    if (on) fading = window.setTimeout(() => label.classList.remove("is-shown"), 5000);
+    if (on) fading = window.setTimeout(expire, 5000);
   }
+  // It waits only while it is itself in use.
+  function expire() {
+    if (label.matches(":hover, :has(:focus-visible)")) fading = window.setTimeout(expire, 800);
+    else note(false);
+  }
+
+  const lit = () => button.dataset.state !== "idle" && !shelf;
+  let hushed = false;
+  button.addEventListener("pointerenter", function (event) {
+    if (event.pointerType === "mouse" && !event.buttons && lit()) note(true);
+  });
+  button.addEventListener("focus", function () {
+    if (!hushed && lit() && button.matches(":focus-visible")) note(true);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") note(false);
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if (label && !label.contains(event.target) && !button.contains(event.target)) note(false);
+  });
 
   let held = null;
   button.addEventListener("pointerdown", function (event) {
@@ -216,6 +237,7 @@
         open = asked = false;
         choose(record);
         unshelve(true);
+        note(false);
       });
       row.append(pick);
       rows.append(row);
@@ -244,7 +266,10 @@
     shelf.remove();
     shelf = null;
     more.setAttribute("aria-expanded", "false");
-    if (refocus) more.focus({ preventScroll: true });
+    // Where the caption fades, the focus goes to the gramophone instead.
+    hushed = true;
+    if (refocus) (more.closest(".is-loose") && !button.closest("#manuscript") ? button : more).focus({ preventScroll: true });
+    hushed = false;
     more.hidden = button.dataset.state === "idle";
   }
 
@@ -343,9 +368,10 @@
     function close() {
       open = asked = false;
       follow();
-      const back = record.classList.contains("is-shown") ? record : more;
-      if (back === more) note(true);
+      const back = record.classList.contains("is-shown") ? record : button.closest("#manuscript") ? more : button;
+      hushed = true;
       if (back) back.focus({ preventScroll: true });
+      hushed = false;
     }
     record.addEventListener("click", function () {
       open = true;
@@ -410,7 +436,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=25").then(function () {
+    import("./page-turn.js?v=26").then(function () {
       turning = true;
     }, function () {});
   }
@@ -491,7 +517,10 @@
     if (state === "loading" || state === "playing") stop(220);
     else play();
   }
-  button.addEventListener("click", toggle);
+  button.addEventListener("click", function () {
+    toggle();
+    note(true);
+  });
 
   // The war horn asks for silence.
   document.addEventListener("horn", function () {
