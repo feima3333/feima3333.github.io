@@ -7,10 +7,21 @@ const CAPTION = 50; // pixels under the sleeves for the title
 // div: an empty box with a width and a height. target() gives the turntable's place on the screen, or null.
 // choose(i) is called inside the click; close() once the record has landed.
 // While the sleeves are open the left and right keys, and a finger moving sideways, go from one to the next.
-export async function createSleeves(div, { records, current = 0, target, choose, close }) {
+// They are made once and kept: opening shows them, destroy() puts them away.
+export function createSleeves(div, options) {
+  return (made ||= make(options.records)).open(div, options);
+}
+// Makes them ahead of time, a piece at a time.
+export function prepare(records) {
+  return (made ||= make(records)).ready();
+}
+let made = null;
+
+function make(records) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const stops = new AbortController();
-  const listen = (on, type, act, options) => on.addEventListener(type, act, { ...options, signal: stops.signal });
+  let shown = 0, visits = 0; // the number of this opening, or 0 while they are away
+  let target = null, choose = null, close = null;
+  const listen = (on, type, act, options) => on.addEventListener(type, (event) => { if (shown) act(event); }, options);
   const root = document.createElement("div"), line = document.createElement("p");
   root.className = "sleeves";
   root.setAttribute("role", "group");
@@ -29,10 +40,10 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     return button;
   });
   root.append(line);
-  div.append(root);
 
-  let selected = Math.max(0, current), armed = -1, touch = false, busy = false, gone = false, scene = null;
-  let on = current; // the record that lies on the gramophone
+  let selected = 0, armed = -1, touch = false, busy = false, scene = null;
+  let on = 0; // the record that lies on the gramophone, or is on its way there
+  let wanted = 0; // the last one chosen
   let swipe = null; // where a finger went down, and whether it has moved on to another sleeve
   let size = { w: 0, h: 0, side: 0, strip: 0, wide: 0, left: 0 };
 
@@ -76,16 +87,23 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     if (root.contains(document.activeElement)) buttons[i].focus({ preventScroll: true });
   }
 
+  // Another record can be chosen while one is in the air: it is what plays, and it follows when that one has landed.
   async function pick(i) {
+    if (busy && i === wanted) return;
+    const visit = shown;
+    selected = wanted = i;
+    armed = -1;
+    choose(i); // Within the click, or a phone would not play it.
+    show();
     if (busy) return;
     busy = true;
-    selected = i;
-    const from = on;
-    choose(i);
-    on = i;
-    show();
-    if (scene && from !== i) await scene.fly(from, i);
-    if (gone) return;
+    while (on !== wanted) {
+      const from = on;
+      on = wanted;
+      show();
+      if (scene) await scene.fly(from, on);
+      if (shown !== visit) return;
+    }
     busy = false;
     close();
   }
@@ -95,7 +113,7 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     button.addEventListener("click", (event) => {
       // A finger has nothing to hover with: the first tap brings the record out, the second plays it.
       if (touch && swipe?.moved) return;
-      if (touch && event.detail && armed !== i) { armed = i; selected = i; show(); return; }
+      if (touch && event.detail && armed !== i && !busy) { armed = i; selected = i; show(); return; }
       pick(i);
     });
   });
@@ -132,21 +150,62 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     if (i !== selected) armed = -1;
     select(i);
   });
-  const watch = new ResizeObserver(() => { layout(); scene?.wake(); });
-  watch.observe(root);
-  show();
-  buttons[selected].focus({ preventScroll: true });
+  new ResizeObserver(() => { if (shown) { layout(); scene?.wake(); } }).observe(root);
 
-  if (!calm.matches) {
-    try {
-      const THREE = await import("../bookshelf/three.js?v=2");
-      await Promise.all(['600 40px "EB Garamond"', 'italic 40px "EB Garamond"'].map((f) => document.fonts.load(f)));
-      if (!gone) scene = build(THREE);
-    } catch (error) {
-      console.info("The sleeves are drawn flat.", error);
-    }
+  // The drawing is made in pieces, so that nothing on the page waits long for it: in idle moments, or without
+  // a break once the reader is waiting.
+  const breath = () => new Promise((go) => { if (!shown && window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 300 }); else setTimeout(go); });
+  let making = null;
+  function ready() {
+    if (calm.matches) return Promise.resolve();
+    return (making ||= (async () => {
+      try {
+        const THREE = await import("../bookshelf/three.js?v=2");
+        await Promise.all(['600 40px "EB Garamond"', 'italic 40px "EB Garamond"'].map((f) => document.fonts.load(f)));
+        await breath();
+        scene = await build(THREE);
+      } catch (error) {
+        console.info("The sleeves are drawn flat.", error);
+      }
+    })());
   }
-  if (!gone) { root.classList.add(scene ? "is-deep" : "is-flat"); layout(); scene?.wake(); }
+  function dress() {
+    const deep = !!scene && !calm.matches;
+    root.classList.toggle("is-deep", deep);
+    root.classList.toggle("is-flat", !deep);
+    if (deep) scene.open();
+    layout();
+  }
+
+  async function open(div, { current = 0, ...more }) {
+    const visit = (shown = ++visits);
+    ({ target, choose, close } = more);
+    selected = Math.max(0, current); on = wanted = current;
+    armed = -1; touch = busy = false; swipe = null;
+    root.classList.remove("is-deep", "is-flat", "by-key");
+    div.append(root);
+    if (scene) dress();
+    show();
+    buttons[selected].focus({ preventScroll: true });
+    if (!scene) {
+      await ready();
+      if (shown === visit) { dress(); scene?.wake(); }
+    }
+    return {
+      // The record on the gramophone has changed by itself.
+      update({ current: i }) {
+        if (busy || shown !== visit || i === on) return;
+        on = wanted = i;
+        show();
+      },
+      destroy() {
+        if (shown !== visit) return;
+        shown = 0;
+        scene?.shut();
+        root.remove();
+      },
+    };
+  }
 
   // What is printed on a sleeve, as lines on a square of 640. The drawing uses it, and so does the page.
   function lettering({ title, composer }) {
@@ -178,23 +237,10 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     return svg;
   }
 
-  return {
-    // The record on the gramophone has changed by itself.
-    update({ current: i }) {
-      if (busy || gone || i === on) return;
-      on = i;
-      show();
-    },
-    destroy() {
-      gone = true;
-      stops.abort(); watch.disconnect();
-      scene?.destroy();
-      root.remove();
-    },
-  };
+  return { open, ready };
 
   // ── the drawing: one canvas over the screen, so that a record can leave the box ──
-  function build({ WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, RoomEnvironment, DirectionalLight, ShadowMaterial, PlaneGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Shape,
+  async function build({ WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, RoomEnvironment, DirectionalLight, ShadowMaterial, PlaneGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Shape,
     MeshStandardMaterial, MeshPhysicalMaterial, Mesh, Group, CanvasTexture, SRGBColorSpace, DoubleSide, NeutralToneMapping, PCFShadowMap, MeshBasicMaterial, Vector3, Quaternion, Euler }) {
     const PI = Math.PI, mix = (a, b, k) => a + (b - a) * k, clamp = (x) => Math.max(0, Math.min(1, x));
     const smooth = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
@@ -206,7 +252,8 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     renderer.toneMapping = NeutralToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
-    document.body.append(canvas);
+    renderer.setSize(2, 2);
+    await breath();
 
     const world = new Scene(), FAR = 1000, camera = new PerspectiveCamera(30, 1, 100, 3000);
     camera.position.z = FAR;
@@ -214,6 +261,7 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     world.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     world.environmentIntensity = 0.55;
     pmrem.dispose();
+    await breath();
     const lamp = new DirectionalLight(0xfff0d8, 2.6);
     lamp.position.set(-210, 330, 300);
     lamp.castShadow = true;
@@ -288,7 +336,8 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     floor.receiveShadow = true;
     rack.add(floor);
 
-    const things = records.map((record, i) => {
+    const things = [];
+    for (const [i, record] of records.entries()) {
       const sleeve = new Group(), disc = new Group(), paper = new MeshStandardMaterial({ color: PAPERS[i % PAPERS.length], roughness: 0.95 });
       // The pivot is the near fold, at the left; the disc stands between the sheets.
       add(sleeve, sleeveGeo, [new MeshStandardMaterial({ map: front(i), roughness: 0.92 }), paper], 0, 0, -THICK / 2);
@@ -300,8 +349,20 @@ export async function createSleeves(div, { records, current = 0, target, choose,
       const mark = label(i);
       add(disc, labelGeo, new MeshStandardMaterial({ map: mark, roughness: 0.8 }), 0, 0, 0.0055);
       rack.add(sleeve); world.add(disc);
-      return { sleeve, disc, ink, black, x: null, out: 0, up: 0, flight: null };
-    });
+      things.push({ sleeve, disc, ink, black, x: null, out: 0, up: 0, flight: null });
+      await breath();
+    }
+    // The pictures go to the graphics card one by one, then the shaders are made, and one small drawing finishes the rest.
+    const maps = new Set();
+    world.traverse((o) => { for (const m of [o.material].flat()) for (const map of [m?.map, m?.anisotropyMap]) if (map) maps.add(map); });
+    for (const map of maps) { renderer.initTexture(map); await breath(); }
+    await renderer.compileAsync(world, camera);
+    await breath();
+    // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
+    for (const { sleeve, disc } of things) { sleeve.scale.setScalar(300); disc.scale.setScalar(300); }
+    floor.scale.setScalar(400);
+    renderer.setSize(64, 64);
+    renderer.render(world, camera);
     let raf = 0, last = 0, born = 0, box = null, width = 0, height = 0;
     const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
     // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
@@ -345,7 +406,7 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     }
     function frame(now) {
       raf = 0;
-      if (gone || !size.side) return;
+      if (!shown || !size.side) return;
       const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000)), { cx, cy } = aim();
       last = now;
       born ||= performance.now();
@@ -378,7 +439,7 @@ export async function createSleeves(div, { records, current = 0, target, choose,
           disc.quaternion.slerp(turn(-Math.acos(clamp(table.height / table.width)), 0, 0), go);
           disc.scale.setScalar(mix(own, table.width / (2 * R), go));
         } else disc.scale.setScalar(own * (1 - go));
-        if (flight.t >= 1) { thing.flight = null; disc.visible = !flight.away; flight.done(); }
+        if (flight.t >= 1) { thing.flight = null; disc.visible = !flight.away || wanted !== i; flight.done(); }
       });
       letter(!moving && !busy, cx, cy);
       renderer.render(world, camera);
@@ -389,7 +450,6 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     let sheetOf = -1;
     const type = document.createElement("div");
     type.className = "sleeves__words";
-    canvas.after(type);
     function letter(still, cx, cy) {
       things.forEach((thing, i) => { thing.ink.visible = !(still && i === selected); });
       type.hidden = !still;
@@ -414,14 +474,27 @@ export async function createSleeves(div, { records, current = 0, target, choose,
     };
     listen(window, "resize", wake);
     listen(window, "scroll", wake, { passive: true, capture: true });
-    canvas.addEventListener("webglcontextlost", () => { root.classList.replace("is-deep", "is-flat"); layout(); things.forEach((t) => t.flight?.done()); scene = null; destroy(); });
-    function destroy() {
-      cancelAnimationFrame(raf);
-      things.forEach((t) => t.flight?.done());
+    // The next opening makes it again.
+    canvas.addEventListener("webglcontextlost", () => {
+      scene = making = null;
+      shut();
+      if (shown) { root.classList.replace("is-deep", "is-flat"); layout(); }
+    });
+    let leaving = 0;
+    function open() {
+      clearTimeout(leaving);
+      born = 0; sheetOf = -1;
+      for (const thing of things) Object.assign(thing, { x: null, out: 0, flight: null });
+      document.body.append(canvas, type);
+    }
+    // Drawing stops, and the large picture is given back; what was made stays.
+    function shut() {
+      cancelAnimationFrame(raf); raf = 0;
+      things.forEach((t) => { t.flight?.done(); t.flight = null; });
       canvas.style.opacity = 0;
       type.remove();
-      setTimeout(() => { canvas.remove(); world.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } }); renderer.dispose(); }, 180);
+      leaving = setTimeout(() => { canvas.remove(); width = height = 0; renderer.setPixelRatio(1); renderer.setSize(2, 2); }, 180);
     }
-    return { wake, fly, destroy };
+    return { wake, fly, open, shut };
   }
 }

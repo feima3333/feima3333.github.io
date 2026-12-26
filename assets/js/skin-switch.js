@@ -24,7 +24,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=32").then(function (module) {
+      loading = import("./manuscript.js?v=33").then(function (module) {
         return module.createManuscript(leave);
       });
       loading.catch(function () {
@@ -102,6 +102,7 @@
     announce("Opening the manuscript.");
     try {
       const ready = await load();
+      ready.near();
       await ready.ready();
       if (id !== request) return;
       manuscript = ready;
@@ -198,8 +199,11 @@
   }
 
   // ── Events ──
-  seal.addEventListener("pointerenter", warm);
-  seal.addEventListener("focus", warm);
+  function near() {
+    load().then((ready) => ready.near()).catch(function () {});
+  }
+  seal.addEventListener("pointerenter", near);
+  seal.addEventListener("focus", near);
   seal.addEventListener("click", function () {
     enter(false);
   });

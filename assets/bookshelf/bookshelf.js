@@ -19,8 +19,9 @@ const BOOKS = [{
   ],
 }];
 // container: an empty block element with a height.
+// rest() resolves when there is time for the next piece of work, so the shelf can be made while something else moves.
 // Resolves to { show, hide, destroy }. Without a graphics card for WebGL 2 it is a drawing that links to the PDF.
-export async function createBookshelf(container) {
+export async function createBookshelf(container, { rest = () => Promise.resolve() } = {}) {
   const shelf = document.createElement("div"), layer = document.createElement("div");
   container.classList.add("bookshelf");
   container.replaceChildren(shelf);
@@ -35,7 +36,7 @@ export async function createBookshelf(container) {
     container.replaceChildren(link);
   };
   try {
-    return await build(shelf, layer, still);
+    return await build(shelf, layer, still, rest);
   } catch (error) {
     console.warn("Bookshelf shown as a picture:", error);
     still();
@@ -43,7 +44,7 @@ export async function createBookshelf(container) {
   }
 }
 
-async function build(shelf, layer, still) {
+async function build(shelf, layer, still, rest) {
   shelf.className = "bookshelf__shelf";
   // What the keyboard reaches: one button for each book. The mouse picks in the drawing itself.
   const spines = BOOKS.map((b) => {
@@ -82,6 +83,7 @@ async function build(shelf, layer, still) {
   renderer.shadowMap.autoUpdate = false; // The passes that need new shadows ask for them.
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.NeutralToneMapping;
+  await rest();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   camera.position.z = 6;
@@ -90,6 +92,7 @@ async function build(shelf, layer, still) {
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     scene.environmentIntensity = 0.5;
   }
+  await rest();
   const key = new THREE.DirectionalLight(0xffecd0, 2.5);
   key.position.set(-1.7, 2.9, 5.4);
   key.castShadow = true;
@@ -137,6 +140,8 @@ async function build(shelf, layer, still) {
   const grain = tex(pixels(512, 512, (x, y) => { const n = 255 * clamp(0.75 * Math.abs(noise(x / 5, y / 5) - 0.5) * 2 + 0.35 * noise(x / 2, y / 2)); return [n, n, n]; }), false);
   grain.wrapS = grain.wrapT = THREE.MirroredRepeatWrapping;
   const mottled = pixels(256, 384, (x, y) => { const n = 90 + 150 * fbm(x / 38, y / 38); return [n, n, n]; });
+
+  await rest();
 
   const paperGround = (g, w, h) => { g.fillStyle = "#f8efdc"; g.fillRect(0, 0, w, h); };
   // Inside of a board: the leather turned over its edges, and plain paper.
@@ -487,7 +492,9 @@ async function build(shelf, layer, still) {
     }
   }
   await Promise.all(['500 40px "EB Garamond"', '600 40px "EB Garamond"', 'italic 40px "EB Garamond"', '600 30px "Fermat Inscriptional"'].map((f) => document.fonts.load(f)));
-  const all = BOOKS.map((b) => new Book(b));
+  const all = [];
+  for (const b of BOOKS) { await rest(); all.push(new Book(b)); }
+  await rest();
   all.forEach((b) => scene.add(b.root));
 
   // ── furniture ────────────────────────────────────────────────────────────
@@ -781,6 +788,27 @@ async function build(shelf, layer, still) {
   listen(window, "resize", resize);
   listen(window, "scroll", wake, { passive: true, capture: true });
   canvas.addEventListener("webglcontextlost", () => { api.hide(); api.destroy(); still(); });
+
+  // Pictures and shaders go to the graphics card in pieces, before the first drawing asks for all of them.
+  {
+    const maps = new Set();
+    scene.traverse((o) => { for (const m of [o.material, o.userData.real, o.userData.pencil].flat()) for (const key of ["map", "metalnessMap", "bumpMap"]) if (m?.[key]) maps.add(m[key]); });
+    for (const map of maps) { await rest(); renderer.initTexture(map); }
+    for (const [coat, to] of [["pencil", light], ["real", row]]) {
+      await rest();
+      dress(coat); renderer.setRenderTarget(to);
+      const done = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await done;
+    }
+    await rest();
+    await renderer.compileAsync(paint, eye);
+    await rest();
+    // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
+    for (const t of [light, shape, real, row]) t.setSize(256, 256);
+    draw(false);
+    await rest();
+  }
 
   const api = {
     // Call when the page around the shelf is in place, and again when it goes.

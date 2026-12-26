@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild } from "./gramophone-colour.js?v=32";
+import { gild } from "./gramophone-colour.js?v=33";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -241,9 +241,15 @@ export function createManuscript(rollUpAsked) {
   // and has to go before the roll moves. If it cannot be loaded, the entries below stand alone.
   const place = $(".ms-shelf", sheet);
   let shelf = null, isOpen = false;
+  // It is made a piece at a time, in idle moments, and never while the roll moves.
+  const rest = async () => {
+    do await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else setTimeout(go, 40); });
+    while (document.body.classList.contains("archive-entering"));
+  };
   function loadShelf() {
-    shelf ||= import("../bookshelf/bookshelf.js?v=32")
-      .then((module) => module.createBookshelf(place))
+    shelf ||= rest()
+      .then(() => import("../bookshelf/bookshelf.js?v=33"))
+      .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The manuscript has no bookshelf here.", error);
         place.hidden = true;
@@ -318,6 +324,10 @@ export function createManuscript(rollUpAsked) {
 
   return {
     sheet,
+    // The reader is about to open it.
+    near() {
+      loadShelf();
+    },
     // A slow or missing image does not hold up the text for long.
     ready() {
       const all = Promise.allSettled([figure, ...images.map((image) => image.decode())]);
