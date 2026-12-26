@@ -269,7 +269,7 @@ function make(records) {
   async function follow(visit) {
     const opened = performance.now();
     await ready();
-    while (busy || air.size || performance.now() - turned < 400) await new Promise((go) => setTimeout(go, 50));
+    while (shown === visit && (busy || air.size || performance.now() - turned < 400)) await new Promise((go) => setTimeout(go, 50));
     if (scene && shown === visit && performance.now() - opened < LATE) dress(true);
   }
 

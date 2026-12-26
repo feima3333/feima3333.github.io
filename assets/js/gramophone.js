@@ -232,7 +232,7 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=48");
+  const drawer = () => import("../sleeves/sleeves.js?v=49");
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
     button.addEventListener(type, () => drawer().then((m) => m.prepare(records)).catch(() => {}), { once: true });
@@ -456,7 +456,7 @@
     parts.toggle.addEventListener("click", toggle);
     parts.seek.addEventListener("input", function () {
       if (audio) audio.currentTime = Number(parts.seek.value);
-      if (begun) begun = 1; // Its end may now be near.
+      sought = true; // Its end may now be near.
       progress();
     });
     player.querySelector(".player__close").addEventListener("click", close);
@@ -489,9 +489,11 @@
   });
 
   let begun = 0; // When this record was first heard.
+  let sought = false; // Whether someone has moved to another place in it.
   let tries = 0;
   function create() {
     begun = 0;
+    sought = false;
     tries = 0;
     audio = new Audio();
     audio.preload = "none";
@@ -511,7 +513,7 @@
     // the end. The record stays on, and is started again if it has stopped.
     on("ended", function () {
       if (changing) return;
-      const early = !begun || performance.now() - begun < 3000;
+      const early = !sought && (!begun || performance.now() - begun < 3000);
       if (early || !(mine.duration > 0) || mine.currentTime + 1 < mine.duration) {
         const state = button.dataset.state;
         if ((state !== "loading" && state !== "playing") || (!mine.ended && !mine.paused)) return;
@@ -542,7 +544,7 @@
     on("durationchange", progress);
     on("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=48").then(function () {
+    import("./page-turn.js?v=49").then(function () {
       turning = true;
     }, function () {});
   }
@@ -556,6 +558,7 @@
   function put(record) {
     track = record;
     begun = 0;
+    sought = false;
     tries = 0;
     if (audio) audio.src = track.src;
     mark();
