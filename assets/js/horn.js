@@ -1,5 +1,5 @@
 // The war horn in the manuscript. It sounds once per click, never by itself.
-import { ART } from "./horn-art.js?v=61";
+import { ART } from "./horn-art.js?v=62";
 
 const SOUND = "assets/audio/war-horn.mp3"; // Opens with 0.2 s of silence while the horn is raised.
 const VOLUME = 0.75;

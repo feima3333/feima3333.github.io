@@ -31,14 +31,15 @@
   border-radius: 50%;
   font-family: var(--font-display);
   line-height: 1;
+  outline: 4px solid transparent;
   transition:
     transform 220ms ease,
-    box-shadow 220ms ease;
+    outline-color 220ms ease;
 }
 
-.skin-seal:focus-visible .skin-seal__mark {
+.skin-seal:is(:focus-visible, .is-near) .skin-seal__mark {
   transform: rotate(12deg) scale(1.04);
-  box-shadow: 0 0 0 4px color-mix(in oklch, currentColor 12%, transparent);
+  outline-color: color-mix(in oklch, currentColor 12%, transparent);
 }
 
 .skin-seal__label {
@@ -57,7 +58,7 @@
     transform 180ms ease;
 }
 
-.skin-seal:focus-visible .skin-seal__label {
+.skin-seal:is(:focus-visible, .is-near) .skin-seal__label {
   opacity: 1;
   transform: translate(0, -50%);
 }
@@ -68,7 +69,7 @@
   }
   .skin-seal:hover .skin-seal__mark {
     transform: rotate(12deg) scale(1.04);
-    box-shadow: 0 0 0 4px color-mix(in oklch, currentColor 12%, transparent);
+    outline-color: color-mix(in oklch, currentColor 12%, transparent);
   }
   .skin-seal:hover .skin-seal__label {
     opacity: 1;
@@ -206,12 +207,16 @@ body.archive-entering #archive-skip {
   min-height: 100vh;
   background: #e8dbbe url(../img/manuscript/vellum.webp) 50% 0 / max(100%, 1100px) auto;
 }
-/* Handling has darkened the edges of the sheet. */
-/* While the paper alone is being drawn. */
-#manuscript.is-bare :is(.ms-page, .ms-garland)::before,
-#manuscript.is-bare .ms-garland::after {
+/* What is not drawn yet while the manuscript is rehearsed. */
+#manuscript[data-without~="vellum"] .ms-page {
+  background-image: none;
+}
+#manuscript[data-without~="edges"] .ms-page::before,
+#manuscript[data-without~="shade"] .ms-garland::before,
+#manuscript[data-without~="shade"] .ms-garland::after {
   content: none;
 }
+/* Handling has darkened the edges of the sheet. */
 .ms-page::before {
   content: "";
   position: absolute;

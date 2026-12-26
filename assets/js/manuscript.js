@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild, flatten } from "./gramophone-colour.js?v=61";
+import { gild, flatten } from "./gramophone-colour.js?v=62";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=61"><img src="assets/bookshelf/shelf.webp?v=61" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=62"><img src="assets/bookshelf/shelf.webp?v=62" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -206,26 +206,42 @@ function createRoll(backside) {
 }
 
 // Runs step(ms) every frame. The function it returns jumps to the end.
-// It starts once the first drawing is over and the screen keeps up again, which begin() is told.
-function play(length, step, done, begin) {
-  let start = 0, frame = 0, ended = false, first = 0, last = 0, even = 0;
+// It starts once the first drawing is over and the screen keeps up again, which begin() is told. When all of it
+// is new to the browser (fresh), it waits a little longer, and once more with the first picture in place.
+// A long frame holds the movement up instead of skipping a part of it.
+function play(length, step, done, begin, fresh) {
+  let at = -1, frame = 0, ended = false, since = 0, last = 0, even = 0;
   function end() {
     if (ended) return;
     ended = true;
     cancelAnimationFrame(frame);
     done();
   }
+  function steady(now, frames) {
+    since ||= now;
+    even = last && now - last < 34 ? even + 1 : 0;
+    return even >= frames || now - since > (fresh ? 2500 : 700);
+  }
   function tick(now) {
-    if (!start) {
-      first ||= now;
-      even = last && now - last < 34 ? even + 1 : 0;
-      last = now;
-      if (even < 3 && now - first < 700) return void (frame = requestAnimationFrame(tick));
-      begin();
-      start = now;
+    const passed = Math.min(now - last, 50);
+    if (at < 0) {
+      if (steady(now, fresh ? 6 : 3)) {
+        begin();
+        at = 0;
+        since = even = 0;
+        if (!fresh) step(0);
+      }
+    } else if (fresh) {
+      if (steady(now, 4)) {
+        fresh = false;
+        step(0);
+      }
+    } else {
+      at += passed;
+      if (at >= length) return end();
+      step(at);
     }
-    if (now - start >= length) return end();
-    step(now - start);
+    last = now;
     frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);
@@ -257,7 +273,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=61"))
+      .then(() => import("../bookshelf/bookshelf.js?v=62"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
@@ -371,7 +387,7 @@ export function createManuscript(rollUpAsked) {
   }
   // Almost clear and out of reach, everything is drawn once before it is needed: while the pointer
   // is on the seal, or else after the click.
-  let sketched = "", wanted = false, bare = () => {};
+  let sketched = "", wanted = false, bare = () => {}, fresh = true;
   function faint(on) {
     sheet.style.opacity = roll.box.style.opacity = on ? 0.01 : "";
     sheet.style.pointerEvents = on ? "none" : "";
@@ -390,6 +406,12 @@ export function createManuscript(rollUpAsked) {
   function ready() {
     const all = Promise.allSettled([figure, flat, ...images.map((image) => image.decode())]);
     return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
+  }
+  // The first picture of the opening: hardly anything is on the screen, but it is drawn the way the rest will be.
+  function peep(line = 1) {
+    roll.draw(-roll.radius * 1.88 - 67, 1);
+    reveal(line);
+    sheet.style.opacity = roll.box.style.opacity = "";
   }
   function lower() {
     faint(false);
@@ -411,27 +433,43 @@ export function createManuscript(rollUpAsked) {
     // done unseen on the homepage, a piece at a time, and only while the reader leaves everything alone.
     async rehearse() {
       const stirs = ["pointermove", "pointerdown", "wheel", "scroll", "keydown", "resize"];
-      let last = performance.now(), begun = false, over = false;
+      let last = performance.now(), quietFor = 2500, begun = false, over = false;
       const stir = () => { last = performance.now(); };
       for (const type of stirs) addEventListener(type, stir, { passive: true, capture: true });
-      const drawn = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go))));
+      // Drawn, and the screen keeps up again.
+      const drawn = () => new Promise((go) => {
+        let even = 0, before = 0, frames = 0;
+        requestAnimationFrame(function look(now) {
+          even = before && now - before < 34 ? even + 1 : 0;
+          before = now;
+          if (even < 4 && ++frames < 40) requestAnimationFrame(look);
+          else go();
+        });
+      });
       const log = (window.primeLog = []); // LAB
       await ready();
       const wax = $(".wax", roll.box);
       const parts = [...$$(".ms-page > *, .ms-wrap > *, .ms-music, .ms-face, .ms-sign, .ms-shelf, .ms-figure", sheet), wax];
       const show = (value) => { for (const part of parts) part.style.visibility = value; };
+      const without = (what) => { sheet.dataset.without = what; };
+      // The seal of the homepage, the way it looks under a pointer.
+      const twin = $(".page .skin-seal").cloneNode(true);
+      twin.className = "skin-seal is-near";
+      twin.removeAttribute("data-skin-toggle");
+      twin.style.cssText = "position: absolute; top: 0; left: 40%";
       // The reader is on the seal, or has opened it: everything is there again, and drawn as it is needed.
       bare = () => {
         bare = () => {};
         over = true;
-        sheet.classList.remove("is-bare");
+        without("");
+        twin.remove();
         show("");
       };
       const steps = [
         ["roll", () => {
           begun = true;
           show("hidden");
-          sheet.classList.add("is-bare");
+          without("vellum edges shade");
           lift(0);
           sheet.hidden = true;
           roll.seal(roll.draw(0, 1), 0);
@@ -439,18 +477,26 @@ export function createManuscript(rollUpAsked) {
           sketched = "roll";
         }],
         ["sheet", () => { sheet.hidden = false; sketched = `${innerWidth} ${innerHeight}`; }],
-        ["edges", () => sheet.classList.remove("is-bare")],
+        ["vellum", () => without("edges shade")],
+        ["edges", () => without("shade")],
         ...parts.map((part) => [part.className || part.tagName, () => { part.style.visibility = "visible"; }]),
+        ["shade", () => without("")],
+        ["seal", () => roll.box.append(twin)],
+        ["seal fading", () => { $(".skin-seal__label", twin).style.cssText = "opacity: 0.5; will-change: opacity, transform"; $(".skin-seal__mark", twin).style.willChange = "transform"; }],
         ...[[-60, 1, 0], [innerHeight * 0.2, 1, 0.3], [innerHeight * 0.6, 0.6, 0.8]].map(([y, left, crack]) => ["way", () => roll.seal(pass(y, left, 0), crack)]),
+        ["peep roll", () => { twin.remove(); peep(0); }],
+        ["peep sheet", () => peep(1)],
       ];
       for (const [name, act] of steps) {
         do await new Promise((go) => setTimeout(go, 80));
-        while (!over && (performance.now() - last < 1200 || document.hidden || gramophone?.dataset.state === "playing"));
+        while (!over && (performance.now() - last < quietFor || document.hidden || gramophone?.dataset.state === "playing"));
         if (over || wanted || isOpen || document.body.className) break;
+        quietFor = 1200;
         const from = performance.now();
         act();
         await drawn();
         log.push([name, Math.round(from), Math.round(performance.now() - from)]); // LAB
+        if (name === "peep sheet") fresh = false;
       }
       for (const type of stirs) removeEventListener(type, stir, { capture: true });
       if (begun && !wanted && !isOpen && !document.body.className) this.away();
@@ -463,7 +509,9 @@ export function createManuscript(rollUpAsked) {
       $$("img", picture).forEach((img) => (img.loading = "eager"));
       await ready();
       if (wanted && sheet.hidden && !calm.matches) sketch();
-      loadShelf();
+      // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
+      if (!touching) loadShelf();
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=62", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
@@ -479,6 +527,8 @@ export function createManuscript(rollUpAsked) {
       bare();
       loadShelf();
       sketch();
+      const first = fresh;
+      fresh = false;
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
       return play(DROP + HOLD + FALL, (t) => {
         const drop = 1 - (1 - ramp(t, 0, DROP)) ** 3;
@@ -487,8 +537,9 @@ export function createManuscript(rollUpAsked) {
         roll.seal(r, ramp(t, DROP + 150, DROP + 800));
       }, done, () => {
         faint(false);
+        if (first) peep();
         begin();
-      });
+      }, first);
     },
     rollUp(y, done) {
       lift(y);
