@@ -60,8 +60,3 @@ Creative Commons Attribution-ShareAlike 3.0
   Horn: "warhorn" by adharca, from The Battle for Wesnoth
   (https://github.com/wesnoth/wesnoth), CC0. Changes: slowed and lowered in
   pitch, shortened, with a lower octave and a valley echo added.
-
-
-THE SEAL
---------
-unseal.mp3 is an original effect made for this site.

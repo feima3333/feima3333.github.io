@@ -36,6 +36,7 @@
   --selection: oklch(0.44 0.11 32 / 0.22);
 
   --font: 'Yu Text', Georgia, serif;               /* Source Serif 4 subset */
+  --font-caps: "Fermat Inscriptional", "EB Garamond", Georgia, serif; /* names and small headings */
   --font-display: 'EB Garamond', Georgia, serif;     /* display face — letterpress   */
   --wrap-width: 1280px;
 
@@ -220,9 +221,10 @@ button:focus-visible {
 
 .nav__brand {
   justify-self: start;
-  font-family: var(--font-display);
-  font-size: clamp(21px, 1.15rem, 26px);
-  font-weight: 500;
+  margin-left: -0.06em;
+  font-family: var(--font-caps);
+  font-size: calc(clamp(21px, 1.15rem, 26px) * 1.32);
+  font-weight: 400;
 }
 
 .nav__links {
@@ -345,9 +347,9 @@ button:focus-visible {
 
 .profile__name {
   margin-top: 28px;
-  font-family: var(--font-display);
+  font-family: var(--font-caps);
   font-size: clamp(42px, 3rem, 60px);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1;
 }
 
@@ -395,8 +397,9 @@ button:focus-visible {
 }
 
 .profile__eyebrow {
-  font-size: var(--text-label);
-  letter-spacing: 0.12em;
+  font-family: var(--font-caps);
+  font-size: 1.12rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
 }
@@ -410,7 +413,7 @@ button:focus-visible {
   text-wrap: balance;
 }
 
-/* Opening the archive moves focus to this non-interactive heading. */
+/* A link to #about moves focus to this non-interactive heading. */
 .profile__question:focus-visible {
   outline: none;
   box-shadow: -2px 0 var(--accent);
@@ -477,9 +480,10 @@ button:focus-visible {
 }
 
 .duo__title {
-  font-size: var(--text-label);
-  font-weight: 425;
-  letter-spacing: 0.12em;
+  font-family: var(--font-caps);
+  font-size: 1.12rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
   padding-bottom: 12px;
@@ -830,6 +834,7 @@ button:focus-visible {
 
   .profile__name {
     margin-top: 0;
+    margin-left: -0.06em; /* The Y narrows to its stem, so it looks indented. */
     font-size: clamp(30px, 9vw, 46px);
   }
 
@@ -890,7 +895,6 @@ button:focus-visible {
     font-size: 18px;
   }
 
-  .profile__eyebrow,
   .paper__meta {
     font-size: 13px;
     letter-spacing: 0.11em;

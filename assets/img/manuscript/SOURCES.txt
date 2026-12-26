@@ -1,0 +1,9 @@
+garland.webp
+  From "Marble sarcophagus with garlands and the myth of Theseus and Ariadne",
+  Roman, ca. 130-150 CE, The Metropolitan Museum of Art, 90.12a, b.
+  https://www.metmuseum.org/art/collection/search/245585
+  Public domain (CC0). Changes: only the band of garlands is kept, mirrored so
+  that it repeats, and toned to the page.
+
+vellum.webp, back.webp
+  Made for this site.

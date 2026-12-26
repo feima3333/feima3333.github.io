@@ -1,0 +1,46 @@
+/* The bookshelf in the manuscript. The shelf is a block in the page; the layer over it holds the drawing. */
+.bookshelf:not(.bookshelf--layer) { position: relative; height: 420px; margin: 22px 0 44px; -webkit-user-select: none; user-select: none; }
+.bookshelf__shelf { height: 100%; }
+.bookshelf__shelf button { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+/* The picture, where the drawing will be and as large. The two change places in one frame,
+   since pencil lines seen twice would darken. The widths are those at which the drawing stops growing. */
+.bookshelf__still { position: absolute; inset: 0; }
+.bookshelf__still img { position: absolute; top: 50%; left: 50%; width: min(108%, 660px); max-width: none; transform: translate(-50%, -50%); }
+/* Asked for before the drawing is there, the book in the picture comes forward a little: a second copy, cut out. */
+.bookshelf__still picture + picture img { clip-path: polygon(39.8% 20.4%, 46.5% 20.1%, 59.4% 20%, 59.2% 63.5%, 46.9% 68.2%, 40% 67.6%); transform-origin: 47.7% 67%; opacity: 0; transition: transform 0.35s ease-out, opacity 0s 0.35s; }
+.bookshelf__still.is-asked picture + picture img { opacity: 1; transform: translate(-50%, calc(-50% + 3px)) scale(1.035); transition: transform 0.35s ease-out; }
+.bookshelf__still.is-asked { cursor: progress; }
+.bookshelf__note { position: absolute; bottom: 0; left: 50%; padding: 8px 12px; transform: translateX(-50%); color: var(--accent, #742812); text-decoration: underline 1px; text-underline-offset: 4px; white-space: nowrap; }
+.bookshelf__note[hidden] { display: none; }
+.is-drawn > .bookshelf__still { visibility: hidden; }
+.bookshelf__shelf { position: relative; }
+/* Keyboard focus: a short rule under the shelf. */
+.bookshelf__shelf.by-key:focus-within::after { content: ""; position: absolute; inset: auto auto 0 50%; width: 96px; height: 2px; margin-left: -48px; background: #a8541f; }
+.bookshelf--layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; visibility: hidden; }
+.bookshelf--layer.is-resting { position: absolute; z-index: 6; bottom: auto; } /* Under the music player. */
+.bookshelf--layer.is-shown { visibility: visible; }
+.bookshelf--layer:focus { outline: 0; }
+.bookshelf--layer.is-away { pointer-events: auto; }
+.bookshelf--layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
+.bookshelf__veil { position: absolute; inset: 0; background: #e8dbbe; opacity: 0; transition: opacity 0.6s; }
+.is-open .bookshelf__veil { opacity: 0.92; }
+.bookshelf__words { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); visibility: hidden; }
+.bookshelf__type { position: absolute; overflow: visible; pointer-events: none; }
+.bookshelf__type[hidden] { display: none; }
+.bookshelf__link { position: absolute; visibility: hidden; border-radius: 3px; }
+.is-ready :is(.bookshelf__link, .bookshelf__words) { visibility: visible; }
+.bookshelf__link:hover { background: #8a2a1614; }
+.bookshelf :is(a, button):focus-visible { outline: 0; }
+.by-key .bookshelf__link:focus-visible { background: #8a2a1614; box-shadow: inset 0 -2px #a8541f; border-radius: 0; }
+.bookshelf__bar { position: absolute; inset: auto 0 max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 0.4s; }
+.is-open .bookshelf__bar { opacity: 1; visibility: visible; }
+.bookshelf__bar button { display: inline-flex; justify-content: center; min-width: 44px; white-space: pre; align-items: center; min-height: 44px; padding: 0 6px; border: 0; color: var(--ink-2, #5d3621); background: none; font: 18px/1 "EB Garamond", Georgia, serif; cursor: pointer; }
+.bookshelf__bar button:hover { color: var(--accent, #742812); }
+.by-key .bookshelf__bar button:focus-visible { text-decoration: underline 2px #a8541f; text-underline-offset: 6px; }
+@media (max-width: 640px) {
+  .bookshelf:not(.bookshelf--layer) { height: 360px; }
+  .bookshelf__still img { width: min(114%, 414px); }
+  .bookshelf__still picture + picture img { clip-path: polygon(35.8% 22.5%, 54% 21.8%, 63.1% 22%, 62.8% 63%, 45.8% 67%, 36% 66.3%); }
+}
+@media (prefers-reduced-motion: reduce) { .bookshelf__still img, .bookshelf--layer, .bookshelf--layer * { transition: none; } }
+.bookshelf:not(.bookshelf--layer, .is-drawn) > .bookshelf__shelf { visibility: hidden; } /* Under the picture, out of reach. */

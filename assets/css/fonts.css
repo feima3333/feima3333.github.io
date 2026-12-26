@@ -30,9 +30,8 @@
 }
 
 @font-face {
-  font-family: 'Cinzel';
-  src: url('../fonts/cinzel.woff2') format('woff2');
-  font-weight: 500 600;
+  font-family: 'Fermat Inscriptional';
+  src: url('../fonts/inscriptional.woff2') format('woff2');
   font-display: swap;
 }
 

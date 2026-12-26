@@ -1,4 +1,5 @@
-/* A small gramophone in the margin. Nothing is downloaded or played until it is clicked. */
+/* A small gramophone at the lower right, which can be dragged. Nothing is downloaded or played until it is clicked.
+   A click plays, and opens the records; everything else is done there. */
 (function () {
   "use strict";
 
@@ -26,8 +27,14 @@
   const SOURCES = "assets/audio/SOURCES.txt";
   let track = records[0];
   const VOLUME = 0.55;
-  const caption = document.querySelector("[data-gramophone-caption]");
-  const more = document.querySelector("[data-gramophone-more]");
+  // The records show what is playing; this says it to a screen reader.
+  const caption = document.createElement("p");
+  caption.className = "sr-only";
+  caption.dataset.gramophoneCaption = "";
+  caption.setAttribute("aria-live", "polite");
+  document.body.append(caption);
+  const phone = window.matchMedia("(max-width: 640px)");
+  const narrow = window.matchMedia("(max-width: 1459px)");
   let audio = null;
   let fade = 0;
 
@@ -36,26 +43,130 @@
   function show(state) {
     const on = state === "loading" || state === "playing";
     button.dataset.state = state;
-    button.setAttribute("aria-pressed", String(on));
     follow();
-    if (caption) {
-      caption.textContent =
-        state === "error"
-          ? "The record would not play"
-          : on || state === "paused"
-            ? track.title + "\u00a0— " + track.by
-            : "";
-    }
-    if (more) more.hidden = state === "idle" && !shelf;
+    document.querySelectorAll(".records__toggle").forEach(word);
+    caption.textContent =
+      state === "error"
+        ? "The record would not play"
+        : on || state === "paused"
+          ? track.title + "\u00a0— " + track.by
+          : "";
   }
 
-  // Phones only: while it plays, the record follows the reader away from the
-  // gramophone in the footer, and a tap on it opens a small player.
-  const phone = window.matchMedia("(max-width: 640px)");
+  // On the homepage and the publications page it can be dragged, and it stays where it
+  // is put. Where the margin is narrow, or once moved, it has a patch of paper behind it.
+  const KEY = "yy-gramophone";
+  const EDGE = 4; // Pixels kept between it and the edge of the screen.
+  let spot = null; // Distances from the right and lower edges; null is its own place.
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY));
+    if (kept && isFinite(kept.right) && isFinite(kept.bottom)) spot = kept;
+  } catch { /* Storage may be closed. */ }
+
+  function place() {
+    const loose = Boolean(spot) || narrow.matches;
+    const wide = document.documentElement.clientWidth;
+    const high = window.innerHeight;
+    const keep = (value, most) => Math.max(EDGE, Math.min(value, most - EDGE)) + "px";
+    button.classList.toggle("is-loose", loose);
+    button.style.right = spot ? keep(spot.right, wide - button.offsetWidth) : "";
+    button.style.bottom = spot ? keep(spot.bottom, high - button.offsetHeight) : "";
+  }
+
+  // The keyboard's place is marked only when it was reached by keyboard.
+  let keyed = false;
+  document.addEventListener("keydown", () => (keyed = true), true);
+  document.addEventListener("pointerdown", function () {
+    keyed = false;
+    button.classList.remove("is-keyed");
+  }, true);
+  button.addEventListener("focus", () => button.classList.toggle("is-keyed", keyed));
+  button.addEventListener("blur", () => button.classList.remove("is-keyed"));
+
+  function cross(name, close) {
+    const shut = document.createElement("button");
+    shut.type = "button";
+    shut.className = "records__close";
+    shut.setAttribute("aria-label", name);
+    shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+    shut.addEventListener("click", close);
+    return shut;
+  }
+  // Pause, or play from the same place, in the card of records.
+  function word(one) {
+    const state = button.dataset.state;
+    const on = state === "loading" || state === "playing";
+    one.querySelector("path").setAttribute("d", on ? "M4 2.5v11M10 2.5v11" : "M3.5 2.5l8 5.5-8 5.5z");
+    one.lastChild.textContent = on ? "Pause" : state === "error" ? "It would not play. Try again" : "Play";
+  }
+  function switcher() {
+    const one = document.createElement("button");
+    one.type = "button";
+    one.className = "records__toggle";
+    one.innerHTML = '<svg viewBox="0 0 14 16" aria-hidden="true"><path/></svg><span></span>';
+    word(one);
+    one.addEventListener("click", () => toggle());
+    return one;
+  }
+
+  let held = null;
+  button.addEventListener("pointerdown", function (event) {
+    if (event.button || !event.isPrimary || button.closest("#manuscript")) return;
+    const box = button.getBoundingClientRect();
+    held = { x: event.clientX, y: event.clientY, box: box, slack: event.pointerType === "mouse" ? 4 : 8, moved: false };
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener("pointermove", function (event) {
+    if (!held || !event.isPrimary) return;
+    const x = event.clientX - held.x;
+    const y = event.clientY - held.y;
+    if (!held.moved) {
+      if (Math.hypot(x, y) < held.slack) return;
+      held.moved = true;
+      button.classList.add("is-held");
+      putAway();
+    }
+    spot = {
+      right: document.documentElement.clientWidth - held.box.right - x,
+      bottom: window.innerHeight - held.box.bottom - y,
+    };
+    place();
+  });
+  function drop() {
+    if (!held || !held.moved) return void (held = null);
+    button.classList.remove("is-held");
+    // Near its own place it slips back into it.
+    const box = button.getBoundingClientRect();
+    const here = { right: document.documentElement.clientWidth - box.right, bottom: window.innerHeight - box.bottom };
+    spot = null;
+    place();
+    const home = button.getBoundingClientRect();
+    if (Math.hypot(home.left - box.left, home.top - box.top) > 24) spot = here;
+    place();
+    try {
+      if (spot) localStorage.setItem(KEY, JSON.stringify(spot));
+      else localStorage.removeItem(KEY);
+    } catch { /* It is then only kept until the page closes. */ }
+    window.setTimeout(() => (held = null)); // After the click that ends the drag.
+  }
+  button.addEventListener("pointerup", drop);
+  button.addEventListener("pointercancel", drop);
+  button.addEventListener("click", function () {
+    if (held && held.moved) return; // It was dragged.
+    if (shelf || open) return putAway();
+    const state = button.dataset.state;
+    if (state !== "loading" && state !== "playing") play();
+    unfold();
+  });
+  button.addEventListener("dragstart", (event) => event.preventDefault());
+  window.addEventListener("resize", () => place());
+
+  // Phones only: in the manuscript the record follows the reader away from the
+  // gramophone while it plays, and a tap on it opens a small player.
   let offstage = false;
   let lingering = 0;
   let open = false;
-  let asked = false; // Opened from the footer, so it stays when the gramophone is in view.
+  let asked = false; // Opened from the gramophone, so it stays when the gramophone is in view.
   let ui = null;
 
   function follow() {
@@ -77,6 +188,7 @@
     }
     if (on || open || !away) ui.record.classList.toggle("is-shown", on && away && !open);
     ui.player.classList.toggle("is-shown", open);
+    ui.show(open);
     ui.record.dataset.state = ui.player.dataset.state = state;
     ui.record.setAttribute("aria-expanded", String(open));
     ui.toggle.setAttribute("aria-label", on ? "Pause" : "Play");
@@ -104,11 +216,88 @@
     ui.end.textContent = clock(length);
   }
 
-  // The list of records: in a card beside the gramophone, or in the phone's player.
+  // The records: in a card beside the gramophone, or in the phone's player.
   function list() {
     const box = document.createElement("div");
-    const rows = document.createElement("ol");
+    const sources = document.createElement("a");
     box.className = "records";
+    box.innerHTML = '<div class="records__sleeves"></div>';
+    sources.href = SOURCES;
+    sources.target = "_blank";
+    sources.rel = "noopener";
+    sources.textContent = "Sources";
+    box.append(sources);
+    return box;
+  }
+
+  // They stand in their sleeves (sleeves.js), which load with the first opening.
+  let sleeves = null; // a promise of what draws them
+  const drawer = () => import("../sleeves/sleeves.js?v=38");
+  // A hand near the gramophone is reason enough to have them ready.
+  ["pointerenter", "focus"].forEach(function (type) {
+    button.addEventListener(type, () => drawer().then((m) => m.prepare(records)).catch(() => {}), { once: true });
+  });
+  function seat(box, disc) {
+    if (sleeves) return;
+    const stage = box.querySelector(".records__sleeves");
+    const mine = (sleeves = drawer()
+      .then(function (m) {
+        if (mine !== sleeves) return null;
+        return m.createSleeves(stage, {
+          records: records,
+          current: records.indexOf(track),
+          target: function () {
+            const at = disc.getBoundingClientRect();
+            return at.width ? at : null;
+          },
+          choose: function (i) {
+            if (records[i] !== track) change(m.LABELS[i]);
+            choose(records[i]);
+          },
+          landed: land,
+        });
+      })
+      .catch(function (error) {
+        console.info("The records are shown as a list.", error);
+        if (mine === sleeves) stage.replaceChildren(rows());
+        box.classList.add("is-list");
+        return null;
+      }));
+    mine.then(function (made) {
+      if (made && mine !== sleeves) made.destroy();
+    });
+  }
+  function unseat() {
+    land();
+    if (!sleeves) return;
+    sleeves.then((made) => made && made.destroy());
+    sleeves = null;
+  }
+
+  // The old record leaves, the new one comes down, the arm swings back, and then there is music.
+  let changing = 0;
+  function change(label) {
+    button.dataset.changing = "";
+    button.style.setProperty("--label", label);
+    window.clearTimeout(changing);
+    changing = window.setTimeout(land, 4000);
+    if (!audio) create();
+    audio.muted = true; // It starts within the click, or a phone would not let it play.
+  }
+  function land() {
+    if (!("changing" in button.dataset)) return;
+    window.clearTimeout(changing);
+    delete button.dataset.changing;
+    changing = window.setTimeout(function () {
+      if (!audio) return;
+      if (audio.currentTime) audio.currentTime = 0;
+      audio.muted = false;
+    }, 480);
+  }
+
+  // Without the sleeves: plain rows.
+  function rows() {
+    const rows = document.createElement("ol");
     records.forEach(function (record) {
       const row = document.createElement("li");
       const pick = document.createElement("button");
@@ -118,22 +307,16 @@
       title.textContent = record.title;
       by.textContent = record.composer + " · " + record.by;
       pick.append(title, " ", by);
-      pick.addEventListener("click", function () {
-        choose(record);
-      });
+      pick.addEventListener("click", () => choose(record));
       row.append(pick);
       rows.append(row);
     });
-    const sources = document.createElement("a");
-    sources.href = SOURCES;
-    sources.target = "_blank";
-    sources.rel = "noopener";
-    sources.textContent = "Sources";
-    box.append(rows, sources);
-    return box;
+    window.setTimeout(mark);
+    return rows;
   }
 
   function mark() {
+    if (sleeves) sleeves.then((made) => made && made.update({ current: records.indexOf(track) }));
     document.querySelectorAll(".records ol").forEach(function (rows) {
       [...rows.children].forEach(function (row, i) {
         if (records[i] === track) row.firstChild.setAttribute("aria-current", "true");
@@ -145,41 +328,72 @@
   let shelf = null;
   function unshelve(refocus) {
     if (!shelf) return;
+    unseat();
     shelf.remove();
     shelf = null;
-    more.setAttribute("aria-expanded", "false");
-    if (refocus) more.focus({ preventScroll: true });
-    more.hidden = button.dataset.state === "idle";
+    button.setAttribute("aria-expanded", "false");
+    if (refocus) button.focus({ preventScroll: true });
+  }
+  // The card or the player, whichever is out. The music goes on.
+  function putAway() {
+    unshelve();
+    if (!open) return;
+    open = asked = false;
+    follow();
   }
 
-  if (more) {
-    more.setAttribute("aria-expanded", "false");
-    more.addEventListener("click", function () {
-      if (phone.matches) {
-        open = asked = true;
-        follow();
-        ui.toggle.focus({ preventScroll: true });
-        return;
-      }
-      if (shelf) return unshelve();
-      shelf = list();
-      shelf.classList.add("records--card");
-      shelf.setAttribute("role", "group");
-      shelf.setAttribute("aria-label", "Records");
-      more.parentNode.after(shelf);
-      more.setAttribute("aria-expanded", "true");
-      mark();
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && shelf) unshelve(shelf.contains(document.activeElement));
-    });
-    document.addEventListener("pointerdown", function (event) {
-      if (shelf && ![shelf, more, button].some((part) => part.contains(event.target))) unshelve();
-    });
-    phone.addEventListener("change", function () {
-      unshelve();
-    });
+  function unfold() {
+    if (phone.matches) {
+      open = asked = true;
+      follow();
+      ui.toggle.focus({ preventScroll: true });
+      return;
+    }
+    shelf = list();
+    shelf.prepend(cross("Close the list of records", () => unshelve(true)));
+    shelf.lastChild.before(switcher());
+    shelf.classList.add("records--card");
+    shelf.setAttribute("role", "group");
+    shelf.setAttribute("aria-label", "Records");
+    button.after(shelf);
+    if (!button.closest("#manuscript")) {
+      const box = button.getBoundingClientRect();
+      const wide = document.documentElement.clientWidth;
+      const left = box.left + box.width / 2 > wide / 2;
+      shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
+      shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
+      // Where there is no room beside it, the card stands above it or below.
+      const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
+      const above = !beside && box.top >= shelf.offsetHeight + 16;
+      const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
+      shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
+    }
+    button.setAttribute("aria-expanded", "true");
+    seat(shelf, button.querySelector(".gr"));
   }
+
+  button.setAttribute("aria-expanded", "false");
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    if (shelf) unshelve(shelf.contains(document.activeElement));
+    else if (open) putAway();
+  });
+  // Among the sleeves, Enter plays the one that is out and the space bar pauses.
+  ["keydown", "keyup"].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      const at = document.activeElement;
+      if (event.key !== " " || !(shelf || open) || !(at === document.body || at.closest(".sleeves"))) return;
+      event.preventDefault();
+      if (type === "keydown" && !event.repeat) toggle();
+    });
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if ([button, shelf, ui && ui.player, ui && ui.record].some((part) => part && part.contains(event.target))) return;
+    putAway();
+  });
+  phone.addEventListener("change", () => unshelve());
+  // Sent before it moves to the other skin (manuscript.js).
+  button.addEventListener("carry", putAway);
 
   function build() {
     // The grooves turn; the light on them stays where it is.
@@ -209,9 +423,9 @@
       '<button type="button" class="player__toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="player__play" d="M8 5l11 7-11 7z"/><path class="player__pause" d="M8 5v14M16 5v14"/></svg></button>' +
       '<button type="button" class="player__close" aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>' +
       '<div class="player__time"><span></span><input type="range" min="0" step="1" aria-label="Position"><span></span></div>';
-    player.append(list());
+    const box = list();
+    player.append(box);
     document.body.append(record, player);
-    mark();
 
     const times = player.querySelectorAll(".player__time span");
     const parts = {
@@ -227,8 +441,7 @@
     function close() {
       open = asked = false;
       follow();
-      const back = record.classList.contains("is-shown") ? record : more;
-      if (back) back.focus({ preventScroll: true });
+      (record.classList.contains("is-shown") ? record : button).focus({ preventScroll: true });
     }
     record.addEventListener("click", function () {
       open = true;
@@ -244,10 +457,17 @@
     player.addEventListener("keydown", function (event) {
       if (event.key === "Escape") close();
     });
+    parts.show = function (on) {
+      if (on) seat(box, player.querySelector(".disc"));
+      else if (!shelf) unseat();
+    };
     return parts;
   }
 
-  phone.addEventListener("change", follow);
+  phone.addEventListener("change", function () {
+    follow();
+    place();
+  });
   if ("IntersectionObserver" in window)
     new IntersectionObserver(function (entries) {
       offstage = !entries[entries.length - 1].isIntersecting;
@@ -290,7 +510,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=18").then(function () {
+    import("./page-turn.js?v=38").then(function () {
       turning = true;
     }, function () {});
   }
@@ -371,23 +591,10 @@
     if (state === "loading" || state === "playing") stop(220);
     else play();
   }
-  button.addEventListener("click", toggle);
 
-  // The archive has a sound of its own: make room for it.
-  new MutationObserver(function () {
-    const skin = document.body.dataset.skin;
-    if (
-      document.body.classList.contains("archive-entering") ||
-      (skin && skin !== "standard")
-    ) {
-      open = asked = false;
-      unshelve();
-      stop(300);
-      follow();
-    }
-  }).observe(document.body, {
-    attributes: true,
-    attributeFilter: ["class", "data-skin"],
+  // The war horn asks for silence.
+  document.addEventListener("horn", function () {
+    stop(300);
   });
   window.addEventListener("pagehide", function () {
     stop(0);
@@ -408,6 +615,7 @@
   }
 
   show("idle");
+  place();
   draw().then(function () {
     button.hidden = false;
   }, function () {});

@@ -20,34 +20,28 @@ The site uses HTML, CSS, and JavaScript without a build step. The homepage is in
 
 Run `python tools/share-card.py` with Python Playwright and Google Chrome installed to rebuild [assets/img/share.jpg](assets/img/share.jpg) from the homepage.
 
-## Archive
+## Manuscript
 
-The archive opens as a 3D scroll: two swords break a wax seal and the vellum unrolls between its rods. Devices without hardware WebGL 2 get the earlier canvas version, which shows the same text. So does a visitor whose 3D files take longer than eight seconds to arrive, or whose graphics driver fails while the scroll is open.
+The manuscript is the homepage's second skin: the same text set again on vellum. The seal in the footer opens it. A roll with a wax seal travels down the screen and leaves the new page behind, which then scrolls like any other. "Roll up", the seal at its foot, Escape and the browser's Back button all close it. Skip or Escape ends the opening early, and reduced motion leaves it out. The direct link is [index.html?skin=scroll](index.html?skin=scroll).
 
-The footer seal and the direct link [index.html?skin=scroll](index.html?skin=scroll) use the shared HTML content. Click Skip or press Escape to finish the opening. The close button or a second Escape closes the scroll. So does the browser's Back button when the scroll was opened from the seal. Reduced motion opens the reading view without the sword sequence.
+- [assets/js/skin-switch.js](assets/js/skin-switch.js) owns opening, closing, the address, history and focus.
+- [assets/js/manuscript.js](assets/js/manuscript.js) builds the page from the homepage's own text, so an edit to `index.html` also changes it, and draws the roll. Each `.paper` article becomes an entry. The draggable figure of the publications page is borrowed from `publications.html` and stands open beside its paper. The four times at the top of the file set the pace of the roll.
+- [assets/css/scroll-skin.css](assets/css/scroll-skin.css) holds the seal, the roll and the manuscript.
+- The images are in `assets/img/manuscript/`, with their sources in [SOURCES.txt](assets/img/manuscript/SOURCES.txt).
 
-Change `ARCHIVE_CONFIG` at the top of [assets/js/skin-switch.js](assets/js/skin-switch.js) to set the playback speed, sound and volume. Set `threeD` to `false` to use the canvas version everywhere. `variant` picks the artwork of the canvas version. The three WebP options are A (brass and garnet), B (blue and gold), and C (vellum and sealing wax, the default). Only the selected design loads. The page has no public settings panel.
+- [assets/bookshelf/](assets/bookshelf/) is the shelf under Publications. It draws a 3D book with its own trimmed copy of [three.js](https://threejs.org) ([MIT license](assets/bookshelf/three-LICENSE.txt)), and shows a still picture (`shelf.webp`, on phones `shelf-narrow.webp`) until the drawing is ready, or for good where WebGL 2 is missing or slow. It loads when the pointer reaches the seal or once the manuscript lies open. A new paper needs an entry in `bookshelf.js` and new pictures, as well as an entry in `index.html`.
 
-A click or keyboard activation of the seal enables the original stereo effect in [assets/audio/unseal.mp3](assets/audio/unseal.mp3). The clash lands 0.94 seconds into the animation at normal speed. Set `sound` to `false` for a silent site or use `volume` between 0 and 1 (default 0.65). Direct links and reduced motion stay silent. Serve the website over HTTP or HTTPS for audio. A browser can block local file requests.
+The files load when the pointer or keyboard reaches the seal, or when a phone scrolls near it. The gramophone moves into the manuscript with the reader, so the music goes on. There it is in walnut and brass: `gramophone-colour.js` lays colour under the lines of the one drawing, whose parts it finds by their order, so a change to the drawing needs a change there too. The manuscript has one colouring in both themes, and a printout is always the homepage.
 
-The parts of the archive:
-
-- [assets/js/skin-switch.js](assets/js/skin-switch.js) owns opening, closing, history, sound and the choice between the two versions.
-- [assets/js/archive-3d.js](assets/js/archive-3d.js) builds the pages from the homepage's own text, so an edit to `index.html` also changes the scroll. Each `.paper` article becomes a page. A `<template data-archive-figure>` inside it adds a drawing beside the text. The first page holds only the portrait (`assets/img/archive/portrait.webp`) and the signature; the 2D version leaves the portrait out.
-- [assets/js/scroll3d.js](assets/js/scroll3d.js) draws the scene. It uses no image files.
-- [assets/js/vendor/three.js](assets/js/vendor/three.js) is the part of [three.js](https://threejs.org) 0.187.0 that the scene imports ([MIT license](assets/js/vendor/three-LICENSE.txt)). To rebuild it, list the names used in `scroll3d.js` in an `entry.js` of the form `export { Scene, … } from "three";` and run `npx esbuild entry.js --bundle --format=esm --minify --target=es2020 --outfile=three.js`.
-
-Wide screens turn pages sideways with the wheel, arrow keys, swipes or the numerals. Tall and very short screens read one long sheet downwards.
-
-The canvas renderer lives in [assets/js/archive-renderer.js](assets/js/archive-renderer.js). Its paper coordinates refer to 1536 × 1024 artwork. The sword points upwards and uses a 1∶3 aspect ratio. New artwork with different proportions needs matching measurements in the renderer. The fixed canvas is decorative. Text, links, and keyboard focus stay in the DOM.
+An earlier version, a 3D scroll opened by two swords, is in the Git history before this one (commit 02b79f3).
 
 ## Typography and licenses
 
-Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside EB Garamond, Cinzel, and Noto Serif. Font sources, subset details, and SIL Open Font License notices are in [assets/fonts/README.md](assets/fonts/README.md).
+Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside EB Garamond, Noto Serif, and Fermat Inscriptional, which was drawn for this site and has capitals only. Font sources, subset details, and SIL Open Font License notices are in [assets/fonts/README.md](assets/fonts/README.md).
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=18`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `archive-3d.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes. The three.js import at the top of `scroll3d.js` has its own version. Change that one only when the bundle is rebuilt.
+Local CSS and JavaScript URLs carry a shared version such as `?v=38`. `three.js` in `assets/bookshelf/`, which the bookshelf and the records share, has a version of its own (`three.js?v=2` in `bookshelf.js` and `sleeves.js`), so readers fetch it again only when it changes. Raise the shared version on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
 
@@ -59,14 +53,14 @@ Every run has training seed 21 and downstream label seed 42, and each point is o
 
 ## Gramophone
 
-The gramophone (`gramophone.js`, `gramophone.css`, inline SVG in `index.html`) stays in the right margin of the homepage and the publications page. The drawing is in `index.html` only; `--turn` in the CSS sets the seconds per turn. On phones it stands in the footer and its record follows the reader while it plays; a tap on the record opens a small player. It is silent and downloads no music until it is clicked, and it stops when the archive opens. Once it has played, `page-turn.js` swaps these two pages in place, so the music goes on.
+The gramophone (`gramophone.js`, `gramophone.css`, inline SVG in `index.html`) stays at the lower right of the homepage and the publications page while they scroll. It can be dragged anywhere, and the browser remembers where; dropped near its own place, it slips back into it. The drawing is in `index.html` only; `--turn` in the CSS sets the seconds per turn. A click plays the record that is on and opens the records; another click puts them away while the music goes on. In the manuscript it has a fixed place beside the research question; there, on phones, its record follows the reader while it plays, and a tap on the record opens a small player. It is silent and downloads no music until it is clicked. Once it has played, `page-turn.js` swaps these two pages in place, so the music goes on.
 
-Once it has been wound up, "Change record" opens the list of seven records: a card beside the gramophone, or part of the player on a phone. When a record ends the next one follows, and after the last one it stops. The media keys for next and previous work too. To add a record, put an MP3 with 0.6 seconds of silence at the start in `assets/audio/`, add a line to `records` at the top of `gramophone.js`, and add its source to [assets/audio/SOURCES.txt](assets/audio/SOURCES.txt). The files are mono, 64 kbit/s and about −24 LUFS, so one is as loud as the next.
+The seven records stand in their paper sleeves: in a card beside the gramophone, or in the player on a phone. They are in [assets/sleeves/](assets/sleeves/), load with the first opening, are plain paper set by the page until the 3D drawing is ready, or for good where WebGL 2 is missing, slow or motion is reduced, and give way to a plain list if they cannot load. The left and right arrow keys, or a finger moved sideways, go from one record to the next; Enter, a click or a second tap plays it. "Pause" at the lower left, or the space bar, stops the music and starts it again from the same place without closing the card. The record flies to the gramophone, and the music starts when the needle is down. The card stays open, so one can be tried after another; the sleeve of the one that plays is empty. The cross, Escape, a click outside or a click on the gramophone closes it. When a record ends the next one follows, and after the last one it stops. The media keys for next and previous work too. To add a record, put an MP3 with 0.6 seconds of silence at the start in `assets/audio/`, add a line to `records` at the top of `gramophone.js`, a colour to each of `LABELS`, `PAPERS` and `INKS` at the top of `sleeves.js`, and add its source to [assets/audio/SOURCES.txt](assets/audio/SOURCES.txt). The files are mono, 64 kbit/s and about −24 LUFS, so one is as loud as the next.
 
 The records are acoustic recordings from 1915 to 1923, in the public domain in the United States. Performers, catalogue numbers and links are in `SOURCES.txt`, which the list links to.
 
 ## War horn
 
-The war horn (`horn.js`, `horn-art.js`, `horn.css`) hangs on the second page of the 3D archive only; the 2D version has none. It sounds once per click, never by itself, and a second click silences it. The drawing and the sound load with the archive, so homepage visitors download neither.
+The war horn (`horn.js`, `horn-art.js`, `horn.css`) is not shown at present; the gramophone has its place in the manuscript. The files are kept in case it returns. It sounds once per click, and a second click silences it.
 
 The sound ([assets/audio/war-horn.mp3](assets/audio/war-horn.mp3), 21 seconds) is a two-note call followed by war drums. The horn is a CC0 sound from The Battle for Wesnoth. The drums are "Taiko 1" from the game 0 A.D. by Wildfire Games, so the whole file is under CC BY-SA 3.0. Keep the credit in [assets/audio/SOURCES.txt](assets/audio/SOURCES.txt) with it. The movement in `horn.css` is timed to the two notes (0.18 and 1.6 seconds) and to the beat of the drums from 5.29 seconds; `DRUMS` and `LAST` in `horn.js` say when the drums take over and end.

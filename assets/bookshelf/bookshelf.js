@@ -1,0 +1,838 @@
+// The bookshelf: one paper as a pencilled book that turns into a real one when it is taken down.
+// The scene is 3D. At rest it is drawn as pencil: outlines and hatching made from the same models.
+import * as THREE from "./three.js?v=2";
+import { RoundedBoxGeometry, RoomEnvironment } from "./three.js?v=2";
+
+// One entry per paper; the bookends move apart as the row grows. A new entry also needs new pictures, shelf.webp and shelf-narrow.webp.
+const PATIENCE = 3000; // Milliseconds of work. A machine that needs more keeps the picture.
+const BOOKS = [{
+  title: "Localizing Transfer Between Memorization Tasks",
+  by: "Yimiao Yu & Florentin Guth",
+  // The same sentence as on the homepage.
+  about: "We study transfer between memorization tasks. We find two surprising patterns, equivalent and non-equivalent transfer, and partially localize them in the weight covariance.",
+  spine: "Localizing Transfer",
+  year: "2026",
+  tint: "#8a241a",
+  links: [
+    ["arXiv", "https://arxiv.org/abs/2610.00771"],
+    ["PDF", "https://arxiv.org/pdf/2610.00771"],
+    ["GitHub", "https://github.com/feima3333/transfer-between-memorization-tasks"],
+  ],
+}];
+// container: a block element with a height, and in it .bookshelf__still, a picture of the shelf that links to the paper.
+// The picture stands there from the start; the drawing takes its place, unless it cannot be made here.
+// rest() resolves when there is time for the next piece of work, so the shelf can be made while something else moves.
+// Resolves to { show, hide, destroy }, or to null where the picture stays. show(true) also takes down the first book,
+// and show() says whether there is a drawing to see.
+export async function createBookshelf(container, { rest = () => Promise.resolve() } = {}) {
+  const shelf = document.createElement("div"), layer = document.createElement("div");
+  const still = () => {
+    layer.remove(); shelf.remove();
+    container.classList.remove("is-drawn");
+  };
+  let worked = 0, since = performance.now();
+  const pause = async () => {
+    worked += performance.now() - since;
+    if (worked > PATIENCE) throw new Error("This machine would be slow with it.");
+    await rest();
+    since = performance.now();
+  };
+  container.append(shelf);
+  try {
+    return await build(container, shelf, layer, still, pause);
+  } catch (error) {
+    console.info("The bookshelf stays a picture.", error);
+    still();
+    return null;
+  }
+}
+
+async function build(container, shelf, layer, still, rest) {
+  shelf.className = "bookshelf__shelf";
+  // What the keyboard reaches: one button for each book. The mouse picks in the drawing itself.
+  const spines = BOOKS.map((b) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", `Take down the book: ${b.title}`);
+    shelf.append(button);
+    return button;
+  });
+  layer.className = "bookshelf bookshelf--layer";
+  layer.tabIndex = -1;
+  layer.setAttribute("role", "dialog");
+  layer.setAttribute("aria-modal", "true");
+  layer.innerHTML = `<div class="bookshelf__veil"></div><canvas aria-hidden="true"></canvas>
+    <p class="bookshelf__words"></p><svg class="bookshelf__type" viewBox="0 0 900 1420" aria-hidden="true" hidden></svg><div class="bookshelf__links"></div>
+    <div class="bookshelf__bar"><button type="button">Put back</button></div>`;
+  const canvas = layer.querySelector("canvas"), back = layer.querySelector("button"), printed = layer.querySelector(".bookshelf__links"), type = layer.querySelector(".bookshelf__type");
+  const stops = new AbortController();
+  const listen = (on, type, act, options) => on.addEventListener(type, act, { ...(options === true ? { capture: true } : options), signal: stops.signal });
+  document.body.append(layer);
+  const narrow = matchMedia("(max-width: 640px)"), screen = { w: innerWidth, h: innerHeight }; // without the scroll bar
+
+  const PI = Math.PI;
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const ease = (p, a, b) => { const x = clamp((p - a) / (b - a)); return x * x * x * (x * (6 * x - 15) + 10); };
+  const mix = (a, b, k) => a + (b - a) * k;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  // Book size. Origin: middle of the spine. x runs to the fore-edge, +z is the front cover.
+  const W = 0.9, H = 1.42, T = 0.23, BOARD = 0.022, PW = W - 0.03, PH = H - 0.06;
+  const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PULL = CALM ? 0.01 : 2.5; // seconds
+
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // The passes that need new shadows ask for them.
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  await rest();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
+  camera.position.z = 6;
+  {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+    scene.environmentIntensity = 0.5;
+  }
+  renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
+  await rest();
+  const key = new THREE.DirectionalLight(0xffecd0, 2.5);
+  key.position.set(-1.7, 2.9, 5.4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 9;
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.012;
+  Object.assign(key.shadow.camera, { left: -2.8, right: 2.8, top: 2.2, bottom: -2.2, near: 1, far: 12 });
+  scene.add(key, key.target);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.ShadowMaterial({ color: 0x4a2408, opacity: 0.45 }));
+  wall.receiveShadow = true;
+  scene.add(wall);
+  // ── drawn surfaces ───────────────────────────────────────────────────────
+  function sheet(w, h, draw) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    draw(c.getContext("2d"), w, h);
+    return c;
+  }
+  function tex(c, colour = true) {
+    const t = new THREE.CanvasTexture(c);
+    if (colour) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const lattice = Array.from({ length: 65536 }, rnd);
+  const noise = (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j);
+    const at = (a, b) => lattice[((b & 255) << 8) | (a & 255)];
+    return mix(mix(at(i, j), at(i + 1, j), u), mix(at(i, j + 1), at(i + 1, j + 1), u), v);
+  };
+  const fbm = (x, y) => noise(x, y) * 0.5 + noise(x * 2.1, y * 2.1) * 0.27 + noise(x * 4.3, y * 4.3) * 0.15 + noise(x * 9, y * 9) * 0.08;
+  function pixels(w, h, f) {
+    return sheet(w, h, (g) => {
+      const d = g.createImageData(w, h);
+      for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) {
+        const c = f(x, y);
+        d.data[k] = c[0]; d.data[k + 1] = c[1]; d.data[k + 2] = c[2]; d.data[k + 3] = 255;
+      }
+      g.putImageData(d, 0, 0);
+    });
+  }
+  const grain = tex(pixels(512, 512, (x, y) => { const n = 255 * clamp(0.75 * Math.abs(noise(x / 5, y / 5) - 0.5) * 2 + 0.35 * noise(x / 2, y / 2)); return [n, n, n]; }), false);
+  grain.wrapS = grain.wrapT = THREE.MirroredRepeatWrapping;
+  const mottled = pixels(256, 384, (x, y) => { const n = 90 + 150 * fbm(x / 38, y / 38); return [n, n, n]; });
+
+  await rest();
+
+  const paperGround = (g, w, h) => { g.fillStyle = "#f8efdc"; g.fillRect(0, 0, w, h); };
+  // Inside of a board: the leather turned over its edges, and plain paper.
+  const turnIn = (tint) => sheet(420, 660, (g, w, h) => {
+    g.fillStyle = tint; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(20,6,2,.45)"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#efe1c4"; g.fillRect(20, 20, w - 40, h - 40);
+  });
+  const edgeLines = tex(sheet(64, 256, (g, w, h) => {
+    g.fillStyle = "#e6d5b2"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 64; i++) { g.fillStyle = `rgba(90,60,25,${0.1 + rnd() * 0.3})`; g.fillRect(i, 0, 0.6, h); }
+  }));
+  const edgeLinesFlat = edgeLines.clone();
+  edgeLinesFlat.center.set(0.5, 0.5); edgeLinesFlat.rotation = PI / 2;
+
+  // The italic comes in one weight only; a hairline round it keeps it readable at this size.
+  function firm(g, text, x, y) { g.fillText(text, x, y); g.lineWidth = 1.5; g.strokeStyle = g.fillStyle; g.strokeText(text, x, y); }
+  function lines(g, text, font, x, y, width, lead, write = (t, ...at) => g.fillText(t, ...at)) {
+    g.font = font;
+    const out = [];
+    let row = "";
+    for (const word of text.split(" ")) {
+      if (row && g.measureText(row + " " + word).width > width) { out.push(row); row = word; } else row = row ? row + " " + word : word;
+    }
+    out.push(row);
+    out.forEach((r, i) => write(r, x, y + i * lead));
+    return y + out.length * lead;
+  }
+
+  // Leather with gilding: the same drawing makes the colour and the metal mask.
+  function leather(w, h, tint, art) {
+    const colour = sheet(w, h, (g) => {
+      g.drawImage(mottled, 0, 0, w, h);
+      g.globalCompositeOperation = "multiply"; g.fillStyle = tint; g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = "source-over";
+      const e = Math.min(w, h) * 0.12;
+      for (const [x0, y0, x1, y1] of [[0, 0, e, 0], [w, 0, w - e, 0], [0, 0, 0, e], [0, h, 0, h - e]]) {
+        const s = g.createLinearGradient(x0, y0, x1, y1);
+        s.addColorStop(0, "rgba(20,6,2,.5)"); s.addColorStop(1, "rgba(20,6,2,0)");
+        g.fillStyle = s; g.fillRect(0, 0, w, h);
+      }
+      g.fillStyle = g.strokeStyle = "#f2cd84"; art(g, w, h);
+    });
+    const mask = sheet(w, h, (g) => {
+      g.fillStyle = "rgb(0,150,0)"; g.fillRect(0, 0, w, h);
+      g.fillStyle = g.strokeStyle = "rgb(0,88,235)"; art(g, w, h);
+    });
+    const m = tex(mask, false), b = grain.clone();
+    b.repeat.set(w / 420, h / 420);
+    return new THREE.MeshStandardMaterial({ map: tex(colour), metalnessMap: m, roughnessMap: m, metalness: 1, roughness: 1, bumpMap: b, bumpScale: 1.1, side: THREE.DoubleSide });
+  }
+  function frame(g, w, h) {
+    const r = (i, t) => { g.lineWidth = t; g.strokeRect(i, i, w - 2 * i, h - 2 * i); };
+    r(38, 5); r(50, 1.6); r(98, 1.6);
+    // Little leaf at each inner corner.
+    for (const [x, y, a] of [[98, 98, 0], [w - 98, 98, 90], [w - 98, h - 98, 180], [98, h - 98, 270]]) {
+      g.save(); g.translate(x, y); g.rotate((a * PI) / 180); g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(0, 0); g.bezierCurveTo(30, 6, 66, 22, 74, 66); g.bezierCurveTo(48, 62, 16, 34, 0, 0);
+      g.moveTo(0, 0); g.lineTo(58, 50);
+      g.moveTo(26, 6); g.bezierCurveTo(60, -2, 92, 10, 108, 30); g.moveTo(6, 26); g.bezierCurveTo(-2, 60, 10, 92, 30, 108);
+      g.stroke();
+      for (const [px, py] of [[112, 34], [34, 112], [82, 76]]) { g.beginPath(); g.arc(px, py, 4.5, 0, 7); g.fill(); }
+      g.restore();
+    }
+  }
+  const FONT = (px, more = "") => `${more} ${px}px "EB Garamond", serif`;
+  // The device: a training curve and its midpoint, 240 by 128.
+  const EMBLEM = new Path2D("M 123.692973 56.344156 C 130.78009 46.230788 136.753681 37.119765 144.798896 29.916753 C 153.914636 21.755284 163.3151 16.736022 174.269361 13.723176 C 183.15927 11.278107 192.779512 10.229529 203.876967 9.612965 C 214.190466 9.039957 228.944793 8.720534 231.328654 8.671346 L 228.675205 11.330648 C 221.295088 11.505928 212.82501 11.819081 204.123033 12.718051 C 192.164143 13.95348 183.091469 15.954377 175.730639 18.475693 C 165.440597 22.000356 156.985643 27.059164 148.801104 34.386914 C 137.611299 44.405326 130.485839 52.858012 126.230818 58.218399 A 8.5 8.5 0 0 1 116.307027 71.655844 C 109.21991 81.769212 103.246319 90.880235 95.201104 98.083247 C 86.085364 106.244716 76.6849 111.263978 65.730639 114.276824 C 56.84073 116.721893 47.220488 117.770471 36.123033 118.387035 C 25.809534 118.960043 11.055207 119.279466 8.671346 119.328654 L 11.324795 116.669352 C 18.704912 116.494072 27.17499 116.180919 35.876967 115.281949 C 47.835857 114.04652 56.908531 112.045623 64.269361 109.524307 C 74.559403 105.999644 83.014357 100.940836 91.198896 93.613086 C 102.388701 83.594674 109.514161 75.141988 113.769182 69.781601 A 8.5 8.5 0 0 1 123.692973 56.344156 Z");
+  function device(g, x, y, width, bold = 0) {
+    g.save(); g.translate(x, y); g.scale(width / 240, width / 240); g.translate(-120, -64); g.fill(EMBLEM);
+    if (bold) { g.lineWidth = bold; g.stroke(EMBLEM); }
+    g.restore();
+  }
+  function coverArt(b) {
+    return (g, w, h) => {
+      frame(g, w, h);
+      g.textAlign = "center";
+      lines(g, b.title, FONT(68, "500"), w / 2, h * 0.47, w * 0.66, 78);
+      lines(g, b.by, FONT(38, "italic"), w / 2, h * 0.72, w * 0.7, 44);
+      device(g, w / 2, h * 0.27, 330);
+    };
+  }
+  const BANDS = [0.13, 0.31, 0.79, 0.91];
+  function spineArt(b) {
+    return (g, w, h) => {
+      for (const y of [0.025, 0.975, ...BANDS.flatMap((v) => [v - 0.018, v + 0.018])]) g.fillRect(0, y * h - 1.5, w, 3);
+      g.textAlign = "center"; g.textBaseline = "middle";
+      device(g, w * 0.54, h * 0.22, 142, 7);
+      g.save(); g.translate(w / 2, h * 0.55); g.rotate(PI / 2);
+      g.font = FONT(74, "600"); g.fillText(b.spine, 0, 3, h * 0.42); g.restore();
+      g.font = FONT(50, "600"); g.fillText(b.year, w / 2, h * 0.852);
+      g.textBaseline = "alphabetic";
+    };
+  }
+  // The opening: the left page carries only a faint device, the right one is set like a paper on the homepage.
+  const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96;
+  // Returns the page, where its links are ([x, y, width, height] on a page of 900 by 1420), and its lines of type,
+  // which the page sets again over the drawing once the book lies still.
+  function paperPage(b) {
+    const spots = [], type = [];
+    const page = sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
+      const wide = PAGE[0] - 2 * MARGIN + 24;
+      const set = (write) => (text, x, y) => { type.push({ text, x, y, font: g.font, fill: g.fillStyle, firm: write === firm }); if (write === firm) firm(g, text, x, y); else g.fillText(text, x, y); };
+      g.scale(2, 2); paperGround(g, ...PAGE);
+      g.textAlign = "left"; g.fillStyle = INK;
+      let y = lines(g, b.title, FONT(80, "600"), MARGIN, 300, wide, 90, set());
+      y = lines(g, b.by, FONT(52, "italic"), MARGIN, y + 6, wide, 60, set(firm));
+      y = lines(g, b.about, FONT(54, "600"), MARGIN, y + 42, wide, 70, set()) + 62;
+      g.fillStyle = RED; g.font = FONT(62, "600");
+      let x = MARGIN;
+      for (const [name] of b.links) {
+        const width = g.measureText(name).width;
+        set()(name, x, y); g.fillRect(x, y + 14, width, 3); type.push({ x, y: y + 14, width, fill: g.fillStyle });
+        spots.push([x - 24, y - 82, width + 48, 124]);
+        x += width + 74;
+      }
+    });
+    return { page, spots, type };
+  }
+  const facingPage = () => sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
+    g.scale(2, 2); paperGround(g, ...PAGE);
+    g.globalAlpha = 0.2; g.fillStyle = RED; device(g, PAGE[0] / 2, 690, 400);
+  });
+  const blank = sheet(90, 142, paperGround);
+
+  // ── pencil ───────────────────────────────────────────────────────────────
+  // Every mesh has two materials: the real one, and white card, which the pencil pass turns into
+  // outlines and hatching. In the real one the furniture only hides what stands behind it.
+  const card = (art, w, h, ground = "#fff") => new THREE.MeshStandardMaterial({
+    map: art ? tex(sheet(w, h, (g) => { g.fillStyle = ground; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = "#000"; art(g, w, h); })) : null,
+    roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.7 });
+  const cardPlain = card(), hidden = new THREE.MeshBasicMaterial({ colorWrite: false });
+  const shade = (v) => { const m = cardPlain.clone(); m.color.setScalar(v); return m; };
+  const cardWood = shade(0.3), cardSide = shade(0.42);
+  const cardEdge = card((g, w, h) => { g.globalAlpha = 0.35; for (let i = 3; i < w; i += 7) g.fillRect(i, 0, 1, h); g.globalAlpha = 1; }, 64, 256);
+
+  const size = new THREE.Vector2(), target = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  const light = target(), shape = target(), real = target(), row = target();
+  shape.samples = 0;
+  const shapeMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+    vertexShader: "varying vec3 n;varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;d=-p.z;gl_Position=projectionMatrix*p;}",
+    fragmentShader: "varying vec3 n;varying float d;void main(){gl_FragColor=vec4(normalize(n)*(gl_FrontFacing?1.:-1.),d);}" });
+  const pencil = new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor,
+    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 } },
+    vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}",
+    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row;uniform vec3 px;uniform float slide,away;uniform vec2 has;
+  vec4 colour(vec4 R){gl_FragColor=vec4(R.a>.001?R.rgb/R.a:vec3(0.),1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return vec4(gl_FragColor.rgb,1.)*R.a;}
+  float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  float gap(vec2 u,vec2 e){vec4 a=texture2D(shape,u+e),b=texture2D(shape,u-e),c=texture2D(shape,u);
+    float d=abs(a.w+b.w-2.*c.w)*22.; if(min(a.w,b.w)<.01&&max(a.w,b.w)>.01)d=1.;
+    return clamp(max(smoothstep(.35,.8,d),smoothstep(.28,.8,length(a.xyz-b.xyz))*.6*step(.01,min(a.w,b.w))),0.,1.);}
+  float line(vec2 u,float w){vec2 e=w*px.xy;return max(max(gap(u,vec2(e.x,0)),gap(u,vec2(0,e.y))),.8*max(gap(u,e*.7),gap(u,e*vec2(.7,-.7))));}
+  // One direction of hatching. need: how dark the paper has to be here.
+  float stroke(vec2 p,float a,float w,float need){
+    vec2 r=mat2(cos(a),-sin(a),sin(a),cos(a))*p; r.y+=2.2*(n(r*vec2(.012,.03))-.5)*w;
+    float i=floor(r.y/w),f=abs(fract(r.y/w)-.5)*w;
+    float t=mix(.35,1.05,need)*(.7+.6*n(vec2(r.x*.035,i*7.3)));
+    return (1.-smoothstep(t-.45,t+.45,f))*step(.12+.2*h(vec2(i,floor(r.x/70.+h(vec2(i,3.))))),need);}
+  void main(){
+    vec2 p=q/px.xy/px.z; p.y-=slide; // css pixels that travel with the page
+    vec2 j=(vec2(n(p*.045),n(p*.045+31.))-.5)*2.6*px.xy*px.z, j2=(vec2(n(p*.03+77.),n(p*.03+9.))-.5)*4.2*px.xy*px.z;
+    vec4 L=texture2D(light,q); float g=L.a>.001?dot(L.rgb/L.a,vec3(.3,.59,.11))*.5:1.;
+    float solid=step(.01,texture2D(shape,q).w);
+    float dark=clamp(solid>.5?1.-pow(clamp(g,0.,1.),.4545)*1.06:L.a*1.0,0.,1.);
+    float s=stroke(p,.72,4.2,smoothstep(.16,.8,dark))*.5;
+    s=max(s,stroke(p+40.,-.5,4.6,smoothstep(.42,.95,dark))*.6*solid);
+    s=max(s,stroke(p+90.,1.35,3.4,smoothstep(.62,1.,dark))*.75*solid);
+    s=max(s,smoothstep(.54,.76,dark)*1.05*solid)+dark*.13;
+    float e=max(.46*(line(q+j,.6*px.z)+line(q+j+px.xy*.45,.6*px.z)),line(q+j2,.5*px.z)*.36);
+    float grain=.62+.55*n(p*1.7)*n(p*.9+5.)+.22*n(p*.06);
+    // The books have their own colour; on the shelf they keep the drawn outline.
+    vec4 taken=colour(texture2D(real,q))*has.x, full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
+    float a=clamp(max(s*(1.-full.a),e*mix(1.,.8,full.a))*grain,0.,.94)*(1.-.9*away)*(1.-taken.a*away);
+    gl_FragColor=vec4(vec3(.36,.24,.155)*mix(1.,.55,full.a)*a,a)+full*(1.-a);
+  }` });
+  const paint = new THREE.Scene(), eye = new THREE.Camera();
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pencil); m.frustumCulled = false; paint.add(m); }
+  let coat = "";
+  function dress(which) {
+    if (coat === which) return;
+    coat = which;
+    scene.traverse((o) => { if (o.userData.pencil) o.material = o.userData[which]; });
+  }
+  const both = (mesh, drawn) => { mesh.userData.real = mesh.material; mesh.userData.pencil = drawn; coat = ""; return mesh; };
+  // Without `show` the passes run and the screen stays as it is.
+  function draw(show = true) {
+    const taken = all.find((o) => o.p > 0), others = all.filter((o) => o !== taken);
+    pencil.uniforms.away.value = taken ? ease(taken.p, 0.2, 0.6) : 0;
+    const pass = (to) => { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, camera); };
+    renderer.shadowMap.needsUpdate = true;
+    dress("pencil"); pass(light);
+    wall.visible = false; scene.overrideMaterial = shapeMat; pass(shape);
+    scene.overrideMaterial = null;
+    dress("real");
+    if (taken) taken.root.visible = false;
+    if (others.length) pass(row);
+    // A picture that was not drawn this time still holds an earlier one, so it is left out.
+    pencil.uniforms.has.value.set(taken ? 1 : 0, others.length ? 1 : 0);
+    if (taken) {
+      taken.root.visible = true;
+      others.forEach((o) => { o.root.visible = false; });
+      // Off the shelf the book throws a soft shadow of its own in place of the hatched one.
+      const drawn = wall.material.opacity;
+      wall.visible = true; wall.material.opacity = 0.16 * pencil.uniforms.away.value;
+      furniture.traverse((o) => { o.castShadow = false; });
+      renderer.shadowMap.needsUpdate = true;
+      pass(real);
+      furniture.traverse((o) => { o.castShadow = true; });
+      wall.material.opacity = drawn;
+      others.forEach((o) => { o.root.visible = true; });
+    }
+    wall.visible = true;
+    renderer.setRenderTarget(null);
+    if (show) { renderer.clear(); renderer.render(paint, eye); }
+  }
+
+  // ── one book ─────────────────────────────────────────────────────────────
+  const SEG = 26;
+  const paperMat = (map, side) => new THREE.MeshStandardMaterial({ map, side, roughness: 0.92, envMapIntensity: 0.75 });
+  function mirrored(t) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; return t; }
+
+  function spineGeometry() {
+    const g = new THREE.PlaneGeometry(1, 1, 20, 220), p = g.attributes.position, u = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const a = (u.getX(i) - 0.5) * PI, v = 1 - u.getY(i);
+      let r = 0;
+      for (const b of BANDS) r += 0.013 * Math.exp(-(((v - b) / 0.0085) ** 4));
+      // Seen from the spine side, u runs from the back cover to the front.
+      p.setXYZ(i, -(0.055 + r) * Math.cos(a), (0.5 - v) * (H + 0.0), (T / 2 + BOARD + r * 0.4) * Math.sin(a));
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  const spineGeo = spineGeometry();
+  const boardGeo = new RoundedBoxGeometry(W, H, BOARD, 3, 0.009);
+  const blockGeo = new THREE.BoxGeometry(PW, PH, T - 0.012);
+
+  const unprinted = tex(blank);
+  class Book {
+    constructor(data) {
+      this.data = data;
+      this.p = 0; this.goal = 0; this.hover = 0; this.over = false;
+      const root = (this.root = new THREE.Group());
+      root.userData.book = this;
+      const hide = leather(900, 1420, data.tint, coverArt(data)), plain = leather(300, 470, data.tint, () => {});
+      const inner = new THREE.MeshStandardMaterial({ map: tex(turnIn(data.tint)), roughness: 0.7 });
+      const side = leather(64, 64, data.tint, () => {});
+      const c = cardPlain, cover = card(coverArt(data), 900, 1420, "#d2d2d2");
+      const add = (mesh, parent = root, drawn = c) => { both(mesh, drawn); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+      const back = add(new THREE.Mesh(boardGeo, [side, side, side, side, inner, plain]));
+      back.position.set(W / 2, 0, -T / 2 - BOARD / 2);
+      this.front = new THREE.Group();
+      this.front.position.set(0, 0, T / 2);
+      root.add(this.front);
+      add(new THREE.Mesh(boardGeo, [side, side, side, side, hide, inner]), this.front, [c, c, c, c, cover, c]).position.set(W / 2, 0, BOARD / 2);
+      this.spine = add(new THREE.Mesh(spineGeo, leather(230, 1420, data.tint, spineArt(data))), root, card(spineArt(data), 230, 1420, "#c4c4c4"));
+      const cream = new THREE.MeshStandardMaterial({ color: 0xf0e2c4, roughness: 0.95 });
+      const fore = new THREE.MeshStandardMaterial({ map: edgeLines, roughness: 0.95 }), top = new THREE.MeshStandardMaterial({ map: edgeLinesFlat, roughness: 0.95 });
+      add(new THREE.Mesh(blockGeo, [fore, fore, top, top, cream, cream]), root, [cardEdge, cardEdge, c, c, c, c]).position.set(PW / 2, 0, -0.006);
+      {
+        const band = add(new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.16), new THREE.MeshStandardMaterial({ color: 0x8c1f16, roughness: 0.6, side: THREE.DoubleSide })));
+        band.position.set(PW * 0.42, -H / 2 - 0.05, 0);
+      }
+      this.leaves = [];
+    }
+    // The last leaf that turns: the book stops at this opening.
+    get last() { return 2; }
+    // The leaves are made when the book is about to be taken, and released when another one is.
+    bind() {
+      if (this.leaves.length) return;
+      const face = (s, back) => {
+        const t = tex(s);
+        return back ? mirrored(t) : t;
+      };
+      const { page, spots, type } = paperPage(this.data);
+      this.spots = spots; this.type = type;
+      [[blank, blank], [blank, blank], [blank, facingPage()], [page, blank], [blank, blank]].forEach(([a, b]) => {
+        const g = new THREE.PlaneGeometry(PW, PH, SEG, 1);
+        const leaf = new THREE.Group();
+        for (const [s, back] of [[a, false], [b, true]]) {
+          const m = new THREE.Mesh(g, paperMat(face(s, back), back ? THREE.BackSide : THREE.FrontSide));
+          m.castShadow = !back; m.receiveShadow = true;
+          m.material.shadowSide = THREE.DoubleSide; both(m, cardPlain);
+          leaf.add(m);
+        }
+        leaf.userData = { t: -1, g };
+        this.root.add(leaf);
+        this.leaves.push(leaf);
+      });
+    }
+    // The page that is read: printed while it moves, bare while the browser sets its words.
+    bare(yes) {
+      const sheet = this.leaves[3]?.children[0].userData.real;
+      if (!sheet) return;
+      this.print ||= sheet.map;
+      sheet.map = yes ? unprinted : this.print;
+    }
+    get papers() { return this.leaves.flatMap((leaf) => leaf.children.map((m) => m.userData.real)); }
+    release() {
+      if (this.p > 0) return;
+      this.bare(false); this.print = null;
+      this.papers.forEach((m) => { m.map.dispose(); m.dispose(); });
+      this.leaves.forEach((leaf) => { leaf.userData.g.dispose(); this.root.remove(leaf); });
+      this.leaves = [];
+    }
+    bend(leaf, k, open) {
+      const { g, t } = leaf.userData, p = g.attributes.position, n = this.leaves.length, ds = PW / SEG;
+      const lift = 0.0016;
+      let x = 0, z = T / 2 - 0.004 + lift * mix(n - k, k + 1, t);
+      for (let i = 0; i <= SEG; i++) {
+        const s = i / SEG;
+        // The free edge leads and the gutter follows; at rest each leaf rises out of the gutter.
+        const c = clamp(t * 1.55 - 0.55 * (1 - s)), a = PI * c * c * (3 - 2 * c);
+        const rest = open * (0.75 * Math.exp(-s * 11) - 0.055 * (1 - Math.exp(-s * 11)));
+        const angle = a + rest * Math.cos(PI * t);
+        for (const j of [i, i + SEG + 1]) p.setXYZ(j, x, p.getY(j), Math.max(z, T / 2 - 0.004));
+        x += Math.cos(angle) * ds; z += Math.sin(angle) * ds;
+      }
+      p.needsUpdate = true;
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+    }
+    step(dt) {
+      const speed = dt / PULL, before = this.p;
+      if (this.goal) this.bind();
+      this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * 1.25);
+      const h0 = this.hover;
+      this.hover += ((this.over && !this.goal ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 9));
+      if (Math.abs(this.hover - h0) < 1e-4) this.hover = this.over && !this.goal ? 1 : 0;
+      let busy = this.p !== before || this.hover !== h0;
+      const open = ease(this.p, 0.6, 1);
+      this.front.rotation.y = -PI * open * 0.996;
+      // The front edge of the spine sinks below the pages as the joint opens.
+      this.spine.scale.z = 1 - 0.3 * open; this.spine.position.z = -0.045 * open; this.spine.position.x = 0.012 * open;
+      this.leaves.forEach((leaf, k) => {
+        const u = leaf.userData, was = u.t;
+        // The endpaper goes with the cover and the next leaves follow it.
+        u.t = k > this.last ? 0 : ease(this.p, 0.7 + 0.045 * k, 0.91 + 0.045 * k);
+        leaf.visible = this.p > 0.55;
+        if (u.t !== was || this.p !== before) { this.bend(leaf, k, open); busy = true; }
+      });
+      return busy;
+    }
+  }
+  await Promise.all(['500 40px "EB Garamond"', '600 40px "EB Garamond"', 'italic 40px "EB Garamond"', '600 30px "Fermat Inscriptional"'].map((f) => document.fonts.load(f)));
+  const all = [];
+  for (const b of BOOKS) { await rest(); all.push(new Book(b)); }
+  await rest();
+  all.forEach((b) => scene.add(b.root));
+
+  // ── furniture ────────────────────────────────────────────────────────────
+  const furniture = new THREE.Group(), SHELF = 3, DEPTH = W + 0.16;
+  const solid = (geo, parent, x, y, z, drawn = cardPlain) => { const m = new THREE.Mesh(geo, hidden); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return both(m, drawn); };
+  // Top board, frieze and lip.
+  const planks = [[0, 0.07, 0, cardPlain], [0.12, 0.1, -0.085, cardWood], [0.06, 0.035, -0.15, cardPlain]].map(([less, h, y, drawn]) =>
+    solid(new RoundedBoxGeometry(SHELF - less, h, DEPTH - less / 2, 3, 0.012), furniture, 0, y - 0.035, -W / 2, drawn));
+  // A pair of the same shape, the left one mirrored.
+  const pair = (build) => [-1, 1].map((side) => { const g = new THREE.Group(); build(g); g.scale.x = side; furniture.add(g); return g; });
+  const carve = (points, depth) => {
+    const s = new THREE.Shape();
+    points.forEach((p, i) => (i ? (p.length > 2 ? s.bezierCurveTo(...p) : s.lineTo(...p)) : s.moveTo(...p)));
+    return new THREE.ExtrudeGeometry(s, { depth, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 24 });
+  };
+  const bead = (points, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 90, r, 7);
+  const corbels = pair((g) => {
+    solid(carve([[0, 0], [0.36, 0], [0.36, -0.03], [0.2, -0.04, 0.2, -0.2, 0.12, -0.25], [0, -0.25], [0, 0]], 0.2), g, 0, -0.205, -0.35, cardWood);
+    solid(new THREE.BoxGeometry(0.09, 0.27, 0.03), g, 0.04, -0.335, -0.12);
+  });
+  // Scrolled bookends: a volute above a hollow curve, on a moulded foot.
+  const ends = pair((g) => {
+    const D = 0.36, F = D + 0.012;
+    solid(carve([[0, 0.1], [0, 0.72], [0.12, 0.72], [0.27, 0.72, 0.27, 0.48, 0.15, 0.45], [0.16, 0.3, 0.28, 0.17, 0.46, 0.12], [0.46, 0.1], [0, 0.1]], D), g, 0, 0, -D, [cardPlain, cardSide]);
+    solid(new RoundedBoxGeometry(0.52, 0.07, D + 0.05, 2, 0.008), g, 0.245, 0.075, -D / 2);
+    solid(new RoundedBoxGeometry(0.57, 0.04, D + 0.1, 2, 0.008), g, 0.255, 0.02, -D / 2);
+    solid(bead(Array.from({ length: 34 }, (_, i) => { const a = 2.6 - i * 0.36, r = 0.095 * (1 - i / 38); return V(0.118 + r * Math.cos(a), 0.592 + r * Math.sin(a), F - D); }), 0.007), g, 0, 0, 0);
+    solid(bead([V(0.045, 0.66, F - D), V(0.045, 0.4, F - D), V(0.045, 0.16, F - D)], 0.006), g, 0, 0, 0);
+    solid(bead([V(0.1, 0.46, F - D), V(0.115, 0.32, F - D), V(0.19, 0.2, F - D), V(0.3, 0.145, F - D)], 0.006), g, 0, 0, 0);
+  });
+  scene.add(furniture);
+
+  // ── layout ───────────────────────────────────────────────────────────────
+  let view = { w: 1, h: 1, tall: false };
+  const quat = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, "YXZ"));
+  const FACE = quat(0, 0, 0);
+
+  function layout() {
+    const vh = 2 * 6 * Math.tan((14 * PI) / 180), vw = vh * camera.aspect;
+    view = { w: vw, h: vh, tall: camera.aspect < 1 };
+    // The shelf lives in a block of the page; its room is that block in world units.
+    if (!screen.w || !shelf.clientWidth) return;
+    const box = shelf.getBoundingClientRect(), room = { w: (box.width / screen.w) * vw, h: (box.height / screen.h) * vh };
+    // The boards have two lengths, as in the two pictures, and between them only the size changes with the page.
+    // The books stand at an angle, spine first, and the whole shelf is seen a little from above.
+    const n = all.length, yaw = n === 1 ? 1.06 : 1.2, thick = (T / 2 + BOARD) * Math.sin(yaw), deep = W * Math.cos(yaw);
+    const apart = clamp(2.2 / n, 0.36, 0.55), wide = (n - 1) * apart + deep + 2 * thick;
+    const TALL = 2.02, need = wide + 1.36, long = narrow.matches ? need : Math.max(need, Math.min(need + 0.9, 4));
+    const s = Math.min((room.h * 0.97) / TALL, (room.w * 0.97) / long), base = -0.55 * s, tilt = quat(0.12, 0, 0);
+    planks.forEach((m) => { m.scale.x = long / SHELF; });
+    corbels.forEach((g, i) => { g.position.x = (i ? 1 : -1) * (long / 2 - 0.52); });
+    ends.forEach((g, i) => { g.position.set((i ? 1 : -1) * (wide / 2 + 0.05 - (i ? Math.min(0.1, 0.02 * (n - 1)) : 0)), 0, -0.16); g.rotation.y = i ? -0.3 : 0.3; });
+    furniture.scale.setScalar(s); furniture.position.set(0, base, 0); furniture.quaternion.copy(tilt);
+    furniture.userData.y = base;
+    wall.position.z = -(W + 0.2) * s; wall.material.opacity = 0.34;
+    all.forEach((b, i) => {
+      const pos = V(-wide / 2 + thick + i * apart, H / 2, -0.14).applyQuaternion(tilt).multiplyScalar(s);
+      b.rest = { pos: pos.add(V(0, base, 0)), q: quat(0, yaw, 0).premultiply(tilt), s };
+      b.out = V(0, 0.02, (W + 0.1) * s); b.nudge = V(0, 0.012, 0.16 * s);
+    });
+    // Reading pose, near the camera.
+    const zr = 1.5, k = (6 - zr) / 6, h = vh * k, w = vw * k, bar = 0.075;
+    const rs = Math.min((h * (view.tall ? 0.8 : 0.845)) / H, view.tall ? (w * 0.93) / W : (w * 0.93) / (2 * W));
+    readPose = { z: zr - T / 2 * rs, y: h * bar * 0.5, s: rs };
+  }
+  let readPose, lift = 0;
+  // With every book on the shelf the drawing lies on the page and scrolls with it, by itself; each frame
+  // only brings it back under the screen. It is held to the screen while a book is out.
+  function anchor() {
+    const free = !current && !closing;
+    layer.classList.toggle("is-resting", free);
+    layer.style.height = free ? `${screen.h}px` : "";
+    layer.style.top = free ? "0px" : "";
+    if (free) layer.style.top = `${-layer.getBoundingClientRect().top}px`;
+  }
+  // Moves the furniture with the page, so that the wall behind it scrolls exactly with the text.
+  function follow() {
+    const box = shelf.getBoundingClientRect();
+    lift = (0.5 - (box.top + box.height / 2) / screen.h) * view.h * ((6 - wall.position.z) / 6);
+    furniture.position.y = furniture.userData.y + lift;
+    key.position.y = 2.9 + lift; key.target.position.y = lift;
+  }
+
+  function pose(b) {
+    const { pos, q, s } = b.rest, out = ease(b.p, 0, 0.36), move = ease(b.p, 0.2, 0.68), open = ease(b.p, 0.6, 1);
+    const target = V(mix(-W / 2, view.tall ? -PW / 2 : 0, open) * readPose.s, readPose.y, readPose.z);
+    const p = pos.clone().add(V(0, lift, 0)).addScaledVector(b.nudge, b.hover * (1 - out)).addScaledVector(b.out, out).lerp(target, move);
+    p.z += Math.sin(PI * move) * 0.25;
+    const sway = move * (1 - ease(b.p, 0.7, 1)); // Square to the reader while it is read, so that the type is sharp.
+    b.root.position.copy(p);
+    b.root.quaternion.slerpQuaternions(q, FACE, move);
+    if (b.p > 0) b.root.quaternion.multiply(quat(tiltY * 0.05 * sway, tiltX * 0.07 * sway, 0));
+    b.root.scale.setScalar(mix(s, readPose.s, move));
+  }
+
+  // ── reading ──────────────────────────────────────────────────────────────
+  let current = null, closing = null, tiltX = 0, tiltY = 0, wantX = 0, wantY = 0;
+  let asleep = [];
+  // While a book is off the shelf, on its way back too, the rest of the page takes no focus and no clicks.
+  function bar() {
+    const away = !!(current || closing);
+    layer.classList.toggle("is-open", !!current);
+    layer.classList.toggle("is-away", away);
+    if (away === !!asleep.length) return;
+    asleep.forEach((o) => { o.inert = false; });
+    asleep = away ? [...document.body.children].filter((o) => o !== layer && !o.inert) : [];
+    asleep.forEach((o) => { o.inert = true; });
+  }
+  let links = [];
+  function fill(b) {
+    layer.setAttribute("aria-label", b.title);
+    layer.querySelector(".bookshelf__words").textContent = `${b.title}. ${b.by}. ${b.about}`;
+    links = b.links.map(([name, href]) => {
+      const link = document.createElement("a");
+      Object.assign(link, { className: "bookshelf__link", href, target: "_blank", rel: "noopener" });
+      link.setAttribute("aria-label", `${name} (opens in a new tab)`);
+      return link;
+    });
+    printed.replaceChildren(...links);
+  }
+  function take(b) {
+    if (current || closing) return;
+    current = b; b.over = false; b.goal = 1;
+    fill(b.data); bar();
+    back.focus({ preventScroll: true });
+    wake();
+  }
+  function putBack() {
+    if (!current) return;
+    current.goal = 0; closing = current; current = null;
+    placeLinks(); bar();
+    layer.focus({ preventScroll: true }); // Its button is still asleep.
+    wake();
+  }
+  function landed() {
+    const button = spines[all.indexOf(closing)];
+    closing = null; bar();
+    button.focus({ preventScroll: true });
+  }
+
+  // Gets a book ready while nothing moves, a piece at a time, so that it opens without a pause.
+  let warming = null;
+  const idle = () => new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 60); });
+  async function warm(b) {
+    if (warming === b || b.leaves.length) return;
+    warming = b;
+    const stop = () => !shown || current || closing || warming !== b;
+    await idle(); if (stop()) return;
+    all.forEach((o) => { if (o !== b) o.release(); });
+    b.bind();
+    for (const { map } of b.papers) { await idle(); if (stop()) return; renderer.initTexture(map); }
+    await idle(); if (stop()) return;
+    // One unseen drawing of the open book makes its shaders.
+    b.p = 0.85; b.step(0); pose(b); draw(false);
+    b.p = 0; b.step(0); pose(b);
+    warming = null;
+  }
+  const ray = new THREE.Raycaster(), at = new THREE.Vector2();
+  function pick(e) {
+    at.set((e.clientX / screen.w) * 2 - 1, 1 - (e.clientY / screen.h) * 2);
+    ray.setFromCamera(at, camera);
+    const hit = ray.intersectObjects(all.filter((b) => b.root.visible && b.p < 0.02).map((b) => b.root), true)[0];
+    if (!hit) return null;
+    let o = hit.object;
+    while (!o.userData.book) o = o.parent;
+    return o.userData.book;
+  }
+  // Lays the real links over the printed ones.
+  const corner = new THREE.Vector3();
+  function placeLinks() {
+    const ready = !!current && current.p === 1;
+    if (ready) {
+      const { root, spots } = current;
+      const px = (x, y) => { corner.set((x / PAGE[0]) * PW, (0.5 - y / PAGE[1]) * PH, T / 2 + 0.02); root.localToWorld(corner).project(camera); return [((corner.x + 1) / 2) * screen.w, ((1 - corner.y) / 2) * screen.h]; };
+      root.updateMatrixWorld();
+      links.forEach((link, i) => {
+        const [x, y, w, h] = spots[i], [x0, y0] = px(x, y), [x1, y1] = px(x + w, y + h);
+        link.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
+      });
+    }
+    if (layer.classList.contains("is-ready") === ready) return;
+    layer.classList.toggle("is-ready", ready);
+    if (ready && layer.classList.contains("by-key") && document.activeElement === back) links[0].focus({ preventScroll: true });
+  }
+
+  // While the book lies open and still, its page is set in real type, as sharp as the rest of the site.
+  let set = null;
+  function letter() {
+    const b = current && current.p === 1 ? current : null;
+    if (b) {
+      const { root } = b, px = (x, y) => { corner.set(x * PW, (0.5 - y) * PH, T / 2 + 0.01); root.localToWorld(corner).project(camera); return [((corner.x + 1) / 2) * screen.w, ((1 - corner.y) / 2) * screen.h]; };
+      root.updateMatrixWorld();
+      const [x0, y0] = px(0, 0), [x1, y1] = px(1, 1);
+      type.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
+    }
+    if (set === b) return;
+    set?.bare(false); b?.bare(true); set = b;
+    type.toggleAttribute("hidden", !b);
+    type.replaceChildren();
+    if (b) for (const o of b.type) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", o.text ? "text" : "rect");
+      node.setAttribute("x", o.x); node.setAttribute("y", o.y);
+      node.style.fill = o.fill;
+      if (o.text) { node.textContent = o.text; node.style.font = o.font; } else { node.setAttribute("width", o.width); node.setAttribute("height", 3); }
+      if (o.firm) { node.style.stroke = o.fill; node.style.strokeWidth = 1.5; }
+      type.append(node);
+    }
+  }
+
+  let down = null;
+  for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+  listen(window, "pointercancel", () => { down = null; });
+  listen(window, "pointermove", (e) => {
+    if (e.pointerType === "mouse") { wantX = (e.clientX / screen.w) * 2 - 1; wantY = (e.clientY / screen.h) * 2 - 1; }
+    const b = current || closing || e.pointerType !== "mouse" || !shelf.contains(e.target) ? null : pick(e);
+    if (b) warm(b);
+    all.forEach((o) => { o.over = o === b; });
+    shelf.style.cursor = b ? "pointer" : "";
+    wake();
+  });
+  for (const area of [canvas, shelf]) area.addEventListener("pointerup", (e) => {
+    if (!down) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    down = null;
+    if (closing) return;
+    if (!current) { if (Math.hypot(dx, dy) > 8) return; const b = pick(e); if (b) take(b); return; }
+    if (Math.hypot(dx, dy) > 8) return;
+    // Beside the book: put it back.
+    const c = current.root.position.clone().project(camera), edge = V(current.root.position.x + W * readPose.s, current.root.position.y + (H / 2) * readPose.s, current.root.position.z).project(camera);
+    const x = (e.clientX / screen.w) * 2 - 1, y = 1 - (e.clientY / screen.h) * 2, half = edge.x - c.x;
+    if (Math.abs(x - c.x) > half * 1.04 || Math.abs(y - c.y) > (edge.y - c.y) * 1.03) putBack();
+  });
+  // Reached with the keyboard, the book comes forward as it does under the mouse.
+  spines.forEach((button, i) => {
+    button.addEventListener("focus", () => { if (shelf.classList.contains("by-key")) { all[i].over = true; warm(all[i]); wake(); } });
+    button.addEventListener("blur", () => { all[i].over = false; wake(); });
+    button.addEventListener("click", () => take(all[i]));
+  });
+  // Capture: the page has its own use for Escape, which must wait while a book is open.
+  listen(window, "keydown", (e) => {
+    if (!current) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); putBack(); return; }
+    const scrolls = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key) || (e.key === " " && document.activeElement !== back);
+    if (scrolls && !magnified()) e.preventDefault();
+  }, true);
+  // Focus shows only to someone who is using the keyboard.
+  listen(window, "keydown", () => { for (const o of [layer, shelf]) o.classList.add("by-key"); }, true);
+  listen(window, "pointerdown", () => { for (const o of [layer, shelf]) o.classList.remove("by-key"); }, true);
+  // The page stays where it is while a book is open. After a pinch, one finger moves the enlarged view.
+  const magnified = () => (window.visualViewport?.scale ?? 1) > 1.01;
+  for (const type of ["wheel", "touchmove"]) listen(layer, type, (e) => { if (current && !e.ctrlKey && !(e.touches?.length > 1) && !magnified()) e.preventDefault(); }, { passive: false });
+  back.onclick = putBack;
+
+  // ── loop: runs only while something moves ────────────────────────────────
+  let raf = 0, last = 0, shown = false;
+  function step(dt) {
+    let busy = false;
+    all.forEach((b) => { if (b.step(dt)) busy = true; });
+    if (closing?.p === 0) landed();
+    const chase = 1 - Math.exp(-dt * 6);
+    tiltX += (wantX - tiltX) * chase; tiltY += (wantY - tiltY) * chase;
+    if (Math.abs(wantX - tiltX) + Math.abs(wantY - tiltY) > 2e-3) busy = true;
+    if (!readPose) return false;
+    anchor();
+    follow();
+    all.forEach((b) => { if (b.root.visible) pose(b); });
+    placeLinks(); letter();
+    pencil.uniforms.slide.value = (screen.h - shelf.getBoundingClientRect().top);
+    draw();
+    return busy;
+  }
+  function frameLoop(now) {
+    raf = 0;
+    const dt = clamp((now - last) / 1000, 0.001, 0.1);
+    last = now;
+    if (shown && step(dt)) raf = requestAnimationFrame(frameLoop);
+  }
+  function wake() { if (!raf && shown) { last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
+  // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
+  const sharp = () => Math.min(devicePixelRatio || 1, Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
+  function resize() {
+    screen.w = layer.clientWidth || innerWidth; screen.h = innerHeight;
+    renderer.setPixelRatio(sharp());
+    renderer.setSize(screen.w, screen.h, false);
+    renderer.getDrawingBufferSize(size);
+    for (const t of [light, shape, real, row]) t.setSize(size.x, size.y);
+    pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
+    camera.aspect = screen.w / screen.h;
+    camera.updateProjectionMatrix();
+    layout(); wake();
+  }
+  listen(window, "resize", resize);
+  listen(window, "scroll", wake, { passive: true, capture: true });
+  canvas.addEventListener("webglcontextlost", () => { api.hide(); api.destroy(); still(); lost = true; });
+
+  // Pictures and shaders go to the graphics card in pieces, before the first drawing asks for all of them.
+  {
+    const maps = new Set();
+    scene.traverse((o) => { for (const m of [o.material, o.userData.real, o.userData.pencil].flat()) for (const key of ["map", "metalnessMap", "bumpMap"]) if (m?.[key]) maps.add(m[key]); });
+    for (const map of maps) { await rest(); renderer.initTexture(map); }
+    for (const [coat, to] of [["pencil", light], ["real", row]]) {
+      await rest();
+      dress(coat); renderer.setRenderTarget(to);
+      const done = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await done;
+    }
+    await rest();
+    await renderer.compileAsync(paint, eye);
+    await rest();
+    // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
+    for (const t of [light, shape, real, row]) t.setSize(256, 256);
+    draw(false);
+    await rest();
+  }
+
+  let lost = false;
+  const api = {
+    // Call when the page around the shelf is in place, and again when it goes.
+    show(open) {
+      if (lost) return false;
+      const picture = container.querySelector(".bookshelf__still"), held = document.activeElement === picture;
+      shown = true; resize();
+      if (open) all[0].hover = 1; // As it stands in the picture.
+      step(0.001); // Drawn once before it is seen.
+      layer.classList.add("is-shown");
+      container.classList.add("is-drawn");
+      if (held) spines[0].focus({ preventScroll: true });
+      if (open) take(all[0]);
+      else if (all.length === 1) warm(all[0]);
+      return true;
+    },
+    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); letter(); bar(); all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
+    destroy() { shown = false; stops.abort(); layer.remove(); renderer.dispose(); },
+  };
+  return api;
+}
