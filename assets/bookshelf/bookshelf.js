@@ -87,9 +87,19 @@ async function build(container, shelf, layer, still, rest) {
   // shelf is drawn once when the book leaves it, and the pages turn a little slower, since a phone shows fewer steps of
   // the way. (The canvas itself only shows finished pictures.)
   const LEAN = matchMedia("(hover: none)").matches;
-  const TURN = LEAN ? 0.7 : 1; // How fast the book opens, once it is in front of the reader.
   const LATE = LEAN ? 0.05 : 0.1; // After a longer wait than this, in seconds, a book goes on from where it was instead of leaping, unless every frame is late.
-  const PULL = CALM ? 0.01 : 2.5; // seconds
+  const PULL = CALM ? 0.01 : LEAN ? 2.6 : 2.5; // seconds
+  // How far each part of the way has come when a book is p along: out of the row, over to the reader, open, each leaf
+  // turned, and the shelf faded. Under a finger the book moves as soon as it is touched and opens while it still comes
+  // nearer, so that it never seems to wait. Under the mouse, where it has already leaned out, it takes its time.
+  const swift = (p, a, b, n) => { const x = clamp((p - a) / (b - a)); return 1 - (1 - x) ** (n + 1) * (1 + (n + 1) * x); }; // Off quickly, and home over n times as long.
+  const WAY = LEAN ? {
+    out: (p) => swift(p, 0, 0.26, 3), move: (p) => swift(p, 0, 0.6, 2), open: (p) => swift(p, 0.32, 1, 2),
+    leaf: (p, k) => swift(p, 0.47 + 0.05 * k, 0.86 + 0.05 * k, 2), away: (p) => ease(p, 0.08, 0.5), inside: 0.32,
+  } : {
+    out: (p) => ease(p, 0, 0.36), move: (p) => ease(p, 0.2, 0.68), open: (p) => ease(p, 0.6, 1),
+    leaf: (p, k) => ease(p, 0.7 + 0.045 * k, 0.91 + 0.045 * k), away: (p) => ease(p, 0.2, 0.6), inside: 0.55,
+  };
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !LEAN, failIfMajorPerformanceCaveat: true });
   renderer.shadowMap.enabled = true;
@@ -466,7 +476,7 @@ async function build(container, shelf, layer, still, rest) {
   // Without `show` the passes run and the screen stays as it is.
   function draw(show = true) {
     const taken = all.find((o) => o.p > 0) || settling, others = all.filter((o) => o !== taken);
-    pencil.uniforms.away.value = taken ? ease(taken.p, 0.2, 0.6) : 0;
+    pencil.uniforms.away.value = taken ? WAY.away(taken.p) : 0;
     const { has, part, fade } = pencil.uniforms;
     const sudden = setsOff && kept !== lift; // Taken before the strokes were there: it sets off first.
     setsOff = false;
@@ -623,22 +633,23 @@ async function build(container, shelf, layer, still, rest) {
       g.computeBoundingSphere();
     }
     step(dt) {
-      const speed = (dt / PULL) * mix(1, TURN, ease(this.p, 0.36, 0.66)), before = this.p;
+      const speed = dt / PULL, before = this.p;
       if (this.goal) this.bind();
-      this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * 1.25);
+      // On the way back a phone hurries through what the way out does slowest, so that this sets off at once too.
+      this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * (LEAN ? 1.25 + 1.5 * ease(this.p, 0.8, 1) : 1.25));
       const h0 = this.hover;
       this.hover += ((this.over && !this.goal ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 9));
       if (Math.abs(this.hover - h0) < 1e-4) this.hover = this.over && !this.goal ? 1 : 0;
       let busy = this.p !== before || this.hover !== h0;
-      const open = ease(this.p, 0.6, 1);
+      const open = WAY.open(this.p);
       this.front.rotation.y = -PI * open * 0.996;
       // The front edge of the spine sinks below the pages as the joint opens.
       this.spine.scale.z = 1 - 0.3 * open; this.spine.position.z = -0.045 * open; this.spine.position.x = 0.012 * open;
       this.leaves.forEach((leaf, k) => {
         const u = leaf.userData, was = u.t;
         // The endpaper goes with the cover and the next leaves follow it.
-        u.t = k > this.last ? 0 : ease(this.p, 0.7 + 0.045 * k, 0.91 + 0.045 * k);
-        leaf.visible = this.p > 0.55;
+        u.t = k > this.last ? 0 : WAY.leaf(this.p, k);
+        leaf.visible = this.p > WAY.inside;
         if (u.t !== was || u.open !== open) { this.bend(leaf, k, open); u.open = open; busy = true; }
       });
       return busy;
@@ -736,7 +747,7 @@ async function build(container, shelf, layer, still, rest) {
   }
 
   function pose(b) {
-    const { pos, q, s } = b.rest, out = ease(b.p, 0, 0.36), move = ease(b.p, 0.2, 0.68), open = ease(b.p, 0.6, 1);
+    const { pos, q, s } = b.rest, out = WAY.out(b.p), move = WAY.move(b.p), open = WAY.open(b.p);
     const target = V(mix((-W / 2) * readPose.s, readPose.x, open), readPose.y, readPose.z);
     const p = pos.clone().add(V(0, lift, 0)).addScaledVector(b.nudge, b.hover * (1 - out)).addScaledVector(b.out, out).lerp(target, move);
     p.z += Math.sin(PI * move) * 0.25;
