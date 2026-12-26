@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild } from "./gramophone-colour.js?v=63";
+import { gild } from "./gramophone-colour.js?v=64";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=63"><img src="assets/bookshelf/shelf.webp?v=63" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=64"><img src="assets/bookshelf/shelf.webp?v=64" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -146,11 +146,13 @@ function createRoll(backside) {
   const canvas = $("canvas", box), wax = $(".wax", box), pieces = $$("i", wax);
   const c = canvas.getContext("2d");
   const LENGTH = 900; // The texture repeats after this many pixels of vellum.
-  let radius = 0, width = 0, height = 0, scale = 1, skin = null;
+  let radius = 0, width = 0, height = 0, dots = 1, scale = 1, skin = null;
 
   function measure() {
     width = innerWidth;
-    scale = Math.min(devicePixelRatio || 1, 1.5);
+    // A whole number of the screen's pixels to each of the roll's, so that its edges stay sharp.
+    dots = devicePixelRatio || 1;
+    scale = dots > 2 ? dots / 2 : dots;
     radius = width <= 640 ? 46 : 66;
     height = radius * 2 + 70;
     canvas.width = width * scale;
@@ -166,7 +168,8 @@ function createRoll(backside) {
 
   // y: the line where the sheet leaves the roll. left: how much is still on it, 0 to 1.
   function draw(y, left) {
-    const r = radius * (0.62 + 0.38 * left);
+    // Both edges stand on whole pixels. Between two, each layer below would show through a little as a pale line.
+    const r = Math.round(radius * 2 * (0.62 + 0.38 * left) * scale) / scale / 2;
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.clearRect(0, 0, width, height);
     const shadow = c.createLinearGradient(0, r * 1.5, 0, r * 2 + 62);
@@ -188,7 +191,7 @@ function createRoll(backside) {
       light.addColorStop(at, colour);
     c.fillStyle = light;
     c.fillRect(0, 0, width, r * 2);
-    box.style.transform = `translateY(${y - radius * 0.12}px)`;
+    box.style.transform = `translateY(${Math.round((y - radius * 0.12) * dots) / dots}px)`;
     return r;
   }
 
@@ -256,7 +259,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=63"))
+      .then(() => import("../bookshelf/bookshelf.js?v=64"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);

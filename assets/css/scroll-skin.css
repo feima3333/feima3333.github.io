@@ -94,6 +94,15 @@ html:has(> .archive-entering) {
 body.archive-entering {
   overflow: hidden;
 }
+/* The fine lines of the homepage would look like creases coming out from under the roll. They fade
+   before it gets there, and come back once it has gone. */
+.page :is(.footer, .duo__title, .research) {
+  transition: border-color 600ms ease;
+}
+body.archive-entering .page :is(.footer, .duo__title, .research) {
+  border-color: transparent;
+  transition-duration: 260ms;
+}
 /* The homepage darkens a little under the roll. */
 .ms-dim {
   display: none;
