@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild } from "./gramophone-colour.js?v=35";
+import { gild } from "./gramophone-colour.js?v=36";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -34,6 +34,8 @@ function write(home) {
       <ul>${$$("li", section).map((li) => `<li>${li.innerHTML}</li>`).join("")}</ul>
     </div>`;
 
+  const paperLink = $(".paper__links a", home);
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=36"><img src="assets/bookshelf/shelf.webp?v=36" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -70,7 +72,12 @@ function write(home) {
       </section>
       <section id="ms-publications">
         <h2 class="ms-head">Publications</h2>
-        <div class="ms-shelf"></div>
+        <div class="ms-shelf bookshelf">
+          <a class="bookshelf__still" href="${paperLink.href}" target="_blank" rel="noopener">
+            ${shelf("A book on a shelf. Read the paper")}${shelf("")}
+            <span class="bookshelf__note" hidden>Read the paper on arXiv</span>
+          </a>
+        </div>
         ${$$(".paper", home).map(paper).join("")}
       </section>
       <section class="ms-about">
@@ -247,25 +254,61 @@ export function createManuscript(rollUpAsked) {
   $(".page").after(dim, sheet, roll.box);
 
   // The bookshelf is heavy, so it loads once the manuscript lies open. It draws over the page
-  // and has to go before the roll moves. If it cannot be loaded, the entries below stand alone.
+  // and has to go before the roll moves. Until then, or if it takes too long, its picture stands there.
   const place = $(".ms-shelf", sheet);
-  let shelf = null, isOpen = false;
-  // It is made a piece at a time, in idle moments, and never while the roll moves.
+  let shelf = null, isOpen = false, quiet = 0;
+  // It is made a piece at a time, in idle moments, and never between the click and the moment
+  // the page has come to rest.
   const rest = async () => {
     do await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else setTimeout(go, 40); });
-    while (document.body.classList.contains("archive-entering"));
+    while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]"));
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=35"))
+      .then(() => import("../bookshelf/bookshelf.js?v=36"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
-        console.info("The manuscript has no bookshelf here.", error);
-        place.hidden = true;
+        console.info("The bookshelf stays a picture.", error);
         return null;
       });
     return shelf;
   }
+
+  // The drawing takes the picture's place if it is ready in time. A click on the picture in the meantime is kept:
+  // the book comes forward, and is taken down as soon as it can be. If that takes too long the picture is a plain link.
+  const picture = $(".bookshelf__still", place), note = $(".bookshelf__note", place);
+  let until = 0, asked = 0, stays = false, patience = 0;
+  function ask(on) {
+    asked = on ? performance.now() : 0;
+    clearTimeout(patience);
+    picture.classList.toggle("is-asked", on);
+  }
+  function giveUp() {
+    const soon = performance.now() - asked < 900; // Later than that a browser may block the new tab.
+    stays = true;
+    if (!asked) return;
+    ask(false);
+    if (soon) open(picture.href, "_blank", "noopener");
+    else note.hidden = false;
+  }
+  function draw(wait) {
+    until = Math.max(until, performance.now() + wait);
+    loadShelf().then((books) => {
+      if (!isOpen || stays || place.classList.contains("is-drawn")) return;
+      if (books && performance.now() > until) return;
+      if (books?.show(!!asked)) ask(false);
+      else giveUp();
+    });
+  }
+  picture.addEventListener("click", (event) => {
+    if (stays || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    if (asked) return;
+    quiet = 0;
+    ask(true);
+    patience = setTimeout(giveUp, 3000);
+    if (isOpen) draw(3000);
+  });
 
   sheet.addEventListener("click", (event) => {
     if (event.target.closest("[data-roll-up]")) rollUpAsked();
@@ -326,9 +369,27 @@ export function createManuscript(rollUpAsked) {
     sheet.style.transform = `translateY(${-rest}px)`;
     page.style.transform = `translateY(${rest - from}px)`;
   }
-  // Almost clear, everything is drawn once before it is needed.
+  // Almost clear and out of reach, everything is drawn once before it is needed: while the pointer
+  // is on the seal, or else after the click.
+  let sketched = "", wanted = false;
   function faint(on) {
     sheet.style.opacity = roll.box.style.opacity = on ? 0.01 : "";
+    sheet.style.pointerEvents = on ? "none" : "";
+    sheet.inert = on;
+    if (!on) sketched = "";
+  }
+  function sketch() {
+    const size = `${innerWidth} ${innerHeight}`;
+    if (sketched === size) return;
+    lift(0);
+    roll.seal(roll.draw(0, 1), 0);
+    faint(true);
+    sketched = size;
+  }
+  // A slow or missing image does not hold up the text for long.
+  function ready() {
+    const all = Promise.allSettled([figure, ...images.map((image) => image.decode())]);
+    return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
   }
   function lower() {
     faint(false);
@@ -345,26 +406,36 @@ export function createManuscript(rollUpAsked) {
 
   return {
     sheet,
-    // The reader is about to open it.
-    near() {
+    ready,
+    // The reader may be about to open it. touching: the pointer is on the seal.
+    async near(touching) {
+      wanted = touching;
+      $$("img", picture).forEach((img) => (img.loading = "eager"));
+      await ready();
+      if (wanted && sheet.hidden && !calm.matches) sketch();
       loadShelf();
     },
-    // A slow or missing image does not hold up the text for long.
-    ready() {
-      const all = Promise.allSettled([figure, ...images.map((image) => image.decode())]);
-      return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
+    // The pointer has left again.
+    away() {
+      wanted = false;
+      if (!sketched) return;
+      lower();
+      sheet.hidden = true;
     },
-    unroll(done) {
-      lift(0);
-      roll.seal(roll.draw(0, 1), 0);
-      faint(true);
+    // begin() is told when the roll starts to move.
+    unroll(begin, done) {
+      wanted = false;
+      sketch();
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
       return play(DROP + HOLD + FALL, (t) => {
         const drop = 1 - (1 - ramp(t, 0, DROP)) ** 3;
         const f = ramp(t, DROP + HOLD, DROP + HOLD + FALL), fall = smooth(f) * 0.55 + f * f * 0.45;
         const r = pass(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
         roll.seal(r, ramp(t, DROP + 150, DROP + 800));
-      }, done, () => faint(false));
+      }, done, () => {
+        faint(false);
+        begin();
+      });
     },
     rollUp(y, done) {
       lift(y);
@@ -377,17 +448,20 @@ export function createManuscript(rollUpAsked) {
       }, done, () => {});
     },
     show() {
+      wanted = false;
       lower();
       sheet.hidden = false;
       light(true);
       carry(false);
       isOpen = true;
-      loadShelf().then((books) => {
-        if (books && isOpen) books.show();
-      });
+      stays = false;
+      note.hidden = true;
+      quiet = performance.now() + 600;
+      draw(4600);
     },
     pack() {
       isOpen = false;
+      ask(false);
       if (shelf) shelf.then((books) => books && books.hide());
       light(false);
       carry(true);

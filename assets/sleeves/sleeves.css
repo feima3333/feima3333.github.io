@@ -10,11 +10,19 @@
 .sleeves__words { position: fixed; z-index: 61; pointer-events: none; }
 .sleeves svg, .sleeves__words svg { display: block; width: 100%; height: 100%; overflow: visible; text-anchor: middle; }
 
-/* Flat: paper squares with the disc behind them. */
-.sleeves button > span { display: none; }
-.is-flat button > span { position: absolute; bottom: 8px; left: 0; display: block; width: var(--side); height: var(--side); pointer-events: none; transition: transform 0.22s ease-out; }
-.is-flat .sleeves__disc { transform: translateY(-40%) scale(0.94); border-radius: 50%; box-shadow: 0 0 0 1px #8d7f6a; background: radial-gradient(circle, #15110d 3%, var(--label) 4% 33%, #15110d 34% 40%, #2c261f 41%, #15110d 43% 52%, #2c261f 53%, #15110d 55%); }
-.is-flat .sleeves__paper { border: 1px solid #5a432655; background: radial-gradient(circle, #5c4d3b 17%, var(--label) 18% 19%, var(--paper) 19.5%); box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 6px var(--label), -2px 1px 5px #2a160640; }
-.is-flat .is-out .sleeves__disc { transform: translateY(-58%) scale(0.94); }
-.is-flat .is-empty .sleeves__disc { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { .sleeves button > span, .sleeves__canvas { transition: none; } }
+/* The plain sleeves, folded paper with the disc between the sheets. Shown until the drawing covers them, or for good. */
+.sleeves__plain { --edge: calc(var(--side) * 2); position: absolute; inset: 0; pointer-events: none; }
+.is-drawn .sleeves__plain { visibility: hidden; }
+.sleeves__plain div { position: absolute; width: var(--edge); height: var(--edge); transform-origin: 0 100%; transform-style: preserve-3d; transition: transform 0.24s ease-out; }
+.sleeves__plain i { position: absolute; inset: 0; display: block; }
+.sleeves__plain canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sleeves__plain svg { position: relative; }
+.sleeves__paper { transform: translateZ(calc(var(--edge) * 0.013)); }
+.sleeves__plain b { position: absolute; inset: 0; background: radial-gradient(circle, #0000 17.5%, #080500 17.6%); opacity: 0.3; transition: opacity 0.24s; } /* Turned from the lamp. */
+.sleeves__plain .is-out b { opacity: 0; }
+.sleeves__back { background: #725d3e; transform: translateZ(calc(var(--edge) * -0.013)); }
+.sleeves__plain .sleeves__fold { right: auto; width: calc(var(--edge) * 0.026); background: linear-gradient(#ffdea080 0 0) var(--paper); transform-origin: 0 50%; transform: translateZ(calc(var(--edge) * 0.013)) rotateY(90deg); }
+.sleeves__plain .sleeves__disc { inset: 3%; border-radius: 50%; transform: translateY(-40.4%); transition: transform 0.24s; background: conic-gradient(from -16deg, #fff0, #ffffffa8 21deg, #fff0 40deg 180deg, #ffffffbf 196deg, #fff0 222deg), radial-gradient(circle, #15110d 2.5%, var(--label) 3.5% 24.5%, #15110d 25.5% 30%, #2c261f 31%, #15110d 33% 52%, #2c261f 53%, #15110d 55%); }
+.sleeves__plain .is-out .sleeves__disc { transform: translateY(-56.4%); }
+.sleeves__plain .is-empty .sleeves__disc { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .sleeves__plain *, .sleeves__canvas { transition: none !important; } }

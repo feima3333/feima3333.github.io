@@ -3,6 +3,9 @@ export const LABELS = ["#8c2f24", "#3c5a48", "#41678a", "#b0832f", "#6a3f62", "#
 const PAPERS = ["#d8c6a0", "#cdb88f", "#dccbaa", "#d1bd97", "#c8b38c", "#d6c39c", "#cfbd9a"];
 const INKS = ["#52190f", "#1f3226", "#20364b", "#5c4115", "#3b2137", "#642c15", "#2c2a24"]; // the labels' colours, darker, for lettering
 const CAPTION = 50; // pixels under the sleeves for the title
+const HOLE = 0.175, R = 0.47, THICK = 0.026; // of a sleeve with a side of 1: the hole, the disc, the paper
+const TILT = 0.1, ASIDE = 1.06, FAR = 1000; // how they stand, in radians, and how far away the eye is, in pixels
+const PATIENCE = 3000; // Milliseconds. If the drawing takes longer, the plain sleeves stay.
 
 // div: an empty box with a width and a height. target() gives the turntable's place on the screen, or null.
 // choose(i) is called inside the click; landed() once the record lies on it.
@@ -34,33 +37,59 @@ function make(records) {
     button.style.setProperty("--label", LABELS[i % LABELS.length]);
     button.style.setProperty("--paper", PAPERS[i % PAPERS.length]);
     button.setAttribute("aria-label", `${record.title}, ${record.composer} · ${record.by}`);
-    button.innerHTML = '<span class="sleeves__disc"></span><span class="sleeves__paper"></span>';
-    button.lastChild.append(printed(record, i));
     root.append(button);
     return button;
   });
+  // The plain sleeves: the same pictures in the same places, folded and turned by the page itself. They are there
+  // at once. The drawing takes over from them, or never comes.
+  const plain = document.createElement("div");
+  plain.className = "sleeves__plain";
+  plain.setAttribute("aria-hidden", "true");
+  plain.style.perspective = `${FAR}px`;
+  const stands = records.map((record, i) => {
+    const stand = document.createElement("div");
+    stand.style.setProperty("--label", LABELS[i % LABELS.length]);
+    stand.style.setProperty("--paper", PAPERS[i % PAPERS.length]);
+    stand.innerHTML = '<i class="sleeves__back"></i><i class="sleeves__disc"></i><i class="sleeves__fold"></i><i class="sleeves__paper"></i>';
+    stand.lastChild.append(paperFront(i, 320, "rgb(25,19,10)"), document.createElement("b"), printed(record, i));
+    plain.append(stand);
+    return stand;
+  });
+  root.prepend(plain);
   root.append(line);
 
   let selected = 0, armed = -1, touch = false, busy = false, scene = null;
   let on = 0; // the record that lies on the gramophone, or is on its way there
   let wanted = 0; // the last one chosen
+  let turned = 0; // when another one was last brought out
   let swipe = null; // where a finger went down, and whether it has moved on to another sleeve
   let size = { w: 0, h: 0, side: 0, strip: 0, wide: 0, left: 0 };
+
+  const live = () => (root.classList.contains("is-deep") ? scene : null); // the drawing, while it is what is seen
 
   // The sleeve in hand has the room of a whole one, the others show an edge. The places never overlap,
   // and the pointer stays over the sleeve it has just brought out.
   function layout() {
     const w = root.clientWidth, h = root.clientHeight, stage = h - CAPTION;
     const last = records.length - 1;
-    const flat = !root.classList.contains("is-deep"); // Seen from the front, the last sleeve needs its whole width too.
-    const side = Math.min(stage * 0.65, w * (flat ? 0.29 : 0.38)), wide = side * 1.02;
-    const strip = Math.min((w - 8 - wide * (flat ? 2 : 1)) / Math.max(1, last), side * 0.42);
-    size = { w, h, side, strip, wide, left: (w - wide * (flat ? 2 : 1) - strip * (flat ? last - 1 : last)) / 2 };
+    const side = Math.min(stage * 0.65, w * 0.38), wide = side * 1.02;
+    const strip = Math.min((w - 8 - wide) / Math.max(1, last), side * 0.42);
+    size = { w, h, side, strip, wide, left: (w - wide - strip * last) / 2 };
     root.style.setProperty("--side", `${side}px`);
     buttons.forEach((button, i) => {
       button.style.left = `${edge(i)}px`;
-      button.style.width = `${i === selected || (flat && i === last) ? wide : strip}px`;
+      button.style.width = `${i === selected ? wide : strip}px`;
       button.style.height = `${stage}px`;
+    });
+    // As in pose(), below.
+    plain.style.perspectiveOrigin = `50% ${stage / 2}px`;
+    stands.forEach((stand, i) => {
+      const out = i === selected;
+      stand.style.left = `${w / 2}px`;
+      stand.style.top = `${stage - 7 - 2 * side}px`;
+      stand.style.transform = `rotateX(${-TILT}rad) translate3d(${edge(i) - w / 2 + side * 0.01}px, 0, ${out ? side * 0.16 : 0}px) rotateY(${out ? 0 : ASIDE}rad) rotateX(${out ? TILT : 0}rad) scale3d(.5, .5, .5)`; // Twice the size and halved: a browser draws a turned box coarsely.
+      stand.classList.toggle("is-out", out);
+      stand.classList.toggle("is-empty", i === on);
     });
   }
   const edge = (i) => size.left + i * size.strip + (i > selected ? size.wide - size.strip : 0);
@@ -74,15 +103,15 @@ function make(records) {
     buttons.forEach((button, i) => {
       button.tabIndex = i === selected ? 0 : -1;
       button.classList.toggle("is-out", i === selected);
-      button.classList.toggle("is-empty", i === on);
       if (i === on) button.setAttribute("aria-current", "true"); else button.removeAttribute("aria-current");
     });
     layout();
-    scene?.wake();
+    live()?.wake();
   }
   function select(i) {
     if (i === selected) return;
     selected = i;
+    turned = performance.now();
     show();
     if (root.contains(document.activeElement)) buttons[i].focus({ preventScroll: true });
   }
@@ -101,12 +130,12 @@ function make(records) {
       const from = on;
       on = wanted;
       show();
-      if (scene) await scene.fly(from, on);
+      await live()?.fly(from, on);
       if (shown !== visit) return;
     }
     busy = false;
     landed();
-    scene?.wake(); // The words are set once more.
+    live()?.wake(); // The words are set once more.
   }
   const step = (by) => select(Math.max(0, Math.min(records.length - 1, selected + by)));
   buttons.forEach((button, i) => {
@@ -151,11 +180,17 @@ function make(records) {
     if (i !== selected) armed = -1;
     select(i);
   });
-  new ResizeObserver(() => { if (shown) { layout(); scene?.wake(); } }).observe(root);
+  new ResizeObserver(() => { if (shown) { layout(); live()?.wake(); } }).observe(root);
 
-  // The drawing is made in pieces, so that nothing on the page waits long for it: in idle moments, or without
-  // a break once the reader is waiting.
-  const breath = () => new Promise((go) => { if (!shown && window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 300 }); else setTimeout(go); });
+  // The drawing is made in pieces, so that nothing on the page waits long for it. A machine that needs more than
+  // PATIENCE for all of them keeps the plain sleeves.
+  let worked = 0, since = 0;
+  const breath = async () => {
+    worked += performance.now() - since;
+    if (worked > PATIENCE) throw new Error("This machine would be slow with them.");
+    await new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: shown ? 60 : 300 }); else setTimeout(go); });
+    since = performance.now();
+  };
   let making = null;
   function ready() {
     if (calm.matches) return Promise.resolve();
@@ -163,6 +198,7 @@ function make(records) {
       try {
         const THREE = await import("../bookshelf/three.js?v=2");
         await Promise.all(['600 40px "EB Garamond"', 'italic 40px "EB Garamond"'].map((f) => document.fonts.load(f)));
+        since = performance.now();
         await breath();
         scene = await build(THREE);
       } catch (error) {
@@ -170,28 +206,32 @@ function make(records) {
       }
     })());
   }
-  function dress() {
+  function dress(settled) {
     const deep = !!scene && !calm.matches;
     root.classList.toggle("is-deep", deep);
     root.classList.toggle("is-flat", !deep);
-    if (deep) scene.open();
     layout();
+    if (deep) scene.open(settled);
+  }
+  // The drawing takes the place of the plain sleeves while they are still, and only soon after the opening.
+  async function follow(visit) {
+    const opened = performance.now();
+    await ready();
+    while (busy || performance.now() - turned < 400) await new Promise((go) => setTimeout(go, 50));
+    if (scene && shown === visit && performance.now() - opened < PATIENCE) dress(true);
   }
 
-  async function open(div, { current = 0, ...more }) {
+  function open(div, { current = 0, ...more }) {
     const visit = (shown = ++visits);
     ({ target, choose, landed } = more);
     selected = Math.max(0, current); on = wanted = current;
     armed = -1; touch = busy = false; swipe = null;
-    root.classList.remove("is-deep", "is-flat", "by-key");
+    root.classList.remove("by-key", "is-drawn");
     div.append(root);
-    if (scene) dress();
+    dress();
     show();
     buttons[selected].focus({ preventScroll: true });
-    if (!scene) {
-      await ready();
-      if (shown === visit) { dress(); scene?.wake(); }
-    }
+    if (!scene) follow(visit);
     return {
       // The record on the gramophone has changed by itself.
       update({ current: i }) {
@@ -208,6 +248,27 @@ function make(records) {
     };
   }
 
+  // lamp: what the light adds, where there is no lamp to do it.
+  function paperFront(i, pixels, lamp) {
+    const c = document.createElement("canvas"), g = c.getContext("2d"), w = 640;
+    c.width = c.height = pixels;
+    g.scale(pixels / w, pixels / w);
+    g.fillStyle = PAPERS[i % PAPERS.length]; g.fillRect(0, 0, w, w);
+    // Paper: fibres and a little wear along the folds.
+    let seed = 11 + i * 97;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let n = 0; n < 1500; n++) { g.fillStyle = rnd() > 0.5 ? "rgba(255,248,226,.09)" : "rgba(84,56,24,.08)"; g.fillRect(rnd() * w, rnd() * w, 2 + rnd() * 16, 1 + rnd()); }
+    const worn = g.createRadialGradient(w / 2, w / 2, w * 0.42, w / 2, w / 2, w * 0.74);
+    worn.addColorStop(0, "rgba(90,56,20,0)"); worn.addColorStop(1, "rgba(90,56,20,.32)");
+    g.fillStyle = worn; g.fillRect(0, 0, w, w);
+    g.fillStyle = g.strokeStyle = INKS[i % INKS.length];
+    g.lineWidth = 7; g.strokeRect(26, 26, w - 52, w - 52);
+    g.lineWidth = 2; g.strokeRect(40, 40, w - 80, w - 80);
+    g.lineWidth = 3; g.beginPath(); g.arc(w / 2, w / 2, w * (HOLE + 0.022), 0, 7); g.stroke();
+    if (lamp) { g.globalCompositeOperation = "lighter"; g.fillStyle = lamp; g.fillRect(0, 0, w, w); }
+    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(w / 2, w / 2, w * HOLE, 0, 7); g.fill();
+    return c;
+  }
   // What is printed on a sleeve, as lines on a square of 640. The drawing uses it, and so does the page.
   function lettering({ title, composer }) {
     const g = (lettering.pen ||= document.createElement("canvas").getContext("2d")), FACE = '"EB Garamond", Georgia, serif';
@@ -256,12 +317,13 @@ function make(records) {
     renderer.setSize(2, 2);
     await breath();
 
-    const world = new Scene(), FAR = 1000, camera = new PerspectiveCamera(30, 1, 100, 3000);
+    const world = new Scene(), camera = new PerspectiveCamera(30, 1, 100, 3000);
     camera.position.z = FAR;
     const pmrem = new PMREMGenerator(renderer);
     world.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     world.environmentIntensity = 0.55;
     pmrem.dispose();
+    renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
     await breath();
     const lamp = new DirectionalLight(0xfff0d8, 2.6);
     lamp.position.set(-210, 330, 300);
@@ -279,21 +341,6 @@ function make(records) {
       return c;
     };
     const tex = (c, colour = true) => { const t = new CanvasTexture(c); if (colour) t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
-    const HOLE = 0.175, R = 0.47, THICK = 0.026;
-    const front = (i) => tex(art(640, 640, (g, w) => {
-      g.fillStyle = PAPERS[i % PAPERS.length]; g.fillRect(0, 0, w, w);
-      // Paper: fibres and a little wear along the folds.
-      let seed = 11 + i * 97;
-      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let n = 0; n < 1500; n++) { g.fillStyle = rnd() > 0.5 ? "rgba(255,248,226,.09)" : "rgba(84,56,24,.08)"; g.fillRect(rnd() * w, rnd() * w, 2 + rnd() * 16, 1 + rnd()); }
-      const worn = g.createRadialGradient(w / 2, w / 2, w * 0.42, w / 2, w / 2, w * 0.74);
-      worn.addColorStop(0, "rgba(90,56,20,0)"); worn.addColorStop(1, "rgba(90,56,20,.32)");
-      g.fillStyle = worn; g.fillRect(0, 0, w, w);
-      g.fillStyle = g.strokeStyle = INKS[i % INKS.length];
-      g.lineWidth = 7; g.strokeRect(26, 26, w - 52, w - 52);
-      g.lineWidth = 2; g.strokeRect(40, 40, w - 80, w - 80);
-      g.lineWidth = 3; g.beginPath(); g.arc(w / 2, w / 2, w * (HOLE + 0.022), 0, 7); g.stroke();
-    }));
     const words = (record, i) => tex(art(640, 640, (g) => {
       g.fillStyle = INKS[i % INKS.length]; g.textAlign = "center";
       for (const { text, more, y, px, face } of lettering(record)) { g.font = `${more} ${px}px ${face}`; g.fillText(text, 320, y); }
@@ -341,7 +388,7 @@ function make(records) {
     for (const [i, record] of records.entries()) {
       const sleeve = new Group(), disc = new Group(), paper = new MeshStandardMaterial({ color: PAPERS[i % PAPERS.length], roughness: 0.95 });
       // The pivot is the near fold, at the left; the disc stands between the sheets.
-      add(sleeve, sleeveGeo, [new MeshStandardMaterial({ map: front(i), roughness: 0.92 }), paper], 0, 0, -THICK / 2);
+      add(sleeve, sleeveGeo, [new MeshStandardMaterial({ map: tex(paperFront(i, 640)), roughness: 0.92 }), paper], 0, 0, -THICK / 2);
       add(sleeve, backGeo, new MeshStandardMaterial({ color: 0x6a5a45, roughness: 1, side: DoubleSide }), 0.5, 0.5, -THICK / 2 - 0.001);
       const ink = add(sleeve, backGeo, new MeshBasicMaterial({ map: words(record, i), transparent: true, depthWrite: false, toneMapped: false }), 0.5, 0.5, THICK / 2 + 0.002);
       ink.castShadow = false;
@@ -364,7 +411,7 @@ function make(records) {
     floor.scale.setScalar(400);
     renderer.setSize(64, 64);
     renderer.render(world, camera);
-    let raf = 0, last = 0, born = 0, box = null, width = 0, height = 0;
+    let raf = 0, last = 0, born = 0, fresh = false, box = null, width = 0, height = 0;
     const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
     // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
     const sharp = (w, h) => Math.min(devicePixelRatio || 1, Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (w * h)))));
@@ -381,7 +428,7 @@ function make(records) {
       camera.updateProjectionMatrix();
       return { cx, cy };
     }
-    const home = new Vector3(), at = new Vector3(), facing = new Quaternion(), tilt = turn(0.1, 0, 0), aside = turn(0, 1.06, 0), straight = tilt.clone().invert();
+    const home = new Vector3(), at = new Vector3(), facing = new Quaternion(), tilt = turn(TILT, 0, 0), aside = turn(0, ASIDE, 0), straight = tilt.clone().invert();
     const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
     // The one in hand comes forward and turns to face the reader. Says whether it still moves.
     function pose(thing, i, dt) {
@@ -410,7 +457,7 @@ function make(records) {
       if (!shown || !size.side) return;
       const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000)), { cx, cy } = aim();
       last = now;
-      born ||= performance.now();
+      born ||= now;
       let moving = false;
       rack.quaternion.copy(tilt);
       floor.scale.set(size.w, 1, size.side * 1.2);
@@ -445,6 +492,8 @@ function make(records) {
       letter(!moving && !busy, cx, cy);
       renderer.render(world, camera);
       canvas.style.opacity = 1;
+      // The plain sleeves go once the drawing covers them.
+      if (fresh) { fresh = false; const visit = shown; setTimeout(() => { if (shown === visit && scene) root.classList.add("is-drawn"); }, 260); }
       if (moving) raf = requestAnimationFrame(frame);
     }
     // Once the sleeve in hand is still, its words are set by the page itself, which no picture can match.
@@ -479,14 +528,17 @@ function make(records) {
     canvas.addEventListener("webglcontextlost", () => {
       scene = making = null;
       shut();
-      if (shown) { root.classList.replace("is-deep", "is-flat"); layout(); }
+      root.classList.remove("is-drawn");
+      if (shown) dress();
     });
     let leaving = 0;
-    function open() {
+    // settled: in the places of the plain sleeves, without coming in.
+    function open(settled) {
       clearTimeout(leaving);
-      born = 0; sheetOf = -1;
-      for (const thing of things) Object.assign(thing, { x: null, out: 0, flight: null });
+      born = settled ? -1e4 : 0; sheetOf = -1; fresh = true;
+      things.forEach((thing, i) => Object.assign(thing, { x: null, out: settled && i === selected ? 1 : 0, flight: null }));
       document.body.append(canvas, type);
+      wake();
     }
     // Drawing stops, and the large picture is given back; what was made stays.
     function shut() {

@@ -24,7 +24,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=35").then(function (module) {
+      loading = import("./manuscript.js?v=36").then(function (module) {
         return module.createManuscript(leave);
       });
       loading.catch(function () {
@@ -100,9 +100,10 @@
     seal.setAttribute("aria-busy", "true");
     if (label) label.textContent = "Opening…";
     announce("Opening the manuscript.");
+    window.clearTimeout(leftTimer);
     try {
+      if (!instant) await painted(); // The seal answers before the work begins.
       const ready = await load();
-      ready.near();
       await ready.ready();
       if (id !== request) return;
       manuscript = ready;
@@ -113,22 +114,37 @@
     const entry = window.history.state;
     const y = (instant && entry && entry.sheetY) || 0; // Back from a link: the same place.
     setUrl(true);
-    restSeal();
     if (instant || calm.matches) {
       opened(y);
       return;
     }
     state = "entering";
-    page.inert = true;
-    body.classList.add("archive-entering");
-    body.dataset.skin = "manuscript";
-    focus(skip);
-    stop = manuscript.unroll(function () {
-      opened(0);
+    // Until the roll moves, the homepage stays as it is and the seal says "Opening…".
+    stop = manuscript.unroll(
+      function () {
+        restSeal();
+        page.inert = true;
+        body.classList.add("archive-entering");
+        body.dataset.skin = "manuscript";
+        focus(skip);
+      },
+      function () {
+        opened(0);
+      },
+    );
+  }
+
+  function painted() {
+    return new Promise(function (resolve) {
+      window.requestAnimationFrame(function () {
+        window.setTimeout(resolve);
+      });
+      window.setTimeout(resolve, 100); // No frames come in a tab out of sight.
     });
   }
 
   function opened(y) {
+    restSeal();
     settle("open");
     body.dataset.skin = "manuscript";
     manuscript.show();
@@ -199,10 +215,21 @@
   }
 
   // ── Events ──
-  function near() {
-    load().then((ready) => ready.near()).catch(function () {});
+  let leftTimer = 0;
+  function near(event) {
+    const touching = event.type !== "focus";
+    window.clearTimeout(leftTimer);
+    load().then((ready) => state === "standard" && ready.near(touching)).catch(function () {});
+  }
+  // A finger leaves just before its click, so this waits a little.
+  function away() {
+    window.clearTimeout(leftTimer);
+    leftTimer = window.setTimeout(function () {
+      if (loading && state === "standard") loading.then((ready) => state === "standard" && ready.away()).catch(function () {});
+    }, 1500);
   }
   seal.addEventListener("pointerenter", near);
+  seal.addEventListener("pointerleave", away);
   seal.addEventListener("focus", near);
   seal.addEventListener("click", function () {
     enter(false);
@@ -224,6 +251,7 @@
       if (entryIsOurs()) window.history.back();
       else setUrl(false);
       announce("Opening cancelled.");
+      away();
     }
   });
   window.addEventListener("popstate", function () {
@@ -234,6 +262,7 @@
       ++request;
       state = "standard";
       restSeal();
+      away();
     } else releaseScroll();
   });
   // A phone changes the height by itself, when its address bar slides away.

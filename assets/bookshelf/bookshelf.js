@@ -3,7 +3,8 @@
 import * as THREE from "./three.js?v=2";
 import { RoundedBoxGeometry, RoomEnvironment } from "./three.js?v=2";
 
-// One entry per paper; the bookends move apart as the row grows. A new entry also needs a new shelf.webp.
+// One entry per paper; the bookends move apart as the row grows. A new entry also needs new pictures, shelf.webp and shelf-narrow.webp.
+const PATIENCE = 3000; // Milliseconds of work. A machine that needs more keeps the picture.
 const BOOKS = [{
   title: "Localizing Transfer Between Memorization Tasks",
   by: "Yimiao Yu & Florentin Guth",
@@ -18,33 +19,35 @@ const BOOKS = [{
     ["GitHub", "https://github.com/feima3333/transfer-between-memorization-tasks"],
   ],
 }];
-// container: an empty block element with a height.
+// container: a block element with a height, and in it .bookshelf__still, a picture of the shelf that links to the paper.
+// The picture stands there from the start; the drawing takes its place, unless it cannot be made here.
 // rest() resolves when there is time for the next piece of work, so the shelf can be made while something else moves.
-// Resolves to { show, hide, destroy }. Without a graphics card for WebGL 2 it is a drawing that links to the PDF.
+// Resolves to { show, hide, destroy }, or to null where the picture stays. show(true) also takes down the first book,
+// and show() says whether there is a drawing to see.
 export async function createBookshelf(container, { rest = () => Promise.resolve() } = {}) {
   const shelf = document.createElement("div"), layer = document.createElement("div");
-  container.classList.add("bookshelf");
-  container.replaceChildren(shelf);
   const still = () => {
-    layer.remove();
-    const link = document.createElement("a"), image = document.createElement("img");
-    link.className = "bookshelf__still";
-    link.href = BOOKS[0].links[1][1]; link.target = "_blank"; link.rel = "noopener";
-    image.src = new URL("./shelf.webp", import.meta.url).href;
-    image.alt = `A book on a shelf. Read ${BOOKS[0].title} (PDF)`;
-    link.append(image);
-    container.replaceChildren(link);
+    layer.remove(); shelf.remove();
+    container.classList.remove("is-drawn");
   };
+  let worked = 0, since = performance.now();
+  const pause = async () => {
+    worked += performance.now() - since;
+    if (worked > PATIENCE) throw new Error("This machine would be slow with it.");
+    await rest();
+    since = performance.now();
+  };
+  container.append(shelf);
   try {
-    return await build(shelf, layer, still, rest);
+    return await build(container, shelf, layer, still, pause);
   } catch (error) {
-    console.warn("Bookshelf shown as a picture:", error);
+    console.info("The bookshelf stays a picture.", error);
     still();
-    return { show() {}, hide() {}, destroy() { container.replaceChildren(); } };
+    return null;
   }
 }
 
-async function build(shelf, layer, still, rest) {
+async function build(container, shelf, layer, still, rest) {
   shelf.className = "bookshelf__shelf";
   // What the keyboard reaches: one button for each book. The mouse picks in the drawing itself.
   const spines = BOOKS.map((b) => {
@@ -92,6 +95,7 @@ async function build(shelf, layer, still, rest) {
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     scene.environmentIntensity = 0.5;
   }
+  renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
   await rest();
   const key = new THREE.DirectionalLight(0xffecd0, 2.5);
   key.position.set(-1.7, 2.9, 5.4);
@@ -787,7 +791,7 @@ async function build(shelf, layer, still, rest) {
   }
   listen(window, "resize", resize);
   listen(window, "scroll", wake, { passive: true, capture: true });
-  canvas.addEventListener("webglcontextlost", () => { api.hide(); api.destroy(); still(); });
+  canvas.addEventListener("webglcontextlost", () => { api.hide(); api.destroy(); still(); lost = true; });
 
   // Pictures and shaders go to the graphics card in pieces, before the first drawing asks for all of them.
   {
@@ -810,10 +814,22 @@ async function build(shelf, layer, still, rest) {
     await rest();
   }
 
+  let lost = false;
   const api = {
     // Call when the page around the shelf is in place, and again when it goes.
-    show() { shown = true; layer.classList.add("is-shown"); resize(); if (all.length === 1) warm(all[0]); },
-    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); letter(); bar(); all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); },
+    show(open) {
+      if (lost) return false;
+      const picture = container.querySelector(".bookshelf__still"), held = document.activeElement === picture;
+      shown = true; resize();
+      step(0.001); // Drawn once before it is seen.
+      layer.classList.add("is-shown");
+      container.classList.add("is-drawn");
+      if (held) spines[0].focus({ preventScroll: true });
+      if (open) take(all[0]);
+      else if (all.length === 1) warm(all[0]);
+      return true;
+    },
+    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); letter(); bar(); all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
     destroy() { shown = false; stops.abort(); layer.remove(); renderer.dispose(); },
   };
   return api;
