@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild, flatten } from "./gramophone-colour.js?v=55";
+import { gild, flatten } from "./gramophone-colour.js?v=59";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=55"><img src="assets/bookshelf/shelf.webp?v=55" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=59"><img src="assets/bookshelf/shelf.webp?v=59" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -188,15 +188,6 @@ function createRoll(backside) {
       light.addColorStop(at, colour);
     c.fillStyle = light;
     c.fillRect(0, 0, width, r * 2);
-    // The outer edge of the sheet comes round once a turn.
-    const turn = Math.PI * 2, edge = (((-y * 0.9) / r) % turn + turn) % turn;
-    if (edge > 0.25 && edge < 2.9) {
-      const at = r - r * Math.cos(edge);
-      c.fillStyle = "#2a160855";
-      c.fillRect(0, at, width, 1.4);
-      c.fillStyle = "#fff6e055";
-      c.fillRect(0, at - 1.4, width, 1.2);
-    }
     box.style.transform = `translateY(${y - radius * 0.12}px)`;
     return r;
   }
@@ -266,7 +257,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=55"))
+      .then(() => import("../bookshelf/bookshelf.js?v=59"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);

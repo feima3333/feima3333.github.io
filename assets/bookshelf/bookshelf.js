@@ -957,6 +957,7 @@ async function build(container, shelf, layer, still, rest) {
   let down = null;
   for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => {
     down = e.isPrimary ? { x: e.clientX, y: e.clientY, finger: e.pointerType === "touch" && Math.max(e.width, e.height) > 1 } : null; // Lifted, a finger has no size either.
+    if (later && !current) { later = false; anchor(); } // Put back at once and then swiped: held to the screen before the page can move under it.
     const b = LEAN && down && !current && !closing ? pick(e) : null;
     if (b) stir(b);
   });
