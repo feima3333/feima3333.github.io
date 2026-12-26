@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>hz</title>
+<style>body{margin:12px;font:15px -apple-system,sans-serif}canvas{display:block;width:100%;height:120px;margin:6px 0;background:#eee}pre{white-space:pre-wrap}</style>
+<p>How often each way of drawing gets to the screen. It runs by itself; the result is in <code>window.result</code> and below.</p>
+<div id="stage"></div><pre id="out">running</pre>
+<script>
+// Each way draws the same moving bar with WebGL for 3 seconds, and does nothing else.
+const WAYS = ["main-raf", "worker-raf", "worker-timer", "worker-channel"], q = new URLSearchParams(location.search), LOAD = +(q.get("load") || 40), out = document.getElementById("out");
+const engine = `
+function make(canvas, load) {
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: false }); if (!gl) return null;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }, p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, "#version 300 es\\nout vec2 q;void main(){q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(q*2.-1.,0,1);}"));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "#version 300 es\\nprecision highp float;in vec2 q;out vec4 o;uniform float x;uniform int n;void main(){float s=0.;for(int i=0;i<n;i++)s+=sin(q.x*float(i)+q.y);float b=step(abs(q.x-x),.02);o=vec4(b,b*.2,s*1e-6,1);}"));
+  gl.linkProgram(p); gl.useProgram(p); const X = gl.getUniformLocation(p, "x"); gl.uniform1i(gl.getUniformLocation(p, "n"), load);
+  return (t) => { gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform1f(X, (t / 1000) % 1); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); };
+}
+function run(canvas, way, load, done) {
+  const draw = make(canvas, load); if (!draw) return done({ error: "no webgl2 here" });
+  const times = [], from = performance.now(); let next = from; const ch = new MessageChannel();
+  const again = () => { if (way.endsWith("raf")) requestAnimationFrame(tick); else if (way.endsWith("timer")) { next = Math.max(next + 1000 / 120, performance.now()); setTimeout(tick, next - performance.now()); } else ch.port2.postMessage(0); };
+  const tick = () => { const now = performance.now(); if (way.endsWith("channel")) { if (now < next) return again(); next = Math.max(next + 1000 / 120, now); } draw(now - from); times.push(now); if (now - from < 3000) again(); else done({ times }); };
+  ch.port1.onmessage = tick; if (way.startsWith("worker") && way.endsWith("raf") && !self.requestAnimationFrame) return done({ error: "no rAF in workers" }); again();
+}`;
+const sum = ({ times, error }) => { if (error) return { error }; const d = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b), at = (k) => +d[Math.floor(k * (d.length - 1))].toFixed(1); return { perSecond: +((times.length - 1) / (times.at(-1) - times[0]) * 1000).toFixed(1), median: at(0.5), p95: at(0.95), longest: at(1) }; };
+// busy=1 : the page itself stalls for 60 ms every half second, as a tap does.
+if (q.get("busy")) setInterval(() => { const t = performance.now(); while (performance.now() - t < 60); }, 500);
+(async () => {
+  const result = { ua: navigator.userAgent, dpr: devicePixelRatio, load: LOAD, busy: !!q.get("busy") };
+  const only = q.get("way");
+  for (const way of WAYS.filter((w) => !only || w === only)) {
+    const c = document.createElement("canvas"); document.getElementById("stage").replaceChildren(c); c.width = innerWidth * 2; c.height = 240;
+    result[way] = sum(await new Promise((done) => {
+      try {
+        if (way === "main-raf") return new Function(engine + "return run")()(c, way, LOAD, done);
+        const o = c.transferControlToOffscreen(), w = new Worker(URL.createObjectURL(new Blob([engine + "onmessage=({data:[c,way,load]})=>run(c,way,load,postMessage)"])));
+        w.onmessage = (e) => { done(e.data); w.terminate(); }; w.onerror = (e) => done({ error: e.message }); w.postMessage([o, way, LOAD], [o]);
+      } catch (e) { done({ error: String(e) }); }
+    }));
+    out.textContent = JSON.stringify(result, null, 1);
+    await new Promise((go) => setTimeout(go, 400));
+  }
+  window.result = result; document.title = "done";
+})();
+</script>

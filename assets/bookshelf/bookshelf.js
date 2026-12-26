@@ -5,6 +5,9 @@ import { RoundedBoxGeometry, RoomEnvironment } from "./three.js?v=2";
 
 // One entry per paper; the bookends move apart as the row grows. A new entry also needs new pictures, shelf.webp and shelf-narrow.webp.
 const PATIENCE = 3000; // Milliseconds of work. A machine that needs more keeps the picture.
+// LAB ONLY. ?try=small,s2,s0,noshadow,nostir,gpu  Frames are written to window.shelfLog.
+const TRY = new Set((new URLSearchParams(location.search).get("try") || "").split(","));
+const LOG = (window.shelfLog = []);
 const BOOKS = [{
   title: "Localizing Transfer Between Memorization Tasks",
   by: "Yimiao Yu & Florentin Guth",
@@ -351,6 +354,9 @@ async function build(container, shelf, layer, still, rest) {
   const size = new THREE.Vector2(), target = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
   const light = target(), shape = target(), real = target(), row = target();
   shape.samples = 0;
+  if (TRY.has("s2")) real.samples = 2;
+  if (TRY.has("s0")) real.samples = 0;
+  const moving = target(); moving.samples = real.samples;
   if (LEAN) light.samples = 0;
   // The pencil strokes of the shelf without the book, and with it: hatching and outlines, how strong they are and
   // nothing else.
@@ -491,8 +497,17 @@ async function build(container, shelf, layer, still, rest) {
       wall.visible = true; wall.material.opacity = 0.16 * pencil.uniforms.away.value;
       furniture.traverse((o) => { o.castShadow = false; });
       renderer.shadowMap.needsUpdate = true;
-      real.viewport.set(0, 0, Math.round(real.width * fine), Math.round(real.height * fine));
-      pass(real);
+      if (TRY.has("noshadow") && taken.p < 0.55 && taken.p > 0.02) renderer.shadowMap.needsUpdate = false;
+      if (TRY.has("small") && fine < 1) {
+        const w = Math.round(real.width * fine), h = Math.round(real.height * fine);
+        if (moving.width !== w || moving.height !== h) moving.setSize(w, h);
+        pencil.uniforms.fine.value = 1; pencil.uniforms.real.value = moving.texture;
+        pass(moving);
+      } else {
+        pencil.uniforms.real.value = real.texture;
+        real.viewport.set(0, 0, Math.round(real.width * fine), Math.round(real.height * fine));
+        pass(real);
+      }
       furniture.traverse((o) => { o.castShadow = true; });
       wall.material.opacity = drawn;
       others.forEach((o) => { o.root.visible = true; });
@@ -779,6 +794,7 @@ async function build(container, shelf, layer, still, rest) {
   let later = false;
   function take(b, touched = false) {
     if (current || closing) return;
+    LOG.push({ t: performance.now(), tap: true });
     current = b; b.over = false; b.goal = 1; setsOff = true;
     fill(b.data); bar();
     later = touched;
@@ -792,6 +808,7 @@ async function build(container, shelf, layer, still, rest) {
   }
   function putBack() {
     if (!current) return;
+    LOG.push({ t: performance.now(), putBack: true });
     current.goal = 0; closing = current; current = null;
     placeLinks(); bar();
     if (!LEAN || layer.classList.contains("by-key")) layer.focus({ preventScroll: true }); // Its button is still asleep.
@@ -863,6 +880,7 @@ async function build(container, shelf, layer, still, rest) {
   // finger is still down, with pictures that nobody sees.
   let stirring = 0;
   function stir(b) {
+    if (TRY.has("nostir")) return;
     cancelAnimationFrame(stirring);
     let left = 15;
     const turn = () => {
@@ -987,6 +1005,7 @@ async function build(container, shelf, layer, still, rest) {
   // ── loop: runs only while something moves ────────────────────────────────
   let raf = 0, last = 0, shown = false, raced = false, ready = 0, slow = 0;
   function step(dt) {
+    const t0 = performance.now();
     let busy = false;
     all.forEach((b) => { if (b.step(dt)) busy = true; });
     if (closing?.p === 0) landed();
@@ -995,12 +1014,22 @@ async function build(container, shelf, layer, still, rest) {
     if (Math.abs(wantX - tiltX) + Math.abs(wantY - tiltY) > 2e-3) busy = true;
     if (!readPose) return false;
     anchor();
+    const t1 = performance.now();
     follow();
     all.forEach((b) => { if (b.root.visible) pose(b); });
     placeLinks(); letter();
     pencil.uniforms.slide.value = (screen.h - shelf.getBoundingClientRect().top);
     if (!busy) fine = 1; // At rest it is as fine as it can be.
+    const t2 = performance.now();
     draw();
+    const t3 = performance.now(), entry = { t: t0, p: +(current || closing || { p: 0 }).p.toFixed(3), back: !!closing, books: t1 - t0, place: t2 - t1, draw: t3 - t2, fine: +fine.toFixed(2) };
+    LOG.push(entry); if (LOG.length > 2000) LOG.shift();
+    if (TRY.has("gpu") && (current || closing)) {
+      const gl = renderer.getContext(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), ch = new MessageChannel();
+      gl.flush();
+      ch.port1.onmessage = () => { if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - t0 > 200) { entry.gpu = performance.now() - t2; gl.deleteSync(sync); ch.port1.close(); } else ch.port2.postMessage(0); };
+      ch.port2.postMessage(0);
+    }
     clearTimeout(ready);
     if (later && !busy) ready = setTimeout(() => { if (later && current) { attend(); wake(); } }, 180);
     // The page has come to rest: what the book needs to leave is drawn before anyone asks for it.
