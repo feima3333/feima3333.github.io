@@ -502,6 +502,34 @@ body.archive-entering #archive-skip {
     position: static;
   }
 }
+/* Between a phone and a wide window: still two columns, everything a little smaller. */
+@media (min-width: 641px) and (max-width: 880px) {
+  .ms-hero {
+    grid-template-columns: clamp(196px, 30vw, 256px) minmax(0, 1fr);
+    gap: clamp(32px, 5.5vw, 52px);
+    align-items: start;
+    padding: 48px 0 44px;
+  }
+  .ms-face {
+    width: 150px;
+    height: 171px;
+    margin: -12px auto 4px;
+  }
+  #manuscript .ms-question {
+    font-size: clamp(28px, 4.3vw, 36px);
+  }
+  .ms-ask {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .ms-music {
+    justify-self: end;
+  }
+  #manuscript .gramophone__art {
+    width: 104px;
+    height: 152px;
+  }
+}
 @media (max-width: 745px) {
   .skin-seal__label {
     display: none;
@@ -536,16 +564,22 @@ body.archive-entering #archive-skip {
     height: 128px;
   }
   .ms-hero header {
-    display: grid;
-    grid-template-columns: 112px 1fr;
-    column-gap: 16px;
-    align-items: center;
+    text-align: center;
   }
   .ms-face {
-    grid-row: 1 / 4;
-    width: 112px;
-    height: 132px;
-    margin: 0;
+    width: 138px;
+    height: 157px;
+    margin: 0 auto 2px;
+  }
+  #manuscript .ms-sign {
+    max-width: 236px;
+    margin-inline: auto;
+  }
+  #manuscript .ms-place {
+    margin-top: 16px;
+  }
+  #manuscript .ms-links {
+    justify-content: center;
   }
   .ms-shelf {
     min-height: 360px;
