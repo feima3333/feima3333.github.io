@@ -801,6 +801,7 @@ async function build(container, shelf, layer, still, rest) {
   }
   function attend() {
     later = false;
+    if (!current) return; // On its way back already.
     hush(true);
     back.focus({ preventScroll: true });
   }
@@ -810,13 +811,12 @@ async function build(container, shelf, layer, still, rest) {
     begun = performance.now(); late = 0;
     placeLinks(); bar();
     if (!LEAN || layer.classList.contains("by-key")) layer.focus({ preventScroll: true }); // Its button is still asleep.
-    later = false;
-    wake();
+    wake(); // If the page was still to be put to sleep, it stays awake, and the layer where it is.
   }
   function landed() {
     const button = spines[all.indexOf(closing)];
     const wakePage = () => {
-      settling = null; bar(); hush(false);
+      settling = null; later = false; bar(); hush(false);
       button.focus({ preventScroll: true });
       if (all.length === 1) warm(all[0]);
     };
@@ -1025,7 +1025,11 @@ async function build(container, shelf, layer, still, rest) {
     if (!busy) fine = 1; // At rest it is as fine as it can be.
     draw();
     clearTimeout(ready);
-    if (later && !busy) ready = setTimeout(() => { if (later && current) { attend(); anchor(); keepSoon(current); } }, 180);
+    if (LEAN && current && !busy) ready = setTimeout(() => {
+      if (!current || raf) return;
+      if (later) { attend(); anchor(); }
+      keepSoon(current); // Turned while it was open, the phone needs its strokes again too.
+    }, 180);
     // The page has come to rest: what the book needs to leave is drawn before anyone asks for it.
     else if (!busy && all.length === 1) ready = setTimeout(() => {
       const { top, bottom } = shelf.getBoundingClientRect(), [b] = all;
