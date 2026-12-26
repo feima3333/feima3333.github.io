@@ -232,7 +232,7 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=41");
+  const drawer = () => import("../sleeves/sleeves.js?v=42");
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
     button.addEventListener(type, () => drawer().then((m) => m.prepare(records)).catch(() => {}), { once: true });
@@ -281,8 +281,13 @@
     button.style.setProperty("--label", label);
     window.clearTimeout(changing);
     changing = window.setTimeout(land, 4000);
-    if (!audio) create();
-    audio.muted = true; // It starts within the click, or a phone would not let it play.
+    // Each choice has a player of its own: on an iPhone a used one can end a new record at once.
+    const old = audio;
+    create();
+    if (!old) return;
+    old.pause();
+    old.removeAttribute("src");
+    old.load();
   }
   function land() {
     if (!("changing" in button.dataset)) return;
@@ -290,12 +295,8 @@
     delete button.dataset.changing;
     changing = window.setTimeout(function () {
       changing = 0;
-      if (!audio) return;
-      if (audio.currentTime) audio.currentTime = 0;
-      audio.muted = false;
-      // Should the browser have stopped it on the way, it starts again.
-      const state = button.dataset.state;
-      if (audio.paused && (state === "loading" || state === "playing")) play();
+      mark();
+      if (audio && button.dataset.state === "loading") play(); // Unless it was paused on the way.
     }, 480);
   }
 
@@ -455,6 +456,7 @@
     parts.toggle.addEventListener("click", toggle);
     parts.seek.addEventListener("input", function () {
       if (audio) audio.currentTime = Number(parts.seek.value);
+      if (begun) begun = 1; // Its end may now be near.
       progress();
     });
     player.querySelector(".player__close").addEventListener("click", close);
@@ -486,35 +488,61 @@
     if (!turning && file() !== loaded) location.reload();
   });
 
+  let begun = 0; // When this record was first heard.
+  let tries = 0;
   function create() {
+    begun = 0;
+    tries = 0;
     audio = new Audio();
     audio.preload = "none";
     audio.src = track.src;
-    audio.addEventListener("playing", function () {
+    const mine = audio;
+    const on = (type, act) => mine.addEventListener(type, () => mine === audio && act());
+    on("playing", function () {
+      if (changing) return;
+      begun = begun || performance.now();
       if (button.dataset.state === "loading") show("playing");
     });
-    audio.addEventListener("waiting", function () {
+    on("waiting", function () {
       if (button.dataset.state === "playing") show("loading");
     });
     // The next record follows; after the last one the first is back on, at rest.
-    audio.addEventListener("ended", function () {
+    // An iPhone can say "ended" as a record goes on, before it knows its length: that is not
+    // the end. The record stays on, and is started again if it has stopped.
+    on("ended", function () {
+      if (changing) return;
+      const early = !begun || performance.now() - begun < 3000;
+      if (early || !(mine.duration > 0) || mine.currentTime + 1 < mine.duration) {
+        const state = button.dataset.state;
+        if ((state !== "loading" && state !== "playing") || (!mine.ended && !mine.paused)) return;
+        if (tries++ > 2) return show("paused");
+        show("loading");
+        window.setTimeout(function () {
+          if (mine === audio && !changing && button.dataset.state === "loading") play();
+        }, 300);
+        return;
+      }
       const next = records[records.indexOf(track) + 1];
       put(next || records[0]);
       if (next) play();
       else show("idle");
     });
     // Headphones unplugged, a phone call, or the system media keys.
-    audio.addEventListener("pause", function () {
+    on("pause", function () {
       if (!audio.ended && !changing && button.dataset.state === "playing") show("paused");
     });
-    audio.addEventListener("play", function () {
+    on("play", function () {
       if (button.dataset.state === "paused") show("loading");
     });
-    audio.addEventListener("timeupdate", progress);
-    audio.addEventListener("durationchange", progress);
-    audio.addEventListener("error", fail);
+    on("timeupdate", function () {
+      // Safari does not always say "playing" again after a wait.
+      if (button.dataset.state === "loading" && !audio.paused && !audio.seeking && audio.readyState > 2) show("playing");
+      progress();
+    });
+    on("durationchange", progress);
+    on("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=41").then(function () {
+    import("./page-turn.js?v=42").then(function () {
       turning = true;
     }, function () {});
   }
@@ -527,6 +555,8 @@
 
   function put(record) {
     track = record;
+    begun = 0;
+    tries = 0;
     if (audio) audio.src = track.src;
     mark();
   }
@@ -557,13 +587,18 @@
     current.volume = VOLUME;
     show("loading");
     // Clicked again before the fade had ended: the music never stopped.
-    if (!current.paused && current.readyState > 2) show("playing");
+    if (!changing && !current.paused && current.readyState > 2) show("playing");
     const started = current.play();
     if (started)
       started.catch(function (error) {
         // A quick second click rejects play() with AbortError: not a failure.
-        if (current === audio && error.name !== "AbortError") fail();
+        if (current !== audio || error.name === "AbortError") return;
+        // The browser wants another click: the record stays on, at rest.
+        if (error.name === "NotAllowedError") show("paused");
+        else fail();
       });
+    // While the record is on its way, the click only earns the right to play; land() starts it.
+    if (changing) current.pause();
     if ("mediaSession" in navigator && window.MediaMetadata)
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,

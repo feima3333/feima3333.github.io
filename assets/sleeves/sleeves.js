@@ -158,6 +158,7 @@ function make(records) {
   listen(root, "pointermove", (event) => {
     root.classList.remove("by-key");
     if (event.pointerType === "touch") {
+      if (!swipe) return; // It came down before they were here.
       const gone = event.clientX - swipe.x;
       if (Math.abs(gone) < 34) return;
       swipe = { x: event.clientX, moved: true };
