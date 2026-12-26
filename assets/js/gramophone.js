@@ -290,7 +290,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=16").then(function () {
+    import("./page-turn.js?v=17").then(function () {
       turning = true;
     }, function () {});
   }
@@ -373,21 +373,9 @@
   }
   button.addEventListener("click", toggle);
 
-  // The archive has a sound of its own: make room for it.
-  new MutationObserver(function () {
-    const skin = document.body.dataset.skin;
-    if (
-      document.body.classList.contains("archive-entering") ||
-      (skin && skin !== "standard")
-    ) {
-      open = asked = false;
-      unshelve();
-      stop(300);
-      follow();
-    }
-  }).observe(document.body, {
-    attributes: true,
-    attributeFilter: ["class", "data-skin"],
+  // The war horn asks for silence.
+  document.addEventListener("horn", function () {
+    stop(300);
   });
   window.addEventListener("pagehide", function () {
     stop(0);

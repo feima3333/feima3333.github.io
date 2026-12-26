@@ -409,7 +409,7 @@ button:focus-visible {
   text-wrap: balance;
 }
 
-/* Opening the archive moves focus to this non-interactive heading. */
+/* A link to #about moves focus to this non-interactive heading. */
 .profile__question:focus-visible {
   outline: none;
   box-shadow: -2px 0 var(--accent);

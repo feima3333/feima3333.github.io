@@ -1,0 +1,297 @@
+// The manuscript: the homepage set again on vellum, with pencil and script.
+// Its text is read from the homepage, so an edit to index.html also changes it.
+// A roll travels down the screen and leaves the new page behind; closing rolls it up again.
+import { createHorn } from "./horn.js?v=17";
+
+const ART = "assets/img/manuscript/";
+const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
+
+const $ = (selector, from = document) => from.querySelector(selector);
+const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const smooth = (x) => x * x * (3 - 2 * x);
+
+// ── The page ──
+function write(home) {
+  const html = (selector, from = home) => $(selector, from)?.innerHTML.trim() || "";
+  const links = (selector, from = home) => $$(selector + " a", from).map((a) => a.outerHTML).join("");
+  const mark = $("[data-skin-toggle] .skin-seal__mark").outerHTML;
+
+  const paper = (item) => `
+    <article class="ms-paper">
+      <div>
+        <p class="ms-meta">${html(".paper__meta", item)}</p>
+        <h3 class="ms-title">${html(".paper__title", item)}</h3>
+        <p class="ms-authors">${html(".paper__authors", item)}</p>
+        <p>${html(".paper__summary", item)}</p>
+        <p class="ms-links">${links(".paper__links", item)}</p>
+      </div>
+      ${$("template[data-archive-figure]", item)?.innerHTML || ""}
+    </article>`;
+  const column = (section) => `
+    <div>
+      <h2 class="ms-label">${html(".duo__title", section)}</h2>
+      <ul>${$$("li", section).map((li) => `<li>${li.innerHTML}</li>`).join("")}</ul>
+    </div>`;
+
+  const sheet = document.createElement("div");
+  sheet.id = "manuscript";
+  sheet.tabIndex = -1;
+  sheet.setAttribute("role", "region");
+  sheet.setAttribute("aria-label", "Manuscript view");
+  sheet.hidden = true;
+  sheet.innerHTML = `<div class="ms-page">
+    <nav class="ms-nav ms-wrap" aria-label="Primary">
+      <a class="ms-brand" href="#manuscript">${html(".nav__brand", document)}</a>
+      <div>
+        <a href="#manuscript">About</a>
+        <a href="#ms-publications">Publications</a>
+        ${$$(".profile__contact a", home).filter((a) => a.textContent === "CV").map((a) => a.outerHTML).join("")}
+        <button type="button" data-roll-up>Roll up</button>
+      </div>
+    </nav>
+    <div class="ms-garland" role="img" aria-label="Roman marble relief of garlands"></div>
+    <div class="ms-wrap">
+      <section class="ms-hero">
+        <header>
+          <div class="ms-sketch"><img src="${ART}portrait.webp" width="760" height="1030" alt="Drawing of Yimiao Yu"></div>
+          <h1 class="ms-sign"><span class="sr-only">${html(".profile__plain")}</span>${$(".mark--script", home).outerHTML}</h1>
+          <p class="ms-place">${html(".profile__affiliation")}</p>
+          <p class="ms-links">${links(".profile__contact")}</p>
+        </header>
+        <div>
+          <p class="ms-label">${html(".profile__eyebrow")}</p>
+          <h2 class="ms-question">${html(".profile__question")}</h2>
+          <p class="ms-lead">${html(".profile__bio > .prose")}</p>
+          <div class="ms-horn"></div>
+        </div>
+      </section>
+      <section id="ms-publications">
+        <h2 class="ms-head">Publications</h2>
+        ${$$(".paper", home).map(paper).join("")}
+      </section>
+      <section class="ms-about">
+        <div><h2 class="ms-label">${html(".background__bio .duo__title")}</h2><p>${html(".background__bio p")}</p></div>
+        ${$$(".duo > section", home).map(column).join("")}
+      </section>
+      <footer class="ms-foot">
+        <div class="footer__pair">
+          <button type="button" class="skin-seal" data-roll-up aria-label="Roll up the manuscript">${mark}<span class="skin-seal__label">Roll up</span></button>
+        </div>
+        <p class="ms-motto">${html(".footer__motto", document)}</p>
+        <div class="ms-end">
+          <span>${html(".footer__name", document)}</span>
+          <span>${html(".footer__copy", document)}</span>
+          <span>${links(".footer__links", document)}</span>
+        </div>
+      </footer>
+    </div>
+  </div>`;
+  // The papers are on this page already.
+  $$('.ms-paper a[href="publications.html"]', sheet).forEach((a) => a.remove());
+  return sheet;
+}
+
+// ── The roll ──
+// One image, drawn a line at a time around a cylinder.
+function createRoll(backside) {
+  const box = document.createElement("div");
+  box.id = "archive-roll";
+  box.hidden = true;
+  box.setAttribute("aria-hidden", "true");
+  box.innerHTML = '<canvas></canvas><span class="wax"><i></i><i></i></span>';
+  const canvas = $("canvas", box), wax = $(".wax", box), pieces = $$("i", wax);
+  const c = canvas.getContext("2d");
+  const LENGTH = 900; // The texture repeats after this many pixels of vellum.
+  let radius = 0, width = 0, height = 0, scale = 1, skin = null;
+
+  function measure() {
+    width = innerWidth;
+    scale = Math.min(devicePixelRatio || 1, 1.5);
+    radius = width <= 640 ? 46 : 66;
+    height = radius * 2 + 70;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    skin = document.createElement("canvas");
+    skin.width = width;
+    skin.height = LENGTH;
+    const across = Math.max(1600, width);
+    if (backside.naturalWidth) skin.getContext("2d").drawImage(backside, (width - across) / 2, 0, across, LENGTH);
+  }
+
+  // y: the line where the sheet leaves the roll. left: how much is still on it, 0 to 1.
+  function draw(y, left) {
+    const r = radius * (0.62 + 0.38 * left);
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.clearRect(0, 0, width, height);
+    const shadow = c.createLinearGradient(0, r * 1.5, 0, r * 2 + 62);
+    shadow.addColorStop(0, "#20120655");
+    shadow.addColorStop(0.4, "#20120630");
+    shadow.addColorStop(1, "#20120600");
+    c.fillStyle = shadow;
+    c.fillRect(0, r * 1.5, width, height - r * 1.5);
+    c.fillStyle = "#c9b48c";
+    c.fillRect(0, 0, width, r * 2);
+    for (let i = 0; i < r * 2; i += 1.5) {
+      const a = Math.asin(clamp(1 - i / r, -1, 1)), b = Math.asin(clamp(1 - (i + 1.5) / r, -1, 1));
+      const from = (((y + a * r) % LENGTH) + LENGTH) % LENGTH;
+      const tall = Math.max(0.5, Math.min((a - b) * r, 14, LENGTH - from));
+      c.drawImage(skin, 0, from, width, tall, 0, i, width, Math.min(2, r * 2 - i));
+    }
+    const light = c.createLinearGradient(0, 0, 0, r * 2);
+    for (const [at, colour] of [[0, "#2a160880"], [0.07, "#2a160838"], [0.24, "#fff6e030"], [0.4, "#fff6e00c"], [0.6, "#2a160826"], [0.85, "#2a160878"], [1, "#1a0c04c0"]])
+      light.addColorStop(at, colour);
+    c.fillStyle = light;
+    c.fillRect(0, 0, width, r * 2);
+    // The outer edge of the sheet comes round once a turn.
+    const turn = Math.PI * 2, edge = (((-y * 0.9) / r) % turn + turn) % turn;
+    if (edge > 0.25 && edge < 2.9) {
+      const at = r - r * Math.cos(edge);
+      c.fillStyle = "#2a160855";
+      c.fillRect(0, at, width, 1.4);
+      c.fillStyle = "#fff6e055";
+      c.fillRect(0, at - 1.4, width, 1.2);
+    }
+    box.style.transform = `translateY(${y - radius * 0.12}px)`;
+    return r;
+  }
+
+  // crack: 0 whole, 1 fallen away.
+  function seal(r, crack) {
+    const fall = crack * crack;
+    wax.style.top = r + "px";
+    wax.style.opacity = 1 - ramp(crack, 0.55, 1);
+    pieces[0].style.transform = `translate(${-70 * crack}px,${150 * fall}px) rotate(${-50 * crack}deg)`;
+    pieces[1].style.transform = `translate(${64 * crack}px,${170 * fall}px) rotate(${62 * crack}deg)`;
+  }
+
+  return { box, measure, draw, seal, get radius() { return radius; } };
+}
+
+// Runs step(ms) every frame. The function it returns jumps to the end.
+function play(length, step, done) {
+  let start = 0, frame = 0, ended = false;
+  function end() {
+    if (ended) return;
+    ended = true;
+    cancelAnimationFrame(frame);
+    done();
+  }
+  function tick(now) {
+    start ||= now;
+    if (now - start >= length) return end();
+    step(now - start);
+    frame = requestAnimationFrame(tick);
+  }
+  step(0);
+  frame = requestAnimationFrame(tick);
+  return end;
+}
+
+export function createManuscript(rollUpAsked) {
+  const root = document.documentElement;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const sheet = write($(".page"));
+  const page = $(".ms-page", sheet);
+  const images = ["vellum", "back", "garland"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
+  images.push($(".ms-sketch img", sheet));
+  const roll = createRoll(images[1]);
+  const horn = createHorn();
+  $(".ms-horn", sheet).append(horn.button);
+  $(".page").after(sheet, roll.box);
+
+  sheet.addEventListener("click", (event) => {
+    if (event.target.closest("[data-roll-up]")) rollUpAsked();
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    event.preventDefault();
+    const place = $(link.hash);
+    const top = place === sheet ? 0 : place.getBoundingClientRect().top + scrollY - 20;
+    scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
+  });
+
+  // There is one gramophone. It moves with the reader, so the music never breaks.
+  const gramophone = $("[data-gramophone]"), caption = $(".gramophone__caption");
+  function carry(to) {
+    if (!gramophone || !caption) return;
+    $(".footer__pair", to).prepend(gramophone);
+    $(".footer__pair", to).after(caption);
+  }
+
+  // The manuscript has one colouring. The saved theme comes back with the homepage.
+  function light(only) {
+    if (!only && window.yyTheme && window.yyTheme.current() === "dark") root.dataset.theme = "dark";
+    else delete root.dataset.theme;
+  }
+  addEventListener("pageshow", (event) => {
+    if (event.persisted && !sheet.hidden) light(true);
+  });
+
+  // While the roll moves, the sheet is a fixed layer over the homepage, cut off at the roll.
+  function lift(y) {
+    sheet.hidden = false;
+    sheet.classList.add("is-moving");
+    page.style.transform = `translateY(${-y}px)`;
+    roll.measure();
+    roll.box.hidden = false;
+  }
+  function lower() {
+    sheet.classList.remove("is-moving");
+    sheet.style.clipPath = page.style.transform = "";
+    roll.box.hidden = true;
+    root.style.removeProperty("--dim");
+  }
+  function place(y, left, dim) {
+    const r = roll.draw(y, left);
+    sheet.style.clipPath = `inset(0 0 ${Math.max(0, innerHeight - y - r * 0.6)}px 0)`;
+    root.style.setProperty("--dim", 0.28 * dim);
+    return r;
+  }
+
+  return {
+    sheet,
+    // A slow or missing image does not hold up the text for long.
+    ready() {
+      const all = Promise.allSettled(images.map((image) => image.decode()));
+      return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
+    },
+    unroll(done) {
+      lift(0);
+      const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
+      return play(DROP + HOLD + FALL, (t) => {
+        const drop = 1 - (1 - ramp(t, 0, DROP)) ** 3;
+        const f = ramp(t, DROP + HOLD, DROP + HOLD + FALL), fall = smooth(f) * 0.55 + f * f * 0.45;
+        const r = place(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
+        roll.seal(r, ramp(t, DROP + 150, DROP + 800));
+      }, done);
+    },
+    rollUp(y, done) {
+      lift(y);
+      roll.seal(0, 1);
+      const from = innerHeight + 40, way = from + roll.radius * 2.6;
+      return play(RISE, (t) => {
+        const f = smooth(t / RISE);
+        place(from - way * f, f, 1 - f);
+      }, done);
+    },
+    show() {
+      lower();
+      sheet.hidden = false;
+      light(true);
+      carry(sheet);
+      horn.ready();
+    },
+    pack() {
+      horn.stop();
+      light(false);
+      carry($(".page"));
+    },
+    hide() {
+      lower();
+      sheet.hidden = true;
+    },
+  };
+}

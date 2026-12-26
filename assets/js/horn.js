@@ -1,5 +1,5 @@
-// The war horn on the first page of the 3D archive. It sounds once per click, never by itself.
-import { ART } from "./horn-art.js?v=16";
+// The war horn in the manuscript. It sounds once per click, never by itself.
+import { ART } from "./horn-art.js?v=17";
 
 const SOUND = "assets/audio/war-horn.mp3"; // Opens with 0.2 s of silence while the horn is raised.
 const VOLUME = 0.75;
@@ -25,7 +25,7 @@ export function createHorn() {
   }
   rest();
 
-  // Fetched when the archive has opened, so the first click answers at once.
+  // Fetched when the manuscript has opened, so the first click answers at once.
   function ready() {
     if (audio) return;
     const sound = audio = new Audio();
@@ -59,11 +59,12 @@ export function createHorn() {
     audio.currentTime = 0;
     audio.volume = VOLUME;
     show("blowing");
+    document.dispatchEvent(new Event("horn")); // The gramophone falls silent.
     const started = audio.play();
     if (started) started.catch(rest);
   });
 
-  // A quick fade, on a second click and on leaving the archive.
+  // A quick fade, on a second click and on leaving the manuscript.
   function stop() {
     if (!audio || audio.paused) return;
     clearInterval(fade);

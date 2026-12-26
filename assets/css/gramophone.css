@@ -509,13 +509,9 @@
 }
 
 /* ── Where it does not belong ── */
-body[data-skin="scroll"] .gramophone,
-body[data-skin="scroll-3d"] .gramophone,
-body.archive-entering .gramophone,
-body[data-skin="scroll"] .gramophone__caption,
-body[data-skin="scroll-3d"] .gramophone__caption,
-body.archive-entering .gramophone__caption {
-  visibility: hidden;
+/* In the margin it would stand on the roll. On a phone it is in the footer. */
+@media (min-width: 641px) {
+  body.archive-entering :is(.gramophone, .gramophone__caption, .records--card) { visibility: hidden; }
 }
 @media print {
   .footer__pair .skin-seal { margin: 0 0 10px; }

@@ -47,7 +47,7 @@ async function load(name) {
   };
 }
 
-// The homepage brings the seal and the archive view with it.
+// The homepage brings the seal and the manuscript with it.
 function settle(view) {
   const page = view.page;
   delete view.page;
@@ -122,7 +122,7 @@ document.addEventListener("click", function (event) {
   go(new URL(link.href), false);
 });
 
-// Before the archive's own listener, which needs the homepage in place.
+// Before the listener in skin-switch.js, which needs the homepage in place.
 addEventListener("popstate", function () {
   const name = nameOf(location.href);
   if (!name) return;
