@@ -621,7 +621,8 @@ async function build(container, shelf, layer, still, rest) {
       for (let i = 0; i <= SEG; i++) {
         const s = i / SEG;
         // The free edge leads and the gutter follows; at rest each leaf rises out of the gutter.
-        const c = clamp(t * 1.55 - 0.55 * (1 - s)), a = PI * c * c * (3 - 2 * c);
+        // It turns only as far as the cover has: ahead of it, the cover would come through the paper.
+        const c = clamp(t * 1.55 - 0.55 * (1 - s)), a = PI * open * c * c * (3 - 2 * c);
         const rest = open * (0.75 * Math.exp(-s * 11) - 0.055 * (1 - Math.exp(-s * 11)));
         const angle = a + rest * Math.cos(PI * t);
         for (const j of [i, i + SEG + 1]) p.setXYZ(j, x, p.getY(j), Math.max(z, T / 2 - 0.004));
