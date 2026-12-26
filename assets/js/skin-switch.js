@@ -301,6 +301,10 @@
     near.observe(seal);
   }
 
+  // LAB ONLY.
+  const prime = new URLSearchParams(window.location.search).get("prime");
+  if (prime && hover.matches && !urlIsOpen()) window.setTimeout(function () { load().then(function (m) { if (state === "standard") m.prime(prime); }); }, 1200);
+
   if (urlIsOpen()) {
     // Coming back from another page returns to the text without a second opening.
     const visit = performance.getEntriesByType("navigation")[0];

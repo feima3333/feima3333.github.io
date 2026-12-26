@@ -144,7 +144,7 @@ function createRoll(backside) {
   box.setAttribute("aria-hidden", "true");
   box.innerHTML = '<canvas></canvas><span class="wax"><i></i><i></i></span>';
   const canvas = $("canvas", box), wax = $(".wax", box), pieces = $$("i", wax);
-  const c = canvas.getContext("2d");
+  const c = canvas.getContext("2d", { willReadFrequently: OFF.has("rollgpu") }); // rollgpu: the roll is drawn by the processor
   const LENGTH = 900; // The texture repeats after this many pixels of vellum.
   let radius = 0, width = 0, height = 0, scale = 1, skin = null;
 
@@ -167,6 +167,7 @@ function createRoll(backside) {
   // y: the line where the sheet leaves the roll. left: how much is still on it, 0 to 1.
   function draw(y, left) {
     const r = radius * (0.62 + 0.38 * left);
+    if (OFF.has("roll")) return r;
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.clearRect(0, 0, width, height);
     const shadow = c.createLinearGradient(0, r * 1.5, 0, r * 2 + 62);
@@ -238,6 +239,37 @@ function play(length, step, done, begin) {
   }
   frame = requestAnimationFrame(tick);
   return end;
+}
+
+// LAB ONLY. ?off=a,b takes ways of drawing away one by one; ?prime=whole|parts draws the sheet unseen while the homepage is idle.
+const OFF = new Set((new URLSearchParams(location.search).get("off") || "").split(","));
+const WAYS = {
+  blend: ".ms-face{mix-blend-mode:normal!important}",
+  mask: ".ms-face{-webkit-mask-image:none!important;mask-image:none!important}",
+  face: ".ms-face{visibility:hidden}",
+  sepia: ".ms-garland{filter:none!important}",
+  boxshadow: "#manuscript *{box-shadow:none!important}",
+  garland: ".ms-garland{visibility:hidden}",
+  waxshadow: "#archive-roll .wax{filter:none!important}",
+  waxclip: "#archive-roll .wax i{clip-path:none!important}",
+  wax: "#archive-roll .wax{display:none}",
+  edge: ".ms-page::before{display:none}",
+  vellum: ".ms-page{background-image:none!important}",
+  sign: ".ms-sign svg{visibility:hidden}",
+  gramophone: ".ms-music{visibility:hidden}",
+  gramofilter: ".ms-music [filter]{filter:none!important}",
+  figure: ".ms-figure{display:none}",
+  shelf: ".ms-shelf{visibility:hidden}",
+  shelfclip: ".bookshelf__still picture+picture{display:none}",
+  text: "#manuscript :is(h1,h2,h3,p,a,button,span,li){color:transparent!important}",
+  dim: ".ms-dim{display:none!important}",
+  layers: "#manuscript.is-moving,#manuscript.is-moving .ms-page,.ms-dim,#archive-roll,#archive-roll .wax i{will-change:auto!important}",
+};
+if (OFF.has("all")) for (const way in WAYS) if (way !== "layers") OFF.add(way);
+{
+  const rules = document.createElement("style");
+  rules.textContent = Object.keys(WAYS).filter((way) => OFF.has(way)).map((way) => WAYS[way]).join("\n");
+  document.head.append(rules);
 }
 
 export function createManuscript(rollUpAsked) {
@@ -373,9 +405,9 @@ export function createManuscript(rollUpAsked) {
   }
   // Almost clear and out of reach, everything is drawn once before it is needed: while the pointer
   // is on the seal, or else after the click.
-  let sketched = "", wanted = false;
+  let sketched = "", wanted = false, unprime = () => {};
   function faint(on) {
-    sheet.style.opacity = roll.box.style.opacity = on ? 0.01 : "";
+    sheet.style.opacity = roll.box.style.opacity = on && !OFF.has("faint") ? 0.01 : "";
     sheet.style.pointerEvents = on ? "none" : "";
     sheet.inert = on;
     if (!on) sketched = "";
@@ -409,9 +441,49 @@ export function createManuscript(rollUpAsked) {
   return {
     sheet,
     ready,
+    // LAB. In pieces: each waits until the reader has done nothing for a while, so that no wait is long.
+    async prime(how) {
+      let busy = performance.now(), primed = false;
+      const stir = () => { busy = performance.now(); }, on = ["pointermove", "pointerdown", "wheel", "scroll", "keydown"];
+      for (const type of on) addEventListener(type, stir, { passive: true, capture: true });
+      const two = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go))));
+      const log = (window.primeLog = []);
+      const turn = async (name, act) => {
+        do await new Promise((go) => setTimeout(go, 60)); while (performance.now() - busy < 700 || document.hidden);
+        await two();
+        // Someone is on the seal, or has opened it: what is there goes on as it always did.
+        if (wanted || isOpen || document.body.className || (primed && !sketched)) return false;
+        const from = performance.now();
+        act();
+        await two();
+        log.push([name, Math.round(performance.now() - from)]);
+        return true;
+      };
+      await ready();
+      const wax = $(".wax", roll.box);
+      const groups = [".ms-nav", ".ms-garland", ".ms-face", ".ms-sign", ".ms-place, .ms-links", ".ms-label, .ms-question", ".ms-lead", ".ms-music", ".ms-head", ".ms-shelf", ".ms-paper", ".ms-figure", ".ms-about", ".ms-foot"].map((q) => $$(q, sheet)).filter((g) => g.length);
+      const each = [...groups.flat(), wax], unhide = () => { for (const o of each) o.style.visibility = ""; };
+      if (how === "parts") for (const o of each) o.style.visibility = "hidden";
+      unprime = unhide;
+      try {
+        if (!await turn("sheet", () => { sketch(); primed = true; })) return;
+        if (how === "parts") {
+          for (const g of groups) if (!await turn(g[0].className, () => g.forEach((o) => { o.style.visibility = ""; }))) return;
+          if (!await turn("wax", () => { wax.style.visibility = ""; })) return;
+        }
+        for (const [y, left, crack] of [[-60, 1, 0], [innerHeight * 0.2, 1, 0.3], [innerHeight * 0.6, 0.6, 0.8], [innerHeight + 40, 0, 1]])
+          if (!await turn("roll", () => { roll.seal(pass(y, left, 0), crack); })) return;
+        if (!wanted && !isOpen && sketched) this.away();
+      } finally {
+        unhide();
+        for (const type of on) removeEventListener(type, stir, { capture: true });
+        window.primed = true;
+      }
+    },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
       wanted = touching;
+      unprime();
       $$("img", picture).forEach((img) => (img.loading = "eager"));
       await ready();
       if (wanted && sheet.hidden && !calm.matches) sketch();
@@ -427,6 +499,7 @@ export function createManuscript(rollUpAsked) {
     // begin() is told when the roll starts to move.
     unroll(begin, done) {
       wanted = false;
+      unprime();
       loadShelf();
       sketch();
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
