@@ -55,7 +55,6 @@ function write(home) {
     <div class="ms-wrap">
       <section class="ms-hero">
         <header>
-          <div class="ms-sketch"><img src="${ART}portrait.webp" width="760" height="1030" alt="Drawing of Yimiao Yu"></div>
           <h1 class="ms-sign"><span class="sr-only">${html(".profile__plain")}</span>${$(".mark--script", home).outerHTML}</h1>
           <p class="ms-place">${html(".profile__affiliation")}</p>
           <p class="ms-links">${links(".profile__contact")}</p>
@@ -63,8 +62,10 @@ function write(home) {
         <div>
           <p class="ms-label">${html(".profile__eyebrow")}</p>
           <h2 class="ms-question">${html(".profile__question")}</h2>
-          <p class="ms-lead">${html(".profile__bio > .prose")}</p>
-          <div class="ms-horn"></div>
+          <div class="ms-ask">
+            <p class="ms-lead">${html(".profile__bio > .prose")}</p>
+            <div class="ms-horn"></div>
+          </div>
         </div>
       </section>
       <section id="ms-publications">
@@ -197,7 +198,6 @@ export function createManuscript(rollUpAsked) {
   const sheet = write($(".page"));
   const page = $(".ms-page", sheet);
   const images = ["vellum", "back", "garland"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
-  images.push($(".ms-sketch img", sheet));
   const roll = createRoll(images[1]);
   const horn = createHorn();
   $(".ms-horn", sheet).append(horn.button);

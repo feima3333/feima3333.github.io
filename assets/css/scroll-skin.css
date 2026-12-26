@@ -268,35 +268,14 @@ body.archive-entering #archive-skip {
 
 .ms-hero {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: clamp(36px, 7vw, 110px);
-  align-items: start;
-  padding: 54px 0 56px;
+  grid-template-columns: clamp(280px, 27vw, 350px) minmax(0, 1fr);
+  gap: clamp(36px, 6vw, 92px);
+  align-items: center;
+  padding: 70px 0 72px;
 }
-/* A small sketch with one pencilled line round it, not a monument. */
-.ms-sketch {
-  position: relative;
-  width: 200px;
-  aspect-ratio: 200 / 208;
-  margin-bottom: 20px;
-  overflow: hidden;
-}
-.ms-sketch img {
-  display: block;
-  width: 90%;
-  height: auto;
-  margin: 7.5% auto 0;
-  -webkit-mask-image: linear-gradient(#000 54%, #0000 71%);
-  mask-image: linear-gradient(#000 54%, #0000 71%);
-}
-.ms-sketch::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url(../img/manuscript/pencil-frame.svg) 0 0 / 100% 100%;
-}
-.ms-sign {
-  width: 216px;
+/* The name is signed, large, and stands in for a portrait. */
+#manuscript .ms-sign {
+  max-width: 350px;
 }
 .ms-sign .mark--script {
   display: block;
@@ -308,7 +287,7 @@ body.archive-entering #archive-skip {
   overflow: visible;
 }
 #manuscript .ms-place {
-  margin-top: 14px;
+  margin-top: 22px;
   color: var(--ink-3);
   font-size: 0.88em;
   line-height: 1.5;
@@ -326,14 +305,18 @@ body.archive-entering #archive-skip {
   text-wrap: balance;
 }
 #manuscript .ms-lead {
-  max-width: 34em;
-  margin-top: 1.1em;
   font-size: 1.1em;
   text-wrap: pretty;
 }
+.ms-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 40px;
+  align-items: center;
+  margin-top: 1.2em;
+}
 .ms-horn {
-  width: 150px;
-  margin-top: 34px;
+  width: 100%;
 }
 #manuscript .ms-links {
   display: flex;
@@ -497,26 +480,16 @@ body.archive-entering #archive-skip {
   .ms-hero {
     padding: 26px 0 40px;
   }
-  .ms-hero header {
-    display: grid;
-    grid-template-columns: 112px 1fr;
-    column-gap: 18px;
-    align-items: center;
+  #manuscript .ms-sign {
+    max-width: 270px;
   }
-  .ms-sketch {
-    grid-row: 1 / 4;
-    width: 112px;
-    margin: 0;
-  }
-  .ms-sign {
-    width: 170px;
-  }
-  #manuscript .ms-place {
-    margin-top: 4px;
+  .ms-ask {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
   }
   .ms-horn {
     width: 120px;
-    margin: 24px 0 0 12px;
+    margin-left: 12px;
   }
   .ms-paper figure svg text {
     font-size: 19px;

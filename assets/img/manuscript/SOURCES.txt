@@ -5,5 +5,5 @@ garland.webp
   Public domain (CC0). Changes: only the band of garlands is kept, mirrored so
   that it repeats, and toned to the page.
 
-vellum.webp, back.webp, pencil-frame.svg
+vellum.webp, back.webp
   Made for this site.
