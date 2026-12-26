@@ -58,7 +58,7 @@ function make(records) {
   root.prepend(plain);
   root.append(line);
 
-  let selected = 0, armed = -1, touch = false, busy = false, scene = null;
+  let selected = 0, touch = false, busy = false, scene = null;
   let on = 0; // the record that lies on the gramophone, or is on its way there
   let turns = 0; // how many times one was chosen
   let turned = 0; // when another one was last brought out
@@ -98,7 +98,7 @@ function make(records) {
     const { title, composer, by } = records[selected];
     const name = document.createElement("b"), who = document.createElement("span");
     name.textContent = title;
-    who.textContent = armed === selected && selected !== on ? "Tap to play" : `${composer} · ${by}`;
+    who.textContent = `${composer} · ${by}`;
     line.replaceChildren(name, who);
     buttons.forEach((button, i) => {
       button.tabIndex = i === selected ? 0 : -1;
@@ -121,7 +121,6 @@ function make(records) {
     if (busy && i === on) return;
     const visit = shown, from = on, turn = ++turns;
     selected = on = i;
-    armed = -1;
     choose(i); // Within the click, or a phone would not play it.
     busy = from !== i;
     show();
@@ -135,9 +134,7 @@ function make(records) {
   buttons.forEach((button, i) => {
     button.addEventListener("focus", () => { if (!touch) select(i); }); // A screen reader moves the focus by itself.
     button.addEventListener("click", (event) => {
-      // A finger has nothing to hover with: the first tap brings the record out, the second plays it.
-      if (touch && swipe?.moved) return;
-      if (touch && event.detail && armed !== i && !busy) { armed = i; selected = i; show(); return; }
+      if (touch && swipe?.moved && event.detail) return; // The end of a swipe, which has chosen already.
       pick(i);
     });
   });
@@ -145,6 +142,8 @@ function make(records) {
     touch = event.pointerType === "touch";
     swipe = { x: event.clientX, moved: false };
   }, { capture: true });
+  // A finger has no hover to look around with, so the record it stops at plays, as after a tap.
+  listen(root, "pointerup", () => { if (touch && swipe?.moved && selected !== on) pick(selected); });
   listen(window, "keydown", (event) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key], node = document.activeElement;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || node?.matches("input, textarea, select")) return;
@@ -162,8 +161,7 @@ function make(records) {
       const gone = event.clientX - swipe.x;
       if (Math.abs(gone) < 34) return;
       swipe = { x: event.clientX, moved: true };
-      armed = Math.max(0, Math.min(records.length - 1, selected - Math.sign(gone)));
-      select(armed);
+      step(-Math.sign(gone));
       return;
     }
     const box = root.getBoundingClientRect(), x = event.clientX - box.left;
@@ -171,7 +169,6 @@ function make(records) {
     let i = buttons.length - 1;
     while (i > 0 && x < edge(i)) i--;
     if (x > edge(i) + (i === selected ? size.wide : size.strip)) return;
-    if (i !== selected) armed = -1;
     select(i);
   });
   new ResizeObserver(() => { if (shown) { layout(); live()?.wake(); } }).observe(root);
@@ -219,7 +216,7 @@ function make(records) {
     const visit = (shown = ++visits);
     ({ target, choose, landed } = more);
     selected = Math.max(0, current); on = current; turns++;
-    armed = -1; touch = busy = false; swipe = null;
+    touch = busy = false; swipe = null;
     root.classList.remove("by-key", "is-drawn");
     div.append(root);
     dress();
