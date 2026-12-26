@@ -70,6 +70,7 @@ function write(home) {
       </section>
       <section id="ms-publications">
         <h2 class="ms-head">Publications</h2>
+        <div class="ms-shelf"></div>
         ${$$(".paper", home).map(paper).join("")}
       </section>
       <section class="ms-about">
@@ -206,13 +207,28 @@ export function createManuscript(rollUpAsked) {
   $(".ms-horn", sheet).append(horn.button);
   $(".page").after(sheet, roll.box);
 
+  // The bookshelf is heavy, so it loads once the manuscript lies open. It draws over the page
+  // and has to go before the roll moves. If it cannot be loaded, the entries below stand alone.
+  const place = $(".ms-shelf", sheet);
+  let shelf = null, isOpen = false;
+  function loadShelf() {
+    shelf ||= import("../bookshelf/bookshelf.js?v=19")
+      .then((module) => module.createBookshelf(place))
+      .catch((error) => {
+        console.info("The manuscript has no bookshelf here.", error);
+        place.hidden = true;
+        return null;
+      });
+    return shelf;
+  }
+
   sheet.addEventListener("click", (event) => {
     if (event.target.closest("[data-roll-up]")) rollUpAsked();
     const link = event.target.closest('a[href^="#"]');
     if (!link) return;
     event.preventDefault();
-    const place = $(link.hash);
-    const top = place === sheet ? 0 : place.getBoundingClientRect().top + scrollY - 20;
+    const target = $(link.hash);
+    const top = target === sheet ? 0 : target.getBoundingClientRect().top + scrollY - 20;
     scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
   });
 
@@ -247,7 +263,7 @@ export function createManuscript(rollUpAsked) {
     roll.box.hidden = true;
     root.style.removeProperty("--dim");
   }
-  function place(y, left, dim) {
+  function pass(y, left, dim) {
     const r = roll.draw(y, left);
     sheet.style.clipPath = `inset(0 0 ${Math.max(0, innerHeight - y - r * 0.6)}px 0)`;
     root.style.setProperty("--dim", 0.28 * dim);
@@ -267,7 +283,7 @@ export function createManuscript(rollUpAsked) {
       return play(DROP + HOLD + FALL, (t) => {
         const drop = 1 - (1 - ramp(t, 0, DROP)) ** 3;
         const f = ramp(t, DROP + HOLD, DROP + HOLD + FALL), fall = smooth(f) * 0.55 + f * f * 0.45;
-        const r = place(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
+        const r = pass(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
         roll.seal(r, ramp(t, DROP + 150, DROP + 800));
       }, done);
     },
@@ -277,7 +293,7 @@ export function createManuscript(rollUpAsked) {
       const from = innerHeight + 40, way = from + roll.radius * 2.6;
       return play(RISE, (t) => {
         const f = smooth(t / RISE);
-        place(from - way * f, f, 1 - f);
+        pass(from - way * f, f, 1 - f);
       }, done);
     },
     show() {
@@ -286,8 +302,14 @@ export function createManuscript(rollUpAsked) {
       light(true);
       carry(sheet);
       horn.ready();
+      isOpen = true;
+      loadShelf().then((books) => {
+        if (books && isOpen) books.show();
+      });
     },
     pack() {
+      isOpen = false;
+      if (shelf) shelf.then((books) => books && books.hide());
       horn.stop();
       light(false);
       carry($(".page"));

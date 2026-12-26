@@ -25,6 +25,8 @@ The manuscript is the homepage's second skin: the same text set again on vellum.
 - [assets/css/scroll-skin.css](assets/css/scroll-skin.css) holds the seal, the roll and the manuscript.
 - The images are in `assets/img/manuscript/`, with their sources in [SOURCES.txt](assets/img/manuscript/SOURCES.txt).
 
+- [assets/bookshelf/](assets/bookshelf/) is the shelf under Publications. It draws a 3D book with its own trimmed copy of [three.js](https://threejs.org) ([MIT license](assets/bookshelf/three-LICENSE.txt)), and shows a still picture where WebGL 2 is missing. It loads only once the manuscript lies open. A new paper needs an entry in `bookshelf.js` as well as in `index.html`.
+
 The files load when the pointer or keyboard reaches the seal, or when a phone scrolls near it. The gramophone moves into the manuscript with the reader, so the music goes on. The manuscript has one colouring in both themes, and a printout is always the homepage.
 
 An earlier version, a 3D scroll opened by two swords, is in the Git history before this one (commit 02b79f3).

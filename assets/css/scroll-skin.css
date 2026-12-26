@@ -335,6 +335,12 @@ body.archive-entering #archive-skip {
   font: 400 clamp(30px, 2.8vw, 40px)/1.1 var(--font-caps);
   letter-spacing: 0.02em;
 }
+.ms-shelf {
+  min-height: 420px;
+}
+.ms-shelf[hidden] {
+  display: none;
+}
 .ms-paper {
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
@@ -490,6 +496,9 @@ body.archive-entering #archive-skip {
     width: 120px;
     margin-left: 12px;
   }
+  .ms-shelf {
+    min-height: 360px;
+  }
   .ms-paper figure svg text {
     font-size: 19px;
   }
@@ -508,6 +517,7 @@ body.archive-entering #archive-skip {
   #manuscript,
   #archive-roll,
   #archive-skip,
+  .bookshelf--layer,
   body.archive-entering::after {
     display: none !important;
   }
