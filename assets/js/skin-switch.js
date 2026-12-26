@@ -301,8 +301,9 @@
     near.observe(seal);
   }
 
-  // LAB: ?prime=1 turns this on.
-  if (!saver && hover.matches && !calm.matches && !urlIsOpen() && /[?&]prime=1/.test(window.location.search)) {
+  // With a mouse there is time to draw it once beforehand, unseen, while the homepage is left alone.
+  const small = navigator.deviceMemory && navigator.deviceMemory < 4;
+  if (!saver && !small && hover.matches && !calm.matches && !urlIsOpen()) {
     window.setTimeout(function () {
       load().then(function (manuscript) {
         if (state === "standard") manuscript.rehearse();

@@ -104,6 +104,11 @@ body.archive-entering .page :is(.nav, .footer, .duo__title, .research) {
   border-color: transparent;
   transition-duration: 260ms;
 }
+/* The menu blurs what is behind it, which the browser would do again for every frame of the roll. */
+body.archive-entering .page .nav {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* The homepage darkens a little under the roll. */
 .ms-dim {
   display: none;

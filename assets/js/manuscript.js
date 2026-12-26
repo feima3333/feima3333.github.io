@@ -449,17 +449,16 @@ export function createManuscript(rollUpAsked) {
           else go();
         });
       });
-      const log = (window.primeLog = []); // LAB
       await ready();
       const wax = $(".wax", roll.box);
-      const parts = [...$$(".ms-page > *, .ms-wrap > *, .ms-music, .ms-face, .ms-sign, .ms-shelf, .ms-figure", sheet), wax];
+      const parts = [...$$(".ms-page, .ms-page > *, .ms-wrap > *, .ms-music, .ms-face, .ms-sign, .ms-shelf, .ms-figure", sheet), wax];
       const show = (value) => { for (const part of parts) part.style.visibility = value; };
       const without = (what) => { sheet.dataset.without = what; };
       // The seal of the homepage, the way it looks under a pointer.
       const twin = $(".page .skin-seal").cloneNode(true);
       twin.className = "skin-seal is-near";
       twin.removeAttribute("data-skin-toggle");
-      twin.style.cssText = "position: absolute; top: 0; left: 40%";
+      twin.style.cssText = "position: fixed; z-index: 70; top: -20px; left: 40%; color: #00000003; pointer-events: none";
       // The reader is on the seal, or has opened it: everything is there again, and drawn as it is needed.
       bare = () => {
         bare = () => {};
@@ -484,11 +483,22 @@ export function createManuscript(rollUpAsked) {
         ["edges", () => without("shade")],
         ...parts.map((part) => [part.className || part.tagName, () => { part.style.visibility = "visible"; }]),
         ["shade", () => without("")],
-        ["seal", () => roll.box.append(twin)],
-        ["seal fading", () => { $(".skin-seal__label", twin).style.cssText = "opacity: 0.5; will-change: opacity, transform"; $(".skin-seal__mark", twin).style.willChange = "transform"; }],
         ...[[-60, 1, 0], [innerHeight * 0.2, 1, 0.3], [innerHeight * 0.6, 0.6, 0.8]].map(([y, left, crack]) => ["way", () => roll.seal(pass(y, left, 0), crack)]),
-        ["peep roll", () => { twin.remove(); peep(0); }],
+        // What is drawn straight on the screen is new again to some browsers. So each thing stands above the upper edge
+        // now, with no more than its clear margin below it.
+        ["peep roll", () => { roll.seal(0, 0); peep(0); }],
         ["peep sheet", () => peep(1)],
+        ["peep wax", () => { reveal(0); roll.seal(roll.radius * 2 - 20, 0.3); }],
+        ["peep wax fading", () => roll.seal(roll.radius * 2 - 114, 0.8)],
+        ["peep seal", () => {
+          $(".skin-seal__label", twin).style.display = "none";
+          document.body.append(twin);
+        }],
+        ["peep seal turning", () => { $(".skin-seal__mark", twin).style.cssText = "transition: none; will-change: transform; transform: rotate(7deg) scale(1.02)"; }],
+        ...[[0.5, "-1.3px"], [1, "0px"]].map(([opacity, x]) => ["peep label", () => {
+          $(".skin-seal__mark", twin).style.visibility = "hidden";
+          $(".skin-seal__label", twin).style.cssText = `transition: none; opacity: ${opacity}; will-change: opacity, transform; transform: translate(${x}, -50%)`;
+        }]),
       ];
       for (const [name, act] of steps) {
         do await new Promise((go) => setTimeout(go, 80));
@@ -498,12 +508,12 @@ export function createManuscript(rollUpAsked) {
         const from = performance.now();
         act();
         await drawn();
-        log.push([name, Math.round(from), Math.round(performance.now() - from)]); // LAB
-        if (name === "peep sheet") fresh = false;
+        performance.measure(`rehearsed ${name}`, { start: from });
+        if (act === steps.at(-1)[1]) fresh = false;
       }
       for (const type of stirs) removeEventListener(type, stir, { capture: true });
       if (begun && !wanted && !isOpen && !document.body.className) this.away();
-      window.primed = true; // LAB
+      performance.mark("rehearsal over");
     },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
