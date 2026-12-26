@@ -256,11 +256,11 @@ export function createManuscript(rollUpAsked) {
   // The bookshelf is heavy, so it loads once the manuscript lies open. It draws over the page
   // and has to go before the roll moves. Until then, or if it takes too long, its picture stands there.
   const place = $(".ms-shelf", sheet);
-  let shelf = null, isOpen = false, quiet = 0;
+  let shelf = null, isOpen = false, quiet = 0, asked = 0;
   // It is made a piece at a time, in idle moments, and never between the click and the moment
-  // the page has come to rest.
+  // the page has come to rest. Someone who has asked for the book is not kept waiting.
   const rest = async () => {
-    do await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else requestAnimationFrame(() => setTimeout(go)); }); // Right after a frame, the whole of the next one is left.
+    do await new Promise((go) => { if (asked) setTimeout(go); else if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else requestAnimationFrame(() => setTimeout(go)); }); // Right after a frame, the whole of the next one is left.
     while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]"));
   };
   function loadShelf() {
@@ -275,13 +275,14 @@ export function createManuscript(rollUpAsked) {
   }
 
   // The drawing takes the picture's place as soon as it is ready. A click on the picture in the meantime is kept: the
-  // book comes forward, and is taken down as soon as it can be. If that takes too long the picture is a plain link until
-  // the drawing comes.
+  // book comes forward, and is taken down when it can be, if the shelf is still in view. After a long wait there is a
+  // plain link as well, and where there can be no drawing the picture is one.
   const picture = $(".bookshelf__still", place), note = $(".bookshelf__note", place);
-  let asked = 0, stays = false, patience = 0;
+  let stays = false, patience = 0;
   function ask(on) {
     asked = on ? performance.now() : 0;
     clearTimeout(patience);
+    if (on) patience = setTimeout(() => { note.hidden = false; }, 8000);
     picture.classList.toggle("is-asked", on);
   }
   function giveUp() {
@@ -295,9 +296,9 @@ export function createManuscript(rollUpAsked) {
   function draw() {
     loadShelf().then((books) => {
       if (!isOpen || place.classList.contains("is-drawn")) return;
-      if (!books?.show(!!asked)) return giveUp();
+      const { top, bottom } = place.getBoundingClientRect(), seen = bottom > 0 && top < innerHeight;
+      if (!books?.show(!!asked && seen)) return giveUp();
       ask(false);
-      stays = false;
       note.hidden = true;
     });
   }
@@ -307,7 +308,6 @@ export function createManuscript(rollUpAsked) {
     if (asked) return;
     quiet = 0;
     ask(true);
-    patience = setTimeout(giveUp, 3000);
     if (isOpen) draw();
   });
 
