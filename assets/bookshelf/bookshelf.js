@@ -231,7 +231,7 @@ async function build(shelf, layer, still) {
       g.textBaseline = "alphabetic";
     };
   }
-  // The opening: the left page stays empty, the right one is set like a paper on the homepage.
+  // The opening: the left page carries only a faint device, the right one is set like a paper on the homepage.
   const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96;
   // Returns the page and where its links are: [x, y, width, height] on a page of 900 by 1420.
   function paperPage(b) {
@@ -254,6 +254,10 @@ async function build(shelf, layer, still) {
     });
     return { page, spots };
   }
+  const facingPage = () => sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
+    g.scale(2, 2); paperGround(g, ...PAGE);
+    g.globalAlpha = 0.2; g.fillStyle = RED; device(g, PAGE[0] / 2, 690, 400);
+  });
   const blank = sheet(90, 142, paperGround);
 
   // ── pencil ───────────────────────────────────────────────────────────────
@@ -411,7 +415,7 @@ async function build(shelf, layer, still) {
       };
       const { page, spots } = paperPage(this.data);
       this.spots = spots;
-      [[blank, blank], [blank, blank], [blank, blank], [page, blank], [blank, blank]].forEach(([a, b]) => {
+      [[blank, blank], [blank, blank], [blank, facingPage()], [page, blank], [blank, blank]].forEach(([a, b]) => {
         const g = new THREE.PlaneGeometry(PW, PH, SEG, 1);
         const leaf = new THREE.Group();
         for (const [s, back] of [[a, false], [b, true]]) {

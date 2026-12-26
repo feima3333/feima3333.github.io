@@ -37,7 +37,7 @@ Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside 
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=23`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
+Local CSS and JavaScript URLs carry a shared version such as `?v=24`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
 
