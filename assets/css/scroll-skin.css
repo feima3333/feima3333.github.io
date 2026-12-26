@@ -313,7 +313,7 @@ body.archive-entering #archive-skip {
 }
 .ms-label {
   color: #76220c;
-  font: 400 1.12rem/1.3 var(--font-caps);
+  font: 400 1.12rem/1.3 var(--font-caps-small);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }

@@ -36,7 +36,8 @@
   --selection: oklch(0.44 0.11 32 / 0.22);
 
   --font: 'Yu Text', Georgia, serif;               /* Source Serif 4 subset */
-  --font-caps: "Fermat Inscriptional", "EB Garamond", Georgia, serif; /* names and small headings */
+  --font-caps: "Fermat Inscriptional", "EB Garamond", Georgia, serif; /* names and large headings */
+  --font-caps-small: "Fermat Inscriptional Small", "EB Garamond", Georgia, serif; /* small headings */
   --font-display: 'EB Garamond', Georgia, serif;     /* display face — letterpress   */
   --wrap-width: 1280px;
 
@@ -397,7 +398,7 @@ button:focus-visible {
 }
 
 .profile__eyebrow {
-  font-family: var(--font-caps);
+  font-family: var(--font-caps-small);
   font-size: 1.12rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -480,7 +481,7 @@ button:focus-visible {
 }
 
 .duo__title {
-  font-family: var(--font-caps);
+  font-family: var(--font-caps-small);
   font-size: 1.12rem;
   font-weight: 400;
   letter-spacing: 0.06em;

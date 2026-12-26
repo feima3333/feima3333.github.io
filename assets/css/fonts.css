@@ -35,6 +35,13 @@
   font-display: swap;
 }
 
+/* The same letters with heavier strokes, for small sizes. */
+@font-face {
+  font-family: 'Fermat Inscriptional Small';
+  src: url('../fonts/inscriptional-small.woff2') format('woff2');
+  font-display: swap;
+}
+
 /* U+2042 is absent from all three families above. */
 @font-face {
   font-family: 'Noto Serif';
