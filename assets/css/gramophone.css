@@ -113,16 +113,21 @@
   .gramophone__caption button { flex: none; padding-inline: 4px; }
 }
 @media (min-width: 1340px) {
-  .gramophone { right: 5px; }
-  .gramophone__art { width: 62px; height: 90px; }
-  .gramophone__caption { right: 22px; bottom: 114px; }
+  .gramophone { right: 4px; }
+  .gramophone__art { width: 68px; height: 99px; }
+  .gramophone__caption { right: 24px; bottom: 123px; }
+}
+@media (min-width: 1400px) {
+  .gramophone { right: 10px; }
+  .gramophone__art { width: 84px; height: 122px; }
+  .gramophone__caption { right: 38px; bottom: 146px; max-height: calc(100vh - 234px); }
 }
 @media (min-width: 1460px) {
   .gramophone { right: 18px; bottom: 26px; }
-  .gramophone__art { width: 80px; height: 116px; }
+  .gramophone__art { width: 104px; height: 151px; }
   .gramophone__caption {
-    right: 3px;
-    bottom: 152px;
+    right: 13px;
+    bottom: 187px;
     display: block;
     width: 114px;
     text-align: center;
@@ -249,7 +254,7 @@
 }
 
 @media (max-width: 640px) {
-  .gramophone__art { width: 64px; height: 93px; }
+  .gramophone__art { width: 74px; height: 107px; }
   /* Smaller, so the performer is not cut off; the room is kept while it is empty. */
   .gramophone__caption {
     min-height: 60px;
@@ -340,10 +345,13 @@
   background: var(--bg);
 }
 @media (min-width: 1340px) {
-  .records--card { right: 76px; }
+  .records--card { right: 82px; }
+}
+@media (min-width: 1400px) {
+  .records--card { right: 104px; }
 }
 @media (min-width: 1460px) {
-  .records--card { right: 126px; bottom: 26px; }
+  .records--card { right: 134px; bottom: 26px; }
 }
 
 /* ── The record that follows, and its player (phones only) ── */

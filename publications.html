@@ -28,10 +28,11 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js?v=15"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css?v=15">
-  <link rel="stylesheet" href="assets/css/style.css?v=15">
-  <link rel="stylesheet" href="assets/css/gramophone.css?v=15">
+  <script defer src="assets/js/theme.js?v=18"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=18">
+  <link rel="stylesheet" href="assets/css/style.css?v=18">
+  <link rel="stylesheet" href="assets/css/gramophone.css?v=18">
+  <link rel="stylesheet" href="assets/css/transfer-figure.css?v=18">
 </head>
 <body>
   <div class="page">
@@ -66,16 +67,40 @@
       <!-- ══ PAPERS ══ -->
       <section class="band">
         <div class="wrap">
-          <article class="paper" data-reveal>
+          <article class="paper" id="localizing-transfer" data-reveal>
             <div class="paper__meta">2026 · NeurIPS Workshop · Poster</div>
             <h2 class="paper__title"><a href="https://arxiv.org/abs/2610.00771">Localizing Transfer Between Memorization Tasks</a> <span class="paper__title-note">NeurIPS 2026 Workshop on Neural Network Artifacts as a New Data Modality</span></h2>
             <div class="paper__authors">Yimiao Yu &amp; Florentin Guth</div>
-            <p class="paper__summary">Memorizing one set of random labels speeds up memorizing another: after a short warm-up, each epoch of pre-training saves about one epoch of fine-tuning. Early in pre-training, an epoch on pure noise can even save more than one downstream epoch. We decompose the speedup into a magnitude-driven part in the last layer, explained by weight-norm growth, and a structure-driven part in the convolutional layers, partly carried by their covariance.</p>
+            <p class="paper__summary">In this paper, we study transfer between memorization tasks. We do two things. First, we find two surprising transfer patterns, equivalent and non-equivalent transfer. Second, we partially localize where this transfer comes from, in the weight covariance matrix. The most surprising thing to me is non-equivalent transfer, where pre-training on random pixels for a few epochs can be even more efficient than training directly on the downstream task. This holds even if we resample all the random pixels every epoch.</p>
             <div class="paper__links">
               <a href="https://arxiv.org/abs/2610.00771">arXiv</a>
               <a href="https://arxiv.org/pdf/2610.00771">PDF</a>
               <a href="https://github.com/feima3333/transfer-between-memorization-tasks">Code</a>
             </div>
+            <details class="tf-fold" id="transfer-figure">
+            <summary>Interactive figure</summary>
+            <figure class="tf" data-transfer-figure>
+              <p class="tf__say" data-say>After 5 epochs on random pixels, early stopping comes 12 epochs sooner, at 36 instead of 48.</p>
+              <fieldset class="tf__pick">
+                <legend>Pre-train on</legend>
+                <label><input type="radio" name="tf-task" value="pixels" checked><span>random pixels</span></label>
+                <label><input type="radio" name="tf-task" value="labels"><span>real images</span></label>
+              </fieldset>
+              <fieldset class="tf__pick">
+                <legend>Show</legend>
+                <label><input type="radio" name="tf-view" value="both" checked><span>both</span></label>
+                <label><input type="radio" name="tf-view" value="stop"><span>early stopping</span></label>
+                <label><input type="radio" name="tf-view" value="t0"><span>halfway, <i>t</i><sub>0</sub></span></label>
+              </fieldset>
+              <div class="tf__plot">
+                <input class="tf__range" type="range" min="0" step="1" aria-label="Pre-training epochs" aria-describedby="tf-shape">
+                <span class="tf__sr" id="tf-shape"></span><span class="tf__sr" role="status"></span>
+                <svg data-plot aria-hidden="true"></svg>
+                <div class="tf__drag"></div>
+              </div>
+              <figcaption>A few epochs on random pixels can save more epochs than they cost (<a href="https://arxiv.org/abs/2610.00771">Figure 2</a>, <a href="https://github.com/feima3333/transfer-between-memorization-tasks/tree/c085c464794ef792f2cb7f40671ddb1c0b79088c/figure_data">data</a>).</figcaption>
+            </figure>
+            </details>
           </article>
         </div>
       </section>
@@ -105,6 +130,7 @@
     </footer>
 
   </div>
-  <script defer src="assets/js/gramophone.js?v=15"></script>
+  <script defer src="assets/js/gramophone.js?v=18"></script>
+  <script type="module" src="assets/js/transfer-figure.js?v=18"></script>
 </body>
 </html>

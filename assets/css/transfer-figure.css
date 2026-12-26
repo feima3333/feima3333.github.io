@@ -1,0 +1,56 @@
+/* The draggable figure on the publications page. transfer-figure.js draws it; the numbers are in transfer-figure-data.js. */
+/* It stays folded under the paper until someone asks for it. */
+.tf-fold { scroll-margin-top: 110px; }
+.tf-fold summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-family: var(--font-display); font-style: italic; font-size: var(--text-small); color: var(--ink-3); cursor: pointer; list-style: none; }
+.tf-fold summary::-webkit-details-marker { display: none; }
+.tf-fold summary::after { content: ""; width: 5px; height: 5px; margin-top: -4px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.tf-fold[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+.tf-fold summary:hover { color: var(--accent); }
+.tf-fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.tf { --half: oklch(0.42 0.08 250); max-width: 640px; margin: 22px auto 0; text-align: left; }
+:root[data-theme="dark"] .tf { --half: oklch(0.75 0.075 245); }
+.tf__say { margin: 0; min-height: 2.5em; font: 500 clamp(22px, 1.35rem, 27px)/1.25 var(--font-display); text-wrap: balance; }
+.tf__say b { white-space: nowrap; font-weight: 500; color: var(--accent); }
+.tf__say .is-half { color: var(--half); }
+.tf__pick { margin: 10px 0 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 15.5px; color: var(--ink-2); }
+.tf__pick legend { float: left; padding: 0; }
+.tf__pick label { position: relative; display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
+.tf__pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tf__pick span { border-bottom: 1px solid transparent; }
+.tf__pick label:hover span { color: var(--accent); }
+.tf__pick :checked + span { color: var(--accent); border-color: currentColor; }
+.tf__pick :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+.tf__pick + .tf__pick { margin: 0 0 10px; }
+.tf__plot { position: relative; }
+.tf__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tf__plot svg { display: block; width: 100%; height: 690px; overflow: visible; }
+.tf__drag { position: absolute; left: 30px; right: 0; bottom: 34px; height: 316px; cursor: grab; touch-action: pan-y; }
+.tf__drag:active { cursor: grabbing; }
+.tf__range { position: absolute; left: 0; bottom: 0; width: 100%; height: 44px; margin: 0; opacity: 0; pointer-events: none; }
+.tf text { font: 425 15px var(--font); fill: var(--ink-2); }
+.tf .name, .tf .axis { font: italic 425 17px var(--font-display); }
+.tf .name { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.tf .hot { fill: var(--accent); }
+.tf path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tf .pencil { stroke: var(--ink-2); stroke-width: 0.9; opacity: 0.75; }
+.tf .hatch { stroke: var(--ink-3); stroke-width: 0.8; opacity: 0.45; }
+.tf .scratch { stroke: var(--ink); stroke-width: 1.8; }
+.tf .tuned { stroke: var(--accent); stroke-width: 2.2; }
+.tf .tuned.is-half { stroke: var(--half); }
+.tf .hot.is-half, .tf .dot.is-half { fill: var(--half); }
+.tf .grip.is-half { stroke: var(--half); }
+.tf .hatch.is-stop { stroke: var(--accent); opacity: 0.55; }
+.tf .hatch.is-half { stroke: var(--half); opacity: 0.55; }
+.tf .dot { fill: var(--accent); }
+.tf .grip { fill: var(--bg); stroke: var(--accent); stroke-width: 2.4; }
+.tf .ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.tf__range:focus-visible ~ svg .ring { opacity: 1; }
+.tf figcaption { margin-top: 14px; font-size: 15px; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.tf figcaption a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.25em; }
+.tf figcaption a:hover { text-decoration-color: currentColor; }
+@media (max-width: 679px) { .tf__say { min-height: 3.75em; } }
+@media (max-width: 339px) { .tf__say { min-height: 5em; } }
+@media (max-width: 380px) { .tf__pick legend { width: 100%; } }
+.tf sub { font-size: 0.72em; line-height: 0; }
+@media (scripting: none) { .tf-fold { display: none; } }
+@media print { .tf { break-inside: avoid; } .tf__pick { display: none; } }
