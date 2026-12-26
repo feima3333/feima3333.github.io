@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild } from "./gramophone-colour.js?v=52";
+import { gild } from "./gramophone-colour.js?v=53";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=52"><img src="assets/bookshelf/shelf.webp?v=52" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=53"><img src="assets/bookshelf/shelf.webp?v=53" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -265,7 +265,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=52"))
+      .then(() => import("../bookshelf/bookshelf.js?v=53"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);

@@ -359,7 +359,7 @@ async function build(container, shelf, layer, still, rest) {
   let kept = null, paired = false; // where the page was when they were drawn, and whether both were
   // The moving book is drawn into this much of its picture, less where the phone cannot keep up.
   const COARSE = 0.7;
-  let fine = 1, allowed = 1, pace = 1, late = 0;
+  let fine = 1, allowed = 1, pace = 1, late = 0, begun = 0, lately = [];
   const shapeMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     vertexShader: "varying vec3 n;varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;d=-p.z;gl_Position=projectionMatrix*p;}",
     fragmentShader: "varying vec3 n;varying float d;void main(){gl_FragColor=vec4(normalize(n)*(gl_FrontFacing?1.:-1.),d);}" });
@@ -781,7 +781,7 @@ async function build(container, shelf, layer, still, rest) {
   let later = false;
   function take(b, touched = false) {
     if (current || closing) return;
-    current = b; b.over = false; b.goal = 1; setsOff = true;
+    current = b; b.over = false; b.goal = 1; setsOff = true; begun = performance.now(); late = 0;
     fill(b.data); bar();
     later = touched;
     settling = null; clearTimeout(settled);
@@ -796,6 +796,7 @@ async function build(container, shelf, layer, still, rest) {
   function putBack() {
     if (!current) return;
     current.goal = 0; closing = current; current = null;
+    begun = performance.now(); late = 0;
     placeLinks(); bar();
     if (!LEAN || layer.classList.contains("by-key")) layer.focus({ preventScroll: true }); // Its button is still asleep.
     later = false;
@@ -979,7 +980,7 @@ async function build(container, shelf, layer, still, rest) {
   listen(window, "keydown", (e) => {
     if (!current) {
       // Put back before the page was asleep: it has nothing to give the focus to until the book is home.
-      if (e.key === "Tab" && closing && !asleep.length) e.preventDefault();
+      if (e.key === "Tab" && (settling || (closing && !asleep.length))) e.preventDefault();
       return;
     }
     if (later && e.key === "Tab") { e.preventDefault(); attend(); return; }
@@ -1030,12 +1031,15 @@ async function build(container, shelf, layer, still, rest) {
     const dt = clamp(past, 0.001, slow > 2 ? 0.1 : LATE);
     last = now;
     if (LEAN && raced) {
-      // Measured against the screen's own pace, which a phone saving power halves.
-      pace = Math.min(pace, Math.max(dt, 0.008));
-      late = dt > pace * 1.5 ? late + 1 : Math.max(0, late - 0.25);
-      if (late >= 2) { allowed = Math.max(COARSE, allowed * 0.85); late = 0; }
-    }
-    fine = current || closing ? allowed : 1;
+      // Measured against the screen's own pace, which a phone saving power halves. After a late frame the next one comes
+      // early, so the pace is taken from three together. The first frames after a tap are late on any phone.
+      lately = [...lately.slice(-2), dt];
+      if (lately.length === 3) pace = Math.min(pace, Math.max((lately[0] + lately[1] + lately[2]) / 3, 1 / 60));
+      if (now - begun > 300) late = dt > pace * 1.5 ? late + 1 : Math.max(0, late - 0.25);
+      if (late >= 3) { allowed = Math.max(COARSE, allowed * 0.85); late = 0; }
+    } else lately = [];
+    // Coarser by little steps, so that nobody sees it change.
+    fine = current || closing ? (raced ? Math.max(allowed, fine - 0.02) : allowed) : 1;
     raced = !!(current || closing);
     if (shown && step(dt) && !raf) raf = requestAnimationFrame(frameLoop); // Landing can have woken it already.
   }
