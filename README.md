@@ -27,7 +27,7 @@ The manuscript is the homepage's second skin: the same text set again on vellum.
 
 - [assets/bookshelf/](assets/bookshelf/) is the shelf under Publications. It draws a 3D book with its own trimmed copy of [three.js](https://threejs.org) ([MIT license](assets/bookshelf/three-LICENSE.txt)), and shows a still picture where WebGL 2 is missing. It loads only once the manuscript lies open. A new paper needs an entry in `bookshelf.js` as well as in `index.html`.
 
-The files load when the pointer or keyboard reaches the seal, or when a phone scrolls near it. The gramophone moves into the manuscript with the reader, so the music goes on. The manuscript has one colouring in both themes, and a printout is always the homepage.
+The files load when the pointer or keyboard reaches the seal, or when a phone scrolls near it. The gramophone moves into the manuscript with the reader, so the music goes on. There it is in walnut and brass: `gramophone-colour.js` lays colour under the lines of the one drawing, whose parts it finds by their order, so a change to the drawing needs a change there too. The manuscript has one colouring in both themes, and a printout is always the homepage.
 
 An earlier version, a 3D scroll opened by two swords, is in the Git history before this one (commit 02b79f3).
 
@@ -37,7 +37,7 @@ Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside 
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=31`. `three.js` in `assets/bookshelf/`, which the bookshelf and the records share, has a version of its own (`three.js?v=2` in `bookshelf.js` and `sleeves.js`), so readers fetch it again only when it changes. Raise the shared version on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
+Local CSS and JavaScript URLs carry a shared version such as `?v=32`. `three.js` in `assets/bookshelf/`, which the bookshelf and the records share, has a version of its own (`three.js?v=2` in `bookshelf.js` and `sleeves.js`), so readers fetch it again only when it changes. Raise the shared version on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
 

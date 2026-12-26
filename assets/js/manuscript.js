@@ -1,6 +1,8 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
+import { gild } from "./gramophone-colour.js?v=32";
+
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
 
@@ -240,7 +242,7 @@ export function createManuscript(rollUpAsked) {
   const place = $(".ms-shelf", sheet);
   let shelf = null, isOpen = false;
   function loadShelf() {
-    shelf ||= import("../bookshelf/bookshelf.js?v=31")
+    shelf ||= import("../bookshelf/bookshelf.js?v=32")
       .then((module) => module.createBookshelf(place))
       .catch((error) => {
         console.info("The manuscript has no bookshelf here.", error);
@@ -271,6 +273,7 @@ export function createManuscript(rollUpAsked) {
       picture.className = "gramophone";
       picture.dataset.state = gramophone.dataset.state;
       picture.setAttribute("aria-hidden", "true");
+      picture.style.cssText = `--label: ${gramophone.style.getPropertyValue("--label") || "var(--accent)"}`;
       picture.append($("svg", gramophone).cloneNode(true));
       // Moving it when it is there already would lose the keyboard's place.
       if (gramophone.parentNode !== pair) pair.prepend(gramophone);
@@ -278,6 +281,9 @@ export function createManuscript(rollUpAsked) {
     } else corner.replaceChildren(gramophone);
     window.dispatchEvent(new Event("resize")); // It takes its place there.
   }
+  // In walnut and brass here, a line drawing on the homepage.
+  const colours = gramophone && gild($("svg", gramophone));
+  if (colours) sheet.append(colours);
   carry(true);
 
   // The manuscript has one colouring. The saved theme comes back with the homepage.

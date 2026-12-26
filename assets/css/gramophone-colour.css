@@ -1,0 +1,20 @@
+/* The gramophone in walnut and brass (gramophone-colour.js), in the manuscript only. */
+.g-paint { display: none; }
+.gramophone-paints { position: absolute; width: 0; height: 0; }
+#manuscript .gramophone { --g-disc: #1c120b; --g-ink: #1c120b; --g-groove: #cbb994; }
+#manuscript .gramophone__art { color: #241006; }
+#manuscript .g-paint { display: inline; }
+#manuscript .gramophone .g-w { fill: var(--ink); }
+/* Dark strokes for the shadows, also while the roll passes over a dark homepage. */
+#manuscript .gramophone .gL { display: inline; }
+#manuscript .gramophone .gD { display: none; }
+#manuscript .gramophone .p-fill { transition: none; }
+#manuscript .p-top { fill: url("#gramophone-top"); }
+#manuscript .p-bell { fill: url("#gramophone-bell"); }
+#manuscript .p-ring { fill: url("#gramophone-ring"); }
+#manuscript .p-arm { fill: url("#gramophone-arm"); }
+#manuscript .p-cup { fill: url("#gramophone-cup"); }
+#manuscript .p-plate { fill: url("#gramophone-plate"); }
+#manuscript .p-brass { stroke: #d9a94e; }
+#manuscript .p-walnut { stroke: #4a2510; }
+#manuscript .p-shine { stroke: #a8683a; }

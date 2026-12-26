@@ -338,6 +338,7 @@ body.archive-entering #archive-skip {
 }
 #manuscript .gramophone {
   position: relative;
+  width: fit-content;
   inset: auto !important; /* Where it was dragged to counts only on the homepage. */
   margin: 0 auto;
   opacity: 1;
