@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild, flatten } from "./gramophone-colour.js?v=68";
+import { gild, flatten } from "./gramophone-colour.js?v=69";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=68"><img src="assets/bookshelf/shelf.webp?v=68" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=69"><img src="assets/bookshelf/shelf.webp?v=69" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -166,10 +166,21 @@ function createRoll(backside) {
     if (backside.naturalWidth) skin.getContext("2d").drawImage(backside, (width - across) / 2, 0, across, LENGTH);
   }
 
+  // Its radius. Both edges stand on whole pixels. Between two, each layer below would show through a little as a pale line.
+  function size(left) {
+    return Math.round(radius * 2 * (0.62 + 0.38 * left) * scale) / scale / 2;
+  }
+  // The shadow, which starts lower, mostly has a soft edge between two pixels, and that is a kind of drawing of its
+  // own. This is a roll that has one, nearly full.
+  function soft() {
+    let left = 0.99;
+    while ((size(left) * 1.5 * scale) % 1 === 0) left -= 0.01;
+    return left;
+  }
+
   // y: the line where the sheet leaves the roll. left: how much is still on it, 0 to 1.
   function draw(y, left) {
-    // Both edges stand on whole pixels. Between two, each layer below would show through a little as a pale line.
-    const r = Math.round(radius * 2 * (0.62 + 0.38 * left) * scale) / scale / 2;
+    const r = size(left);
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.clearRect(0, 0, width, height);
     const shadow = c.createLinearGradient(0, r * 1.5, 0, r * 2 + 62);
@@ -205,7 +216,7 @@ function createRoll(backside) {
     pieces[1].style.transform = pieces[3].style.transform = `translate(${64 * crack}px,${170 * fall}px) rotate(${62 * crack}deg)`;
   }
 
-  return { box, measure, draw, seal, get radius() { return radius; } };
+  return { box, measure, draw, soft, seal, get radius() { return radius; } };
 }
 
 // Runs step(ms) every frame. The function it returns jumps to the end.
@@ -276,7 +287,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=68"))
+      .then(() => import("../bookshelf/bookshelf.js?v=69"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
@@ -410,10 +421,16 @@ export function createManuscript(rollUpAsked) {
     const all = Promise.allSettled([figure, flat, ...images.map((image) => image.decode())]);
     return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
   }
-  // The first picture of the opening: hardly anything is on the screen, but it is drawn the way the rest will be.
-  function peep(line = 1) {
-    roll.draw(-roll.radius * 1.88 - 67, 1);
-    reveal(line);
+  // The first picture of the opening: the clear foot of the roll's shadow and one pixel of the sheet, in the corner, are
+  // all there is on the screen, but they are drawn the way the rest will be.
+  function peep(corner = true) {
+    const pixel = 1 / (devicePixelRatio || 1);
+    roll.draw(-roll.radius * 1.88 - 67, roll.soft());
+    reveal(0);
+    if (corner) {
+      sheet.style.transform = `translate(${pixel - sheet.clientWidth}px, ${pixel - sheet.clientHeight}px)`;
+      page.style.transform = `translateY(${sheet.clientHeight - pixel}px)`; // Its first row.
+    }
     sheet.style.opacity = roll.box.style.opacity = "";
   }
   function lower() {
@@ -486,8 +503,8 @@ export function createManuscript(rollUpAsked) {
         ...[[-60, 1, 0], [innerHeight * 0.2, 1, 0.3], [innerHeight * 0.6, 0.6, 0.8]].map(([y, left, crack]) => ["way", () => roll.seal(pass(y, left, 0), crack)]),
         // What is drawn straight on the screen is new again to some browsers. So each thing stands above the upper edge
         // now, with no more than its clear margin below it.
-        ["peep roll", () => { roll.seal(0, 0); peep(0); }],
-        ["peep sheet", () => peep(1)],
+        ["peep roll", () => { roll.seal(0, 0); peep(false); }],
+        ["peep sheet", () => peep()],
         ["peep wax", () => { reveal(0); roll.seal(roll.radius * 2 - 20, 0.3); }],
         ["peep wax fading", () => roll.seal(roll.radius * 2 - 114, 0.8)],
         ["peep seal", () => {
@@ -521,10 +538,11 @@ export function createManuscript(rollUpAsked) {
       bare();
       $$("img", picture).forEach((img) => (img.loading = "eager"));
       await ready();
-      if (wanted && sheet.hidden && !calm.matches) sketch();
+      // Once everything has been drawn, the sheet costs more under the pointer than it saves after the click.
+      if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) loadShelf();
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=68", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=69", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
