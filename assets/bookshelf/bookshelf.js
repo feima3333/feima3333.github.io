@@ -464,7 +464,7 @@ async function build(container, shelf, layer, still, rest) {
   }
   // Without `show` the passes run and the screen stays as it is.
   function draw(show = true) {
-    const taken = all.find((o) => o.p > 0), others = all.filter((o) => o !== taken);
+    const taken = all.find((o) => o.p > 0) || settling, others = all.filter((o) => o !== taken);
     pencil.uniforms.away.value = taken ? ease(taken.p, 0.2, 0.6) : 0;
     const { has, part, fade } = pencil.uniforms;
     const sudden = setsOff && kept !== lift; // Taken before the strokes were there: it sets off first.
@@ -720,7 +720,7 @@ async function build(container, shelf, layer, still, rest) {
   // only brings it back under the screen. It is held to the screen while a book is out.
   function anchor() {
     if (later) return; // It moves up to the screen once the book lies still.
-    const free = !current && !closing;
+    const free = !current && !closing && !settling;
     layer.classList.toggle("is-resting", free);
     layer.style.height = free ? `${screen.h}px` : "";
     layer.style.top = free ? "0px" : "";
@@ -749,9 +749,10 @@ async function build(container, shelf, layer, still, rest) {
   // ── reading ──────────────────────────────────────────────────────────────
   let current = null, closing = null, tiltX = 0, tiltY = 0, wantX = 0, wantY = 0;
   let asleep = [];
+  let settling = null, settled = 0; // The book that has just come back, while the page is still asleep.
   function bar() {
     layer.classList.toggle("is-open", !!current);
-    layer.classList.toggle("is-away", !!(current || closing));
+    layer.classList.toggle("is-away", !!(current || closing || settling));
   }
   // While a book is off the shelf, on its way back too, the rest of the page takes no focus and no clicks.
   function hush(away) {
@@ -782,6 +783,7 @@ async function build(container, shelf, layer, still, rest) {
     current = b; b.over = false; b.goal = 1; setsOff = true;
     fill(b.data); bar();
     later = touched;
+    settling = null; clearTimeout(settled);
     if (!later) attend();
     wake();
   }
@@ -800,9 +802,15 @@ async function build(container, shelf, layer, still, rest) {
   }
   function landed() {
     const button = spines[all.indexOf(closing)];
-    closing = null; bar(); hush(false);
-    button.focus({ preventScroll: true });
-    if (all.length === 1) warm(all[0]);
+    const wakePage = () => {
+      settling = null; bar(); hush(false);
+      button.focus({ preventScroll: true });
+      if (all.length === 1) warm(all[0]);
+    };
+    // On a phone the last picture is shown first, and the page wakes a moment later, when nothing moves.
+    if (LEAN && paired && kept === lift && !layer.classList.contains("by-key")) { settling = closing; settled = setTimeout(() => { wakePage(); anchor(); if (!paired) wake(); }, 100); }
+    closing = null;
+    if (!settling) wakePage();
   }
 
   // Gets a book ready while nothing moves, a piece at a time, so that it opens without a pause.
@@ -1002,7 +1010,7 @@ async function build(container, shelf, layer, still, rest) {
     if (!busy) fine = 1; // At rest it is as fine as it can be.
     draw();
     clearTimeout(ready);
-    if (later && !busy) ready = setTimeout(() => { if (later && current) { attend(); wake(); } }, 180);
+    if (later && !busy) ready = setTimeout(() => { if (later && current) { attend(); anchor(); } }, 180);
     // The page has come to rest: what the book needs to leave is drawn before anyone asks for it.
     else if (!busy && all.length === 1) ready = setTimeout(() => {
       const { top, bottom } = shelf.getBoundingClientRect(), [b] = all;
@@ -1095,7 +1103,7 @@ async function build(container, shelf, layer, still, rest) {
       else if (all.length === 1) warm(all[0]);
       return true;
     },
-    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
+    hide() { if (current) current.goal = 0; current = closing = warming = settling = null; clearTimeout(settled); placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
     destroy() { shown = false; stops.abort(); layer.remove(); renderer.dispose(); },
   };
   return api;
