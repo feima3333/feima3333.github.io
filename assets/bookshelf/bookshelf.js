@@ -775,7 +775,7 @@ async function build(container, shelf, layer, still, rest) {
     });
     printed.replaceChildren(...links);
   }
-  // With a finger the book sets off at once, and what the page has to do for it waits until the book lies still: all of
+  // With a finger (one that has a size: a screen reader's has none) the book sets off at once, and what the page has to do for it waits until the book lies still: all of
   // it together is longer than a frame. The layer over the page takes every touch in the meantime.
   let later = false;
   function take(b, touched = false) {
@@ -964,7 +964,7 @@ async function build(container, shelf, layer, still, rest) {
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     down = null;
     if (closing) return;
-    if (!current) { if (Math.hypot(dx, dy) > 8) return; const b = pick(e); if (b) take(b, e.pointerType === "touch"); return; }
+    if (!current) { if (Math.hypot(dx, dy) > 8) return; const b = pick(e); if (b) take(b, e.pointerType === "touch" && !!(e.width || e.height)); return; }
     if (Math.hypot(dx, dy) > 8) return;
     // Beside the book: put it back.
     const c = current.root.position.clone().project(camera), edge = V(current.root.position.x + W * readPose.s, current.root.position.y + (H / 2) * readPose.s, current.root.position.z).project(camera);
@@ -980,6 +980,7 @@ async function build(container, shelf, layer, still, rest) {
   // Capture: the page has its own use for Escape, which must wait while a book is open.
   listen(window, "keydown", (e) => {
     if (!current) return;
+    if (later && e.key === "Tab") { e.preventDefault(); attend(); return; }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); putBack(); return; }
     const scrolls = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key) || (e.key === " " && document.activeElement !== back);
     if (scrolls && !magnified()) e.preventDefault();
@@ -1041,6 +1042,7 @@ async function build(container, shelf, layer, still, rest) {
   const sharp = () => Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
   let sized = "";
   function resize() {
+    if (later) attend(); // The layer has to follow the screen at once.
     screen.w = layer.clientWidth || innerWidth; screen.h = innerHeight;
     const now = [screen.w, screen.h, sharp()].join();
     if (now !== sized) { // Setting it makes a new canvas, even of the same size.
@@ -1058,7 +1060,7 @@ async function build(container, shelf, layer, still, rest) {
     layout(); wake();
   }
   listen(window, "resize", resize);
-  listen(window, "scroll", wake, { passive: true, capture: true });
+  listen(window, "scroll", () => { if (later) attend(); wake(); }, { passive: true, capture: true });
   canvas.addEventListener("webglcontextlost", () => { api.hide(); api.destroy(); still(); lost = true; });
 
   // Pictures and shaders go to the graphics card in pieces, before the first drawing asks for all of them.
@@ -1084,7 +1086,7 @@ async function build(container, shelf, layer, still, rest) {
     await rest();
     draw(false);
     await rest();
-    if (LEAN) { half(all[0], false); await rest(); }
+    if (LEAN && all[0].rest) { half(all[0], false); await rest(); } // It has no place while the manuscript is closed.
   }
 
   let lost = false;

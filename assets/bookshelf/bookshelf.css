@@ -16,7 +16,7 @@
 .bookshelf__shelf { position: relative; }
 /* Keyboard focus: a short rule under the shelf. */
 .bookshelf__shelf.by-key:focus-within::after { content: ""; position: absolute; inset: auto auto 0 50%; width: 96px; height: 2px; margin-left: -48px; background: #a8541f; }
-.bookshelf--layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; visibility: hidden; }
+.bookshelf--layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; visibility: hidden; overflow: clip; } /* Clipped: what is laid ready in it must not widen the page. */
 .bookshelf--layer.is-resting { position: absolute; z-index: 6; bottom: auto; } /* Under the music player. */
 .bookshelf--layer.is-away { z-index: 55; }
 .bookshelf--layer.is-shown { visibility: visible; }

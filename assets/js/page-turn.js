@@ -69,7 +69,7 @@ function show(name) {
   shown = name;
   if (view.page) settle(view);
   const figure = view.main.querySelector("[data-transfer-figure]");
-  if (figure) import("./transfer-figure.js?v=49").then((script) => script.mount(figure)).catch(function () {});
+  if (figure) import("./transfer-figure.js?v=50").then((script) => script.mount(figure)).catch(function () {});
   const seal = document.querySelector("[data-skin-toggle]");
   if (seal) seal.style.display = name === "index.html" ? "" : "none";
 }
