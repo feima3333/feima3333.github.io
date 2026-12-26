@@ -5,5 +5,15 @@ garland.webp
   Public domain (CC0). Changes: only the band of garlands is kept, mirrored so
   that it repeats, and toned to the page.
 
+garland-warm.webp
+  The same band in the colours the page shows it in.
+
+portrait.webp, portrait-inked.webp
+  A pencil drawing. The second is cropped, faded out at the edge and already the
+  colour of ink on the vellum, so the browser has nothing left to blend.
+
+wax.webp
+  The seal in four pictures: the shadow of each half, then each half.
+
 vellum.webp, back.webp
   Made for this site.

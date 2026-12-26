@@ -371,7 +371,7 @@ export function createManuscript(rollUpAsked) {
   }
   // Almost clear and out of reach, everything is drawn once before it is needed: while the pointer
   // is on the seal, or else after the click.
-  let sketched = "", wanted = false;
+  let sketched = "", wanted = false, bare = () => {};
   function faint(on) {
     sheet.style.opacity = roll.box.style.opacity = on ? 0.01 : "";
     sheet.style.pointerEvents = on ? "none" : "";
@@ -407,9 +407,59 @@ export function createManuscript(rollUpAsked) {
   return {
     sheet,
     ready,
+    // A browser that has never drawn the manuscript needs time for each new kind of drawing in it. That is
+    // done unseen on the homepage, a piece at a time, and only while the reader leaves everything alone.
+    async rehearse() {
+      const stirs = ["pointermove", "pointerdown", "wheel", "scroll", "keydown", "resize"];
+      let last = performance.now(), begun = false, over = false;
+      const stir = () => { last = performance.now(); };
+      for (const type of stirs) addEventListener(type, stir, { passive: true, capture: true });
+      const drawn = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go))));
+      const log = (window.primeLog = []); // LAB
+      await ready();
+      const wax = $(".wax", roll.box);
+      const parts = [...$$(".ms-page > *, .ms-wrap > *, .ms-music, .ms-face, .ms-sign, .ms-shelf, .ms-figure", sheet), wax];
+      const show = (value) => { for (const part of parts) part.style.visibility = value; };
+      // The reader is on the seal, or has opened it: everything is there again, and drawn as it is needed.
+      bare = () => {
+        bare = () => {};
+        over = true;
+        sheet.classList.remove("is-bare");
+        show("");
+      };
+      const steps = [
+        ["roll", () => {
+          begun = true;
+          show("hidden");
+          sheet.classList.add("is-bare");
+          lift(0);
+          sheet.hidden = true;
+          roll.seal(roll.draw(0, 1), 0);
+          faint(true);
+          sketched = "roll";
+        }],
+        ["sheet", () => { sheet.hidden = false; sketched = `${innerWidth} ${innerHeight}`; }],
+        ["edges", () => sheet.classList.remove("is-bare")],
+        ...parts.map((part) => [part.className || part.tagName, () => { part.style.visibility = "visible"; }]),
+        ...[[-60, 1, 0], [innerHeight * 0.2, 1, 0.3], [innerHeight * 0.6, 0.6, 0.8]].map(([y, left, crack]) => ["way", () => roll.seal(pass(y, left, 0), crack)]),
+      ];
+      for (const [name, act] of steps) {
+        do await new Promise((go) => setTimeout(go, 80));
+        while (!over && (performance.now() - last < 1200 || document.hidden || gramophone?.dataset.state === "playing"));
+        if (over || wanted || isOpen || document.body.className) break;
+        const from = performance.now();
+        act();
+        await drawn();
+        log.push([name, Math.round(from), Math.round(performance.now() - from)]); // LAB
+      }
+      for (const type of stirs) removeEventListener(type, stir, { capture: true });
+      if (begun && !wanted && !isOpen && !document.body.className) this.away();
+      window.primed = true; // LAB
+    },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
       wanted = touching;
+      bare();
       $$("img", picture).forEach((img) => (img.loading = "eager"));
       await ready();
       if (wanted && sheet.hidden && !calm.matches) sketch();
@@ -418,6 +468,7 @@ export function createManuscript(rollUpAsked) {
     // The pointer has left again.
     away() {
       wanted = false;
+      bare();
       if (!sketched) return;
       lower();
       sheet.hidden = true;
@@ -425,6 +476,7 @@ export function createManuscript(rollUpAsked) {
     // begin() is told when the roll starts to move.
     unroll(begin, done) {
       wanted = false;
+      bare();
       loadShelf();
       sketch();
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;

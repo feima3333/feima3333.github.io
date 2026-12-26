@@ -207,6 +207,11 @@ body.archive-entering #archive-skip {
   background: #e8dbbe url(../img/manuscript/vellum.webp) 50% 0 / max(100%, 1100px) auto;
 }
 /* Handling has darkened the edges of the sheet. */
+/* While the paper alone is being drawn. */
+#manuscript.is-bare :is(.ms-page, .ms-garland)::before,
+#manuscript.is-bare .ms-garland::after {
+  content: none;
+}
 .ms-page::before {
   content: "";
   position: absolute;

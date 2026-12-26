@@ -301,6 +301,15 @@
     near.observe(seal);
   }
 
+  // LAB: ?prime=1 turns this on.
+  if (!saver && hover.matches && !calm.matches && !urlIsOpen() && /[?&]prime=1/.test(window.location.search)) {
+    window.setTimeout(function () {
+      load().then(function (manuscript) {
+        if (state === "standard") manuscript.rehearse();
+      });
+    }, 1500);
+  }
+
   if (urlIsOpen()) {
     // Coming back from another page returns to the text without a second opening.
     const visit = performance.getEntriesByType("navigation")[0];
