@@ -18,6 +18,7 @@
 .bookshelf__shelf.by-key:focus-within::after { content: ""; position: absolute; inset: auto auto 0 50%; width: 96px; height: 2px; margin-left: -48px; background: #a8541f; }
 .bookshelf--layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; visibility: hidden; }
 .bookshelf--layer.is-resting { position: absolute; z-index: 6; bottom: auto; } /* Under the music player. */
+.bookshelf--layer.is-away { z-index: 55; }
 .bookshelf--layer.is-shown { visibility: visible; }
 .bookshelf--layer:focus { outline: 0; }
 .bookshelf--layer.is-away { pointer-events: auto; }
@@ -42,6 +43,8 @@
 .bookshelf__bar button { display: inline-flex; justify-content: center; min-width: 44px; white-space: pre; align-items: center; min-height: 44px; padding: 0 6px; border: 0; color: var(--ink-2, #5d3621); background: none; font: 18px/1 "EB Garamond", Georgia, serif; cursor: pointer; }
 .bookshelf__bar button:hover { color: var(--accent, #742812); }
 .by-key .bookshelf__bar button:focus-visible { text-decoration: underline 2px #a8541f; text-underline-offset: 6px; }
+/* Ready beforehand, so that a tap has no new surfaces to make. */
+@media (hover: none) { .bookshelf__veil, .bookshelf--layer::before, .bookshelf__bar { will-change: opacity; } }
 @media (max-width: 640px), (max-height: 500px) {
   .is-open .bookshelf__veil { opacity: 1; }
 }

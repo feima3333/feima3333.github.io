@@ -719,6 +719,7 @@ async function build(container, shelf, layer, still, rest) {
   // With every book on the shelf the drawing lies on the page and scrolls with it, by itself; each frame
   // only brings it back under the screen. It is held to the screen while a book is out.
   function anchor() {
+    if (later) return; // It moves up to the screen once the book lies still.
     const free = !current && !closing;
     layer.classList.toggle("is-resting", free);
     layer.style.height = free ? `${screen.h}px` : "";
@@ -748,11 +749,12 @@ async function build(container, shelf, layer, still, rest) {
   // ── reading ──────────────────────────────────────────────────────────────
   let current = null, closing = null, tiltX = 0, tiltY = 0, wantX = 0, wantY = 0;
   let asleep = [];
-  // While a book is off the shelf, on its way back too, the rest of the page takes no focus and no clicks.
   function bar() {
-    const away = !!(current || closing);
     layer.classList.toggle("is-open", !!current);
-    layer.classList.toggle("is-away", away);
+    layer.classList.toggle("is-away", !!(current || closing));
+  }
+  // While a book is off the shelf, on its way back too, the rest of the page takes no focus and no clicks.
+  function hush(away) {
     if (away === !!asleep.length) return;
     asleep.forEach((o) => { o.inert = false; });
     asleep = away ? [...document.body.children].filter((o) => o !== layer && !o.inert) : [];
@@ -772,23 +774,33 @@ async function build(container, shelf, layer, still, rest) {
     });
     printed.replaceChildren(...links);
   }
-  function take(b) {
+  // With a finger the book sets off at once, and what the page has to do for it waits until the book lies still: all of
+  // it together is longer than a frame. The layer over the page takes every touch in the meantime.
+  let later = false;
+  function take(b, touched = false) {
     if (current || closing) return;
     current = b; b.over = false; b.goal = 1; setsOff = true;
     fill(b.data); bar();
-    back.focus({ preventScroll: true });
+    later = touched;
+    if (!later) attend();
     wake();
+  }
+  function attend() {
+    later = false;
+    hush(true);
+    back.focus({ preventScroll: true });
   }
   function putBack() {
     if (!current) return;
     current.goal = 0; closing = current; current = null;
     placeLinks(); bar();
-    layer.focus({ preventScroll: true }); // Its button is still asleep.
+    if (!LEAN || layer.classList.contains("by-key")) layer.focus({ preventScroll: true }); // Its button is still asleep.
+    later = false;
     wake();
   }
   function landed() {
     const button = spines[all.indexOf(closing)];
-    closing = null; bar();
+    closing = null; bar(); hush(false);
     button.focus({ preventScroll: true });
     if (all.length === 1) warm(all[0]);
   }
@@ -827,15 +839,44 @@ async function build(container, shelf, layer, still, rest) {
     b.ready = true;
     wake(); // Once that is over, the strokes.
   }
-  const ray = new THREE.Raycaster(), aim = new THREE.Vector2();
+  const ray = new THREE.Raycaster(), aim = new THREE.Vector2(), from = V(0, 0, 0), way = V(0, 0, 0);
+  const HULL = [["x", -0.03, W], ["y", -H / 2, H / 2], ["z", -T / 2 - BOARD, T / 2 + BOARD]];
   function pick(e) {
     aim.set((e.clientX / screen.w) * 2 - 1, 1 - (e.clientY / screen.h) * 2);
     ray.setFromCamera(aim, camera);
-    const hit = ray.intersectObjects(all.filter((b) => b.root.visible && b.p < 0.02).map((b) => b.root), true)[0];
-    if (!hit) return null;
-    let o = hit.object;
-    while (!o.userData.book) o = o.parent;
-    return o.userData.book;
+    // A closed book is a box, which is found much sooner than its thousands of triangles.
+    let found = null, near = Infinity;
+    for (const b of all) {
+      if (!b.root.visible || b.p >= 0.02) continue;
+      b.root.worldToLocal(from.copy(ray.ray.origin));
+      b.root.worldToLocal(way.copy(ray.ray.origin).add(ray.ray.direction)).sub(from);
+      let enter = 0, leave = Infinity;
+      for (const [axis, low, high] of HULL) {
+        const one = (low - from[axis]) / way[axis], two = (high - from[axis]) / way[axis];
+        enter = Math.max(enter, Math.min(one, two)); leave = Math.min(leave, Math.max(one, two));
+      }
+      if (enter <= leave && enter < near) { found = b; near = enter; }
+    }
+    return found;
+  }
+  // The graphics card of a phone dozes while nothing moves, and its first pictures come late. It is woken while the
+  // finger is still down, with pictures that nobody sees.
+  let stirring = 0;
+  function stir(b) {
+    cancelAnimationFrame(stirring);
+    let left = 15;
+    const turn = () => {
+      if (!left-- || !down || closing || !shown || !b.ready || kept !== lift) return;
+      stirring = requestAnimationFrame(turn);
+      if (raf) return;
+      const { p } = b, now = fine;
+      fine = allowed;
+      if (!p) at(b, 0.001);
+      draw(false);
+      if (!p) at(b, 0);
+      fine = now;
+    };
+    turn();
   }
   // Where a point of the open right page is on the screen. The page is not flat: it rises out of the gutter.
   const corner = new THREE.Vector3();
@@ -895,7 +936,12 @@ async function build(container, shelf, layer, still, rest) {
   }
 
   let down = null;
-  for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+  for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => {
+    down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+    const b = LEAN && down && !closing ? current || pick(e) : null;
+    if (b) stir(b);
+  });
+  back.addEventListener("pointerdown", (e) => { if (LEAN && current) { down = { x: e.clientX, y: e.clientY }; stir(current); } });
   listen(window, "pointercancel", () => { down = null; });
   listen(window, "pointermove", (e) => {
     if (e.pointerType === "mouse") { wantX = (e.clientX / screen.w) * 2 - 1; wantY = (e.clientY / screen.h) * 2 - 1; }
@@ -910,7 +956,7 @@ async function build(container, shelf, layer, still, rest) {
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     down = null;
     if (closing) return;
-    if (!current) { if (Math.hypot(dx, dy) > 8) return; const b = pick(e); if (b) take(b); return; }
+    if (!current) { if (Math.hypot(dx, dy) > 8) return; const b = pick(e); if (b) take(b, e.pointerType === "touch"); return; }
     if (Math.hypot(dx, dy) > 8) return;
     // Beside the book: put it back.
     const c = current.root.position.clone().project(camera), edge = V(current.root.position.x + W * readPose.s, current.root.position.y + (H / 2) * readPose.s, current.root.position.z).project(camera);
@@ -956,8 +1002,9 @@ async function build(container, shelf, layer, still, rest) {
     if (!busy) fine = 1; // At rest it is as fine as it can be.
     draw();
     clearTimeout(ready);
+    if (later && !busy) ready = setTimeout(() => { if (later && current) { attend(); wake(); } }, 180);
     // The page has come to rest: what the book needs to leave is drawn before anyone asks for it.
-    if (!busy && all.length === 1) ready = setTimeout(() => {
+    else if (!busy && all.length === 1) ready = setTimeout(() => {
       const { top, bottom } = shelf.getBoundingClientRect(), [b] = all;
       if (!shown || raf || current || closing || !b.ready || bottom < 0 || top > screen.h) return;
       if (!type.dataset.at) lay(b);
@@ -1044,11 +1091,11 @@ async function build(container, shelf, layer, still, rest) {
       layer.classList.add("is-shown");
       container.classList.add("is-drawn");
       if (held) spines[0].focus({ preventScroll: true });
-      if (open) take(all[0]);
+      if (open) take(all[0], LEAN && !held);
       else if (all.length === 1) warm(all[0]);
       return true;
     },
-    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); letter(); bar(); all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
+    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
     destroy() { shown = false; stops.abort(); layer.remove(); renderer.dispose(); },
   };
   return api;
