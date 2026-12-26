@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { createHorn } from "./horn.js?v=18";
+import { createHorn } from "./horn.js?v=19";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -89,8 +89,11 @@ function write(home) {
       </footer>
     </div>
   </div>`;
-  // The papers are on this page already.
-  $$('.ms-paper a[href="publications.html"]', sheet).forEach((a) => a.remove());
+  // The papers are on this page already, so their titles lead to the paper itself.
+  for (const item of $$(".ms-paper", sheet)) {
+    const title = $(".ms-title a", item), first = $(".ms-links a", item);
+    if (title && first) title.href = first.href;
+  }
   return sheet;
 }
 

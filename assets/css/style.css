@@ -99,6 +99,7 @@ body {
 /* Keep focused links and anchors clear of the sticky nav. The nav itself is exempt,
    so tabbing through it does not move the page. */
 section[id],
+article[id],
 main a,
 .footer a,
 .footer button {
@@ -574,29 +575,50 @@ button:focus-visible {
   font-size: var(--text-small);
 }
 
-/* The featured paper follows the research question, on the same text axis. */
+/* The featured paper is a note under the research question, on the same text axis. */
 .research {
   max-width: none;
+  margin-top: 34px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-soft);
   text-align: left;
-  padding-top: 26px;
-  border-top: 3px double var(--line);
 }
 
 .research .paper__title {
-  margin-top: 10px;
-  line-height: 1.15;
+  margin-top: 0;
+  font-size: clamp(21px, 1.2rem, 25px);
+  line-height: 1.25;
 }
 
-.research .paper__authors {
-  margin-top: 6px;
+.research .paper__title a:hover,
+.research .paper__title a:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.research__by {
+  margin-top: 2px;
+  font-size: var(--text-small);
+  font-style: italic;
+  color: var(--ink-3);
+}
+
+.research__by span {
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  color: inherit;
 }
 
 .research .paper__summary {
-  margin-top: 12px;
+  margin-top: 8px;
+  font-size: var(--text-small);
+  line-height: 1.55;
 }
 
 .research .paper__links {
-  margin-top: 10px;
+  margin-top: 2px;
   justify-content: flex-start;
 }
 
@@ -879,10 +901,6 @@ button:focus-visible {
   .research {
     margin-top: 22px;
     padding-top: 18px;
-  }
-
-  .research .paper__title {
-    font-size: clamp(24px, 6.7vw, 30px);
   }
 
   .research .paper__summary {

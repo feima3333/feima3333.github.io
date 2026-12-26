@@ -19,12 +19,12 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js?v=18"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css?v=18">
-  <link rel="stylesheet" href="assets/css/style.css?v=18">
-  <link rel="stylesheet" href="assets/css/scroll-skin.css?v=18">
-  <link rel="stylesheet" href="assets/css/horn.css?v=18">
-  <link rel="stylesheet" href="assets/css/gramophone.css?v=18">
+  <script defer src="assets/js/theme.js?v=19"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=19">
+  <link rel="stylesheet" href="assets/css/style.css?v=19">
+  <link rel="stylesheet" href="assets/css/scroll-skin.css?v=19">
+  <link rel="stylesheet" href="assets/css/horn.css?v=19">
+  <link rel="stylesheet" href="assets/css/gramophone.css?v=19">
 </head>
 <body data-skin="standard">
   <button id="archive-skip" type="button">Skip</button>
@@ -84,15 +84,11 @@
             <p class="prose">I study the science of deep learning. I use theory to guide experiments on what networks carry from one task to the next.</p>
 
             <article class="paper research" aria-labelledby="research-label">
-              <div class="paper__meta">2026 · NeurIPS Workshop · Poster</div>
-              <h3 class="paper__title" id="research-label"><a href="https://arxiv.org/abs/2610.00771">Localizing Transfer Between Memorization Tasks</a></h3>
-              <div class="paper__authors">Yimiao Yu &amp; Florentin Guth</div>
-              <p class="paper__summary">A few epochs of pre-training on random pixels can speed up memorizing CIFAR-10 images with random labels, even if we redraw the pixels each epoch.</p>
+              <h3 class="paper__title" id="research-label"><a href="publications.html#localizing-transfer">Localizing Transfer Between Memorization Tasks</a></h3>
+              <p class="research__by"><span class="paper__authors">With Florentin Guth</span>, <span class="paper__meta">NeurIPS 2026 workshop</span></p>
+              <p class="paper__summary">We study transfer between memorization tasks. We find two surprising patterns, equivalent and non-equivalent transfer, and partially localize them in the weight covariance.</p>
               <div class="paper__links">
                 <a href="https://arxiv.org/abs/2610.00771">arXiv</a>
-                <a href="https://arxiv.org/pdf/2610.00771">PDF</a>
-                <a href="https://github.com/feima3333/transfer-between-memorization-tasks">Code</a>
-                <a href="publications.html">All publications</a>
               </div>
               <!-- Drawing shown beside this paper in the manuscript only. -->
               <template data-archive-figure>
@@ -176,7 +172,7 @@
     </footer>
 
   </div>
-  <script src="assets/js/skin-switch.js?v=18"></script>
-  <script defer src="assets/js/gramophone.js?v=18"></script>
+  <script src="assets/js/skin-switch.js?v=19"></script>
+  <script defer src="assets/js/gramophone.js?v=19"></script>
 </body>
 </html>

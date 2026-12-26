@@ -1,5 +1,13 @@
 /* The draggable figure on the publications page. transfer-figure.js draws it; the numbers are in transfer-figure-data.js. */
-.tf { --half: oklch(0.42 0.08 250); max-width: 640px; margin: 44px auto 0; text-align: left; }
+/* It stays folded under the paper until someone asks for it. */
+.tf-fold { scroll-margin-top: 110px; }
+.tf-fold summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-family: var(--font-display); font-style: italic; font-size: var(--text-small); color: var(--ink-3); cursor: pointer; list-style: none; }
+.tf-fold summary::-webkit-details-marker { display: none; }
+.tf-fold summary::after { content: ""; width: 5px; height: 5px; margin-top: -4px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.tf-fold[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+.tf-fold summary:hover { color: var(--accent); }
+.tf-fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.tf { --half: oklch(0.42 0.08 250); max-width: 640px; margin: 22px auto 0; text-align: left; }
 :root[data-theme="dark"] .tf { --half: oklch(0.75 0.075 245); }
 .tf__say { margin: 0; min-height: 2.5em; font: 500 clamp(22px, 1.35rem, 27px)/1.25 var(--font-display); text-wrap: balance; }
 .tf__say b { white-space: nowrap; font-weight: 500; color: var(--accent); }
@@ -44,5 +52,5 @@
 @media (max-width: 339px) { .tf__say { min-height: 5em; } }
 @media (max-width: 380px) { .tf__pick legend { width: 100%; } }
 .tf sub { font-size: 0.72em; line-height: 0; }
-@media (scripting: none) { .tf { display: none; } }
+@media (scripting: none) { .tf-fold { display: none; } }
 @media print { .tf { break-inside: avoid; } .tf__pick { display: none; } }

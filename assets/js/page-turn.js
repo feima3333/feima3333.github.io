@@ -69,13 +69,14 @@ function show(name) {
   shown = name;
   if (view.page) settle(view);
   const figure = view.main.querySelector("[data-transfer-figure]");
-  if (figure) import("./transfer-figure.js?v=18").then((script) => script.mount(figure)).catch(function () {});
+  if (figure) import("./transfer-figure.js?v=19").then((script) => script.mount(figure)).catch(function () {});
   const seal = document.querySelector("[data-skin-toggle]");
   if (seal) seal.style.display = name === "index.html" ? "" : "none";
 }
 
 function scrollToPlace(y, hash) {
   const target = hash && document.getElementById(decodeURIComponent(hash.slice(1)));
+  if (target && target.matches("details")) target.open = true;
   if (target) target.scrollIntoView({ behavior: "instant" });
   else scrollTo({ top: y, behavior: "instant" });
 }
