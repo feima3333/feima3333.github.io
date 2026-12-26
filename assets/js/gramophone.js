@@ -29,6 +29,7 @@
   const caption = document.querySelector("[data-gramophone-caption]");
   const more = document.querySelector("[data-gramophone-more]");
   const phone = window.matchMedia("(max-width: 640px)");
+  const narrow = window.matchMedia("(max-width: 1459px)");
   let audio = null;
   let fade = 0;
 
@@ -52,7 +53,8 @@
   }
 
   // On the homepage and the publications page it can be dragged, and it stays where it
-  // is put. On a phone, or once moved, its caption is a note beside it that soon fades.
+  // is put. Where the margin is narrow, or once moved, its caption is a note beside it
+  // that soon fades.
   const KEY = "yy-gramophone";
   const EDGE = 4; // Pixels kept between it and the edge of the screen.
   const label = caption && caption.parentNode;
@@ -64,7 +66,7 @@
   } catch { /* Storage may be closed. */ }
 
   function place() {
-    const loose = Boolean(spot) || phone.matches;
+    const loose = Boolean(spot) || narrow.matches;
     const wide = document.documentElement.clientWidth;
     const high = window.innerHeight;
     const keep = (value, most) => Math.max(EDGE, Math.min(value, most - EDGE)) + "px";
@@ -393,7 +395,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=22").then(function () {
+    import("./page-turn.js?v=23").then(function () {
       turning = true;
     }, function () {});
   }
