@@ -87,14 +87,18 @@ body.archive-entering {
   overflow: hidden;
 }
 /* The homepage darkens a little under the roll. */
-body.archive-entering::after {
-  content: "";
+.ms-dim {
+  display: none;
   position: fixed;
   inset: 0;
   z-index: 50;
   background: #1a0f06;
-  opacity: var(--dim, 0);
+  opacity: 0;
   pointer-events: none;
+  will-change: opacity;
+}
+body.archive-entering .ms-dim {
+  display: block;
 }
 #archive-skip {
   display: none;
@@ -175,6 +179,10 @@ body.archive-entering #archive-skip {
   inset: 0;
   z-index: 60;
   overflow: hidden;
+  will-change: transform;
+}
+#manuscript.is-moving .ms-page {
+  will-change: transform;
 }
 @media screen {
   body[data-skin="manuscript"]:not(.archive-entering) .page {

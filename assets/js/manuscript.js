@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild } from "./gramophone-colour.js?v=34";
+import { gild } from "./gramophone-colour.js?v=35";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -207,8 +207,9 @@ function createRoll(backside) {
 }
 
 // Runs step(ms) every frame. The function it returns jumps to the end.
-function play(length, step, done) {
-  let start = 0, frame = 0, ended = false;
+// It starts once the first drawing is over and the screen keeps up again, which begin() is told.
+function play(length, step, done, begin) {
+  let start = 0, frame = 0, ended = false, first = 0, last = 0, even = 0;
   function end() {
     if (ended) return;
     ended = true;
@@ -216,12 +217,18 @@ function play(length, step, done) {
     done();
   }
   function tick(now) {
-    start ||= now;
+    if (!start) {
+      first ||= now;
+      even = last && now - last < 34 ? even + 1 : 0;
+      last = now;
+      if (even < 3 && now - first < 700) return void (frame = requestAnimationFrame(tick));
+      begin();
+      start = now;
+    }
     if (now - start >= length) return end();
     step(now - start);
     frame = requestAnimationFrame(tick);
   }
-  step(0);
   frame = requestAnimationFrame(tick);
   return end;
 }
@@ -235,7 +242,9 @@ export function createManuscript(rollUpAsked) {
   images.push($(".ms-face", sheet));
   const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
   const roll = createRoll(images[1]);
-  $(".page").after(sheet, roll.box);
+  const dim = document.createElement("div"); // The homepage darkens a little under the roll.
+  dim.className = "ms-dim";
+  $(".page").after(dim, sheet, roll.box);
 
   // The bookshelf is heavy, so it loads once the manuscript lies open. It draws over the page
   // and has to go before the roll moves. If it cannot be loaded, the entries below stand alone.
@@ -248,7 +257,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=34"))
+      .then(() => import("../bookshelf/bookshelf.js?v=35"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The manuscript has no bookshelf here.", error);
@@ -301,24 +310,36 @@ export function createManuscript(rollUpAsked) {
     if (event.persisted && !sheet.hidden) light(true);
   });
 
-  // While the roll moves, the sheet is a fixed layer over the homepage, cut off at the roll.
+  // While the roll moves, the sheet is a fixed layer over the homepage, cut off at the roll: a window
+  // that slides down while the page in it slides up, so nothing is painted again on the way.
+  let from = 0;
   function lift(y) {
+    from = Math.round(y);
     sheet.hidden = false;
     sheet.classList.add("is-moving");
-    page.style.transform = `translateY(${-y}px)`;
+    reveal(innerHeight);
     roll.measure();
     roll.box.hidden = false;
   }
-  function lower() {
-    sheet.classList.remove("is-moving");
-    sheet.style.clipPath = page.style.transform = "";
-    roll.box.hidden = true;
-    root.style.removeProperty("--dim");
+  function reveal(line) {
+    const rest = Math.round(clamp(innerHeight - line, 0, innerHeight));
+    sheet.style.transform = `translateY(${-rest}px)`;
+    page.style.transform = `translateY(${rest - from}px)`;
   }
-  function pass(y, left, dim) {
+  // Almost clear, everything is drawn once before it is needed.
+  function faint(on) {
+    sheet.style.opacity = roll.box.style.opacity = on ? 0.01 : "";
+  }
+  function lower() {
+    faint(false);
+    sheet.classList.remove("is-moving");
+    sheet.style.transform = page.style.transform = dim.style.opacity = "";
+    roll.box.hidden = true;
+  }
+  function pass(y, left, dark) {
     const r = roll.draw(y, left);
-    sheet.style.clipPath = `inset(0 0 ${Math.max(0, innerHeight - y - r * 0.6)}px 0)`;
-    root.style.setProperty("--dim", 0.28 * dim);
+    reveal(y + r * 0.6);
+    dim.style.opacity = 0.28 * dark;
     return r;
   }
 
@@ -335,22 +356,25 @@ export function createManuscript(rollUpAsked) {
     },
     unroll(done) {
       lift(0);
+      roll.seal(roll.draw(0, 1), 0);
+      faint(true);
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
       return play(DROP + HOLD + FALL, (t) => {
         const drop = 1 - (1 - ramp(t, 0, DROP)) ** 3;
         const f = ramp(t, DROP + HOLD, DROP + HOLD + FALL), fall = smooth(f) * 0.55 + f * f * 0.45;
         const r = pass(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
         roll.seal(r, ramp(t, DROP + 150, DROP + 800));
-      }, done);
+      }, done, () => faint(false));
     },
     rollUp(y, done) {
       lift(y);
       roll.seal(0, 1);
-      const from = innerHeight + 40, way = from + roll.radius * 2.6;
+      roll.draw(innerHeight + 40, 0);
+      const low = innerHeight + 40, way = low + roll.radius * 2.6;
       return play(RISE, (t) => {
         const f = smooth(t / RISE);
-        pass(from - way * f, f, 1 - f);
-      }, done);
+        pass(low - way * f, f, 1 - f);
+      }, done, () => {});
     },
     show() {
       lower();
