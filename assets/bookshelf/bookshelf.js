@@ -13,9 +13,9 @@ const BOOKS = [{
   year: "2026",
   tint: "#8a241a",
   links: [
-    ["Read the paper", "arXiv", "https://arxiv.org/abs/2610.00771"],
-    ["Download", "PDF", "https://arxiv.org/pdf/2610.00771"],
-    ["Code", "GitHub", "https://github.com/feima3333/transfer-between-memorization-tasks"],
+    ["arXiv", "https://arxiv.org/abs/2610.00771"],
+    ["PDF", "https://arxiv.org/pdf/2610.00771"],
+    ["GitHub", "https://github.com/feima3333/transfer-between-memorization-tasks"],
   ],
 }];
 // container: an empty block element with a height.
@@ -28,7 +28,7 @@ export async function createBookshelf(container) {
     layer.remove();
     const link = document.createElement("a"), image = document.createElement("img");
     link.className = "bookshelf__still";
-    link.href = BOOKS[0].links[1][2]; link.target = "_blank"; link.rel = "noopener";
+    link.href = BOOKS[0].links[1][1]; link.target = "_blank"; link.rel = "noopener";
     image.src = new URL("./shelf.webp", import.meta.url).href;
     image.alt = `A book on a shelf. Read ${BOOKS[0].title} (PDF)`;
     link.append(image);
@@ -64,6 +64,7 @@ async function build(shelf, layer, still) {
   const stops = new AbortController();
   const listen = (on, type, act, options) => on.addEventListener(type, act, { ...(options === true ? { capture: true } : options), signal: stops.signal });
   document.body.append(layer);
+  const screen = { w: innerWidth, h: innerHeight }; // without the scroll bar
 
   const PI = Math.PI;
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -230,35 +231,31 @@ async function build(shelf, layer, still) {
       g.textBaseline = "alphabetic";
     };
   }
-  // The opening: words on the left page, links on the right. A tall screen shows one page, which then holds both.
-  const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420];
-  const leafPaper = (draw) => sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => { g.scale(2, 2); paperGround(g, ...PAGE); draw(g, ...PAGE); });
-  function words(b, g, w, top, px) {
-    g.textAlign = "center"; g.fillStyle = INK;
-    let y = lines(g, b.title, FONT(px, "600"), w / 2, top, w * 0.8, px * 1.14);
-    y = lines(g, b.by, FONT(50, "italic"), w / 2, y + 10, w * 0.9, 56, (...a) => firm(g, ...a));
-    g.fillStyle = RED; g.fillRect(w / 2 - 60, y, 120, 2);
-    g.fillStyle = INK; return lines(g, b.about, FONT(49, "600"), w / 2, y + 82, w * 0.86, 62);
-  }
-  const LEFT = 90, ROW = 150;
-  function contents(b, g, w, top) {
-    b.links.forEach(([what, where], i) => {
-      const y = top + ROW * (i + 0.5) + 20;
-      g.fillStyle = INK; g.textAlign = "left"; g.font = FONT(68, "600"); g.fillText(what, LEFT, y);
-      const from = LEFT + g.measureText(what).width + 22;
-      g.fillStyle = RED; g.textAlign = "right"; g.font = FONT(60, "italic"); firm(g, where, w - LEFT, y);
-      const to = w - LEFT - g.measureText(where).width - 22;
-      for (let x = to; x > from; x -= 19) { g.beginPath(); g.arc(x, y - 4, 3, 0, 7); g.fill(); }
+  // The opening: the left page stays empty, the right one is set like a paper on the homepage.
+  const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96;
+  // Returns the page and where its links are: [x, y, width, height] on a page of 900 by 1420.
+  function paperPage(b) {
+    const spots = [];
+    const page = sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
+      const wide = PAGE[0] - 2 * MARGIN + 24;
+      g.scale(2, 2); paperGround(g, ...PAGE);
+      g.textAlign = "left"; g.fillStyle = INK;
+      let y = lines(g, b.title, FONT(80, "600"), MARGIN, 300, wide, 90);
+      y = lines(g, b.by, FONT(52, "italic"), MARGIN, y + 6, wide, 60, (...a) => firm(g, ...a));
+      y = lines(g, b.about, FONT(54, "600"), MARGIN, y + 42, wide, 70) + 62;
+      g.fillStyle = RED; g.font = FONT(62, "600");
+      let x = MARGIN;
+      for (const [name] of b.links) {
+        const width = g.measureText(name).width;
+        g.fillText(name, x, y); g.fillRect(x, y + 14, width, 3);
+        spots.push([x - 24, y - 82, width + 48, 124]);
+        x += width + 74;
+      }
     });
+    return { page, spots };
   }
-  const ROWS = { wide: 520, tall: 910 };
-  const left = (b) => leafPaper((g, w) => words(b, g, w, 330, 84));
-  const right = (b, tall) => leafPaper((g, w) => {
-    if (tall) words(b, g, w, 160, 68);
-    else { g.fillStyle = RED; g.textAlign = "center"; g.font = '600 38px "Fermat Inscriptional", serif'; g.letterSpacing = "4px"; g.fillText("CONTENTS", w / 2, 400); g.letterSpacing = "0px"; }
-    contents(b, g, w, tall ? ROWS.tall : ROWS.wide);
-  });
   const blank = sheet(90, 142, paperGround);
+
   // ── pencil ───────────────────────────────────────────────────────────────
   // Every mesh has two materials: the real one, and white card, which the pencil pass turns into
   // outlines and hatching. In the real one the furniture only hides what stands behind it.
@@ -278,9 +275,9 @@ async function build(shelf, layer, still) {
     fragmentShader: "varying vec3 n;varying float d;void main(){gl_FragColor=vec4(normalize(n)*(gl_FrontFacing?1.:-1.),d);}" });
   const pencil = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor,
-    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 } },
+    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 } },
     vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row;uniform vec3 px;uniform float slide,away;
+    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row;uniform vec3 px;uniform float slide,away;uniform vec2 has;
   vec4 colour(vec4 R){gl_FragColor=vec4(R.a>.001?R.rgb/R.a:vec3(0.),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -310,7 +307,7 @@ async function build(shelf, layer, still) {
     float e=max(.46*(line(q+j,.6*px.z)+line(q+j+px.xy*.45,.6*px.z)),line(q+j2,.5*px.z)*.36);
     float grain=.62+.55*n(p*1.7)*n(p*.9+5.)+.22*n(p*.06);
     // The books have their own colour; on the shelf they keep the drawn outline.
-    vec4 taken=colour(texture2D(real,q)), full=taken+colour(texture2D(row,q))*(1.-.88*away)*(1.-taken.a);
+    vec4 taken=colour(texture2D(real,q))*has.x, full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
     float a=clamp(max(s*(1.-full.a),e*mix(1.,.8,full.a))*grain,0.,.94)*(1.-.9*away)*(1.-taken.a*away);
     gl_FragColor=vec4(vec3(.36,.24,.155)*mix(1.,.55,full.a)*a,a)+full*(1.-a);
   }` });
@@ -334,7 +331,9 @@ async function build(shelf, layer, still) {
     scene.overrideMaterial = null;
     dress("real");
     if (taken) taken.root.visible = false;
-    if (others.length) pass(row); else { renderer.setRenderTarget(row); renderer.clear(); }
+    if (others.length) pass(row);
+    // A picture that was not drawn this time still holds an earlier one, so it is left out.
+    pencil.uniforms.has.value.set(taken ? 1 : 0, others.length ? 1 : 0);
     if (taken) {
       taken.root.visible = true;
       others.forEach((o) => { o.root.visible = false; });
@@ -347,7 +346,7 @@ async function build(shelf, layer, still) {
       furniture.traverse((o) => { o.castShadow = true; });
       wall.material.opacity = drawn;
       others.forEach((o) => { o.root.visible = true; });
-    } else { renderer.setRenderTarget(real); renderer.clear(); }
+    }
     wall.visible = true;
     renderer.setRenderTarget(null);
     if (show) { renderer.clear(); renderer.render(paint, eye); }
@@ -410,8 +409,9 @@ async function build(shelf, layer, still) {
         const t = tex(s);
         return back ? mirrored(t) : t;
       };
-      const right = this.rightPage();
-      [[blank, blank], [blank, blank], [blank, left(this.data)], [right.image, blank], [blank, blank]].forEach(([a, b]) => {
+      const { page, spots } = paperPage(this.data);
+      this.spots = spots;
+      [[blank, blank], [blank, blank], [blank, blank], [page, blank], [blank, blank]].forEach(([a, b]) => {
         const g = new THREE.PlaneGeometry(PW, PH, SEG, 1);
         const leaf = new THREE.Group();
         for (const [s, back] of [[a, false], [b, true]]) {
@@ -424,18 +424,13 @@ async function build(shelf, layer, still) {
         this.root.add(leaf);
         this.leaves.push(leaf);
       });
-      this.fit();
     }
-    // The right page has a second form for a tall screen, drawn when it is first needed.
-    rightPage() { return (this.right ??= {})[view.tall ? "tall" : "wide"] ??= tex(right(this.data, view.tall)); }
-    fit() { if (this.leaves.length) this.leaves[this.last + 1].children[0].userData.real.map = this.rightPage(); }
     get papers() { return this.leaves.flatMap((leaf) => leaf.children.map((m) => m.userData.real)); }
     release() {
       if (this.p > 0) return;
       this.papers.forEach((m) => { m.map.dispose(); m.dispose(); });
-      Object.values(this.right ?? {}).forEach((t) => t.dispose());
       this.leaves.forEach((leaf) => { leaf.userData.g.dispose(); this.root.remove(leaf); });
-      this.leaves = []; this.right = null;
+      this.leaves = [];
     }
     bend(leaf, k, open) {
       const { g, t } = leaf.userData, p = g.attributes.position, n = this.leaves.length, ds = PW / SEG;
@@ -518,10 +513,9 @@ async function build(shelf, layer, still) {
   function layout() {
     const vh = 2 * 6 * Math.tan((14 * PI) / 180), vw = vh * camera.aspect;
     view = { w: vw, h: vh, tall: camera.aspect < 1 };
-    all.forEach((b) => b.fit());
     // The shelf lives in a block of the page; its room is that block in world units.
-    if (!innerWidth || !shelf.clientWidth) return;
-    const box = shelf.getBoundingClientRect(), room = { w: (box.width / innerWidth) * vw, h: (box.height / innerHeight) * vh };
+    if (!screen.w || !shelf.clientWidth) return;
+    const box = shelf.getBoundingClientRect(), room = { w: (box.width / screen.w) * vw, h: (box.height / screen.h) * vh };
     // The books stand at an angle, spine first, and the whole shelf is seen a little from above.
     const n = all.length, yaw = n === 1 ? 1.06 : 1.2, thick = (T / 2 + BOARD) * Math.sin(yaw), deep = W * Math.cos(yaw);
     const apart = clamp(2.2 / n, 0.36, 0.55), wide = (n - 1) * apart + deep + 2 * thick;
@@ -544,10 +538,19 @@ async function build(shelf, layer, still) {
     readPose = { z: zr - T / 2 * rs, y: h * bar * 0.5, s: rs };
   }
   let readPose, lift = 0;
+  // With every book on the shelf the drawing lies on the page and scrolls with it, by itself; each frame
+  // only brings it back under the screen. It is held to the screen while a book is out.
+  function anchor() {
+    const free = !current && !closing;
+    layer.classList.toggle("is-resting", free);
+    layer.style.height = free ? `${screen.h}px` : "";
+    layer.style.top = free ? "0px" : "";
+    if (free) layer.style.top = `${-layer.getBoundingClientRect().top}px`;
+  }
   // Moves the furniture with the page, so that the wall behind it scrolls exactly with the text.
   function follow() {
     const box = shelf.getBoundingClientRect();
-    lift = (0.5 - (box.top + box.height / 2) / innerHeight) * view.h * ((6 - wall.position.z) / 6);
+    lift = (0.5 - (box.top + box.height / 2) / screen.h) * view.h * ((6 - wall.position.z) / 6);
     furniture.position.y = furniture.userData.y + lift;
     key.position.y = 2.9 + lift; key.target.position.y = lift;
   }
@@ -580,10 +583,10 @@ async function build(shelf, layer, still) {
   function fill(b) {
     layer.setAttribute("aria-label", b.title);
     layer.querySelector(".bookshelf__words").textContent = `${b.title}. ${b.by}. ${b.about}`;
-    links = b.links.map(([what, where, href]) => {
+    links = b.links.map(([name, href]) => {
       const link = document.createElement("a");
       Object.assign(link, { className: "bookshelf__link", href, target: "_blank", rel: "noopener" });
-      link.setAttribute("aria-label", `${what}, ${where} (opens in a new tab)`);
+      link.setAttribute("aria-label", `${name} (opens in a new tab)`);
       return link;
     });
     printed.replaceChildren(...links);
@@ -627,7 +630,7 @@ async function build(shelf, layer, still) {
   }
   const ray = new THREE.Raycaster(), at = new THREE.Vector2();
   function pick(e) {
-    at.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    at.set((e.clientX / screen.w) * 2 - 1, 1 - (e.clientY / screen.h) * 2);
     ray.setFromCamera(at, camera);
     const hit = ray.intersectObjects(all.filter((b) => b.root.visible && b.p < 0.02).map((b) => b.root), true)[0];
     if (!hit) return null;
@@ -640,11 +643,11 @@ async function build(shelf, layer, still) {
   function placeLinks() {
     const ready = !!current && current.p === 1;
     if (ready) {
-      const top = view.tall ? ROWS.tall : ROWS.wide, { root } = current;
-      const px = (x, y) => { corner.set((x / PAGE[0]) * PW, (0.5 - y / PAGE[1]) * PH, T / 2 + 0.02); root.localToWorld(corner).project(camera); return [((corner.x + 1) / 2) * innerWidth, ((1 - corner.y) / 2) * innerHeight]; };
+      const { root, spots } = current;
+      const px = (x, y) => { corner.set((x / PAGE[0]) * PW, (0.5 - y / PAGE[1]) * PH, T / 2 + 0.02); root.localToWorld(corner).project(camera); return [((corner.x + 1) / 2) * screen.w, ((1 - corner.y) / 2) * screen.h]; };
       root.updateMatrixWorld();
       links.forEach((link, i) => {
-        const [x0, y0] = px(LEFT - 26, top + ROW * i), [x1, y1] = px(PAGE[0] - LEFT + 26, top + ROW * (i + 1));
+        const [x, y, w, h] = spots[i], [x0, y0] = px(x, y), [x1, y1] = px(x + w, y + h);
         link.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
       });
     }
@@ -657,7 +660,7 @@ async function build(shelf, layer, still) {
   for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
   listen(window, "pointercancel", () => { down = null; });
   listen(window, "pointermove", (e) => {
-    if (e.pointerType === "mouse") { wantX = (e.clientX / innerWidth) * 2 - 1; wantY = (e.clientY / innerHeight) * 2 - 1; }
+    if (e.pointerType === "mouse") { wantX = (e.clientX / screen.w) * 2 - 1; wantY = (e.clientY / screen.h) * 2 - 1; }
     const b = current || closing || e.pointerType !== "mouse" || !shelf.contains(e.target) ? null : pick(e);
     if (b) warm(b);
     all.forEach((o) => { o.over = o === b; });
@@ -673,12 +676,12 @@ async function build(shelf, layer, still) {
     if (Math.hypot(dx, dy) > 8) return;
     // Beside the book: put it back.
     const c = current.root.position.clone().project(camera), edge = V(current.root.position.x + W * readPose.s, current.root.position.y + (H / 2) * readPose.s, current.root.position.z).project(camera);
-    const x = (e.clientX / innerWidth) * 2 - 1, y = 1 - (e.clientY / innerHeight) * 2, half = edge.x - c.x;
+    const x = (e.clientX / screen.w) * 2 - 1, y = 1 - (e.clientY / screen.h) * 2, half = edge.x - c.x;
     if (Math.abs(x - c.x) > half * 1.04 || Math.abs(y - c.y) > (edge.y - c.y) * 1.03) putBack();
   });
   // Reached with the keyboard, the book comes forward as it does under the mouse.
   spines.forEach((button, i) => {
-    button.addEventListener("focus", () => { if (button.matches(":focus-visible")) { all[i].over = true; warm(all[i]); wake(); } });
+    button.addEventListener("focus", () => { if (shelf.classList.contains("by-key")) { all[i].over = true; warm(all[i]); wake(); } });
     button.addEventListener("blur", () => { all[i].over = false; wake(); });
     button.addEventListener("click", () => take(all[i]));
   });
@@ -690,8 +693,8 @@ async function build(shelf, layer, still) {
     if (scrolls && !magnified()) e.preventDefault();
   }, true);
   // Focus shows only to someone who is using the keyboard.
-  listen(window, "keydown", () => layer.classList.add("by-key"), true);
-  listen(window, "pointerdown", () => layer.classList.remove("by-key"), true);
+  listen(window, "keydown", () => { for (const o of [layer, shelf]) o.classList.add("by-key"); }, true);
+  listen(window, "pointerdown", () => { for (const o of [layer, shelf]) o.classList.remove("by-key"); }, true);
   // The page stays where it is while a book is open. After a pinch, one finger moves the enlarged view.
   const magnified = () => (window.visualViewport?.scale ?? 1) > 1.01;
   for (const type of ["wheel", "touchmove"]) listen(layer, type, (e) => { if (current && !e.ctrlKey && !(e.touches?.length > 1) && !magnified()) e.preventDefault(); }, { passive: false });
@@ -707,10 +710,11 @@ async function build(shelf, layer, still) {
     tiltX += (wantX - tiltX) * chase; tiltY += (wantY - tiltY) * chase;
     if (Math.abs(wantX - tiltX) + Math.abs(wantY - tiltY) > 2e-3) busy = true;
     if (!readPose) return false;
+    anchor();
     follow();
     all.forEach((b) => { if (b.root.visible) pose(b); });
     placeLinks();
-    pencil.uniforms.slide.value = (innerHeight - shelf.getBoundingClientRect().top);
+    pencil.uniforms.slide.value = (screen.h - shelf.getBoundingClientRect().top);
     draw();
     return busy;
   }
@@ -722,17 +726,18 @@ async function build(shelf, layer, still) {
   }
   function wake() { if (!raf && shown) { last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
   function resize() {
+    screen.w = layer.clientWidth || innerWidth; screen.h = innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.setSize(screen.w, screen.h, false);
     renderer.getDrawingBufferSize(size);
     for (const t of [light, shape, real, row]) t.setSize(size.x, size.y);
     pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
-    camera.aspect = innerWidth / innerHeight;
+    camera.aspect = screen.w / screen.h;
     camera.updateProjectionMatrix();
     layout(); wake();
   }
   listen(window, "resize", resize);
-  listen(window, "scroll", wake, { passive: true });
+  listen(window, "scroll", wake, { passive: true, capture: true });
   canvas.addEventListener("webglcontextlost", () => { api.hide(); api.destroy(); still(); });
 
   const api = {

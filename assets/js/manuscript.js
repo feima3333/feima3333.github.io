@@ -210,7 +210,7 @@ export function createManuscript(rollUpAsked) {
   const place = $(".ms-shelf", sheet);
   let shelf = null, isOpen = false;
   function loadShelf() {
-    shelf ||= import("../bookshelf/bookshelf.js?v=20")
+    shelf ||= import("../bookshelf/bookshelf.js?v=21")
       .then((module) => module.createBookshelf(place))
       .catch((error) => {
         console.info("The manuscript has no bookshelf here.", error);

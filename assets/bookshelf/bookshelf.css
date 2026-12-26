@@ -6,8 +6,9 @@
 .bookshelf__still img { max-width: 100%; height: 100%; object-fit: contain; }
 .bookshelf__still:focus-visible { outline: 0; }
 /* Keyboard focus: a short rule under the shelf. */
-.bookshelf:not(.bookshelf--layer):has(:focus-visible)::after { content: ""; position: absolute; inset: auto auto 0 50%; width: 96px; height: 2px; margin-left: -48px; background: #a8541f; }
+.bookshelf__shelf.by-key:focus-within::after { content: ""; position: absolute; inset: auto auto 0 50%; width: 96px; height: 2px; margin-left: -48px; background: #a8541f; }
 .bookshelf--layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 0.35s, visibility 0.35s; }
+.bookshelf--layer.is-resting { position: absolute; bottom: auto; }
 .bookshelf--layer.is-shown { visibility: visible; opacity: 1; }
 .bookshelf--layer:focus { outline: 0; }
 .bookshelf--layer.is-away { pointer-events: auto; }
