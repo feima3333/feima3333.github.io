@@ -40,6 +40,7 @@
     button.dataset.state = state;
     button.setAttribute("aria-pressed", String(on));
     follow();
+    document.querySelectorAll(".records__toggle").forEach((one) => word(one, on));
     if (caption) {
       caption.textContent =
         state === "error"
@@ -110,6 +111,21 @@
     shut.addEventListener("click", close);
     return shut;
   }
+  // Pause, or play from the same place, in the note and in the card of records.
+  function word(one, on) {
+    one.querySelector("path").setAttribute("d", on ? "M4 2.5v11M10 2.5v11" : "M3.5 2.5l8 5.5-8 5.5z");
+    one.lastChild.textContent = on ? "Pause" : "Play";
+  }
+  function switcher() {
+    const one = document.createElement("button");
+    one.type = "button";
+    one.className = "records__toggle";
+    one.innerHTML = '<svg viewBox="0 0 14 16" aria-hidden="true"><path/></svg><span></span>';
+    word(one, ["loading", "playing"].includes(button.dataset.state));
+    one.addEventListener("click", () => toggle());
+    return one;
+  }
+  if (more) more.before(switcher());
   if (label)
     label.append(cross("Close this note", function () {
       hushed = true;
@@ -255,7 +271,7 @@
   function seat(box, disc, shut) {
     if (sleeves) return;
     const stage = box.querySelector(".records__sleeves");
-    const mine = (sleeves = import("../sleeves/sleeves.js?v=29")
+    const mine = (sleeves = import("../sleeves/sleeves.js?v=30")
       .then(function (m) {
         if (mine !== sleeves) return null;
         return m.createSleeves(stage, {
@@ -373,6 +389,7 @@
       if (shelf) return unshelve(true);
       shelf = list();
       shelf.prepend(cross("Close the list of records", () => unshelve(true)));
+      shelf.lastChild.before(switcher());
       shelf.classList.add("records--card");
       shelf.setAttribute("role", "group");
       shelf.setAttribute("aria-label", "Records");
@@ -395,6 +412,15 @@
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && shelf) unshelve(shelf.contains(document.activeElement));
+    });
+    // Among the sleeves, Enter plays the one that is out and the space bar pauses.
+    ["keydown", "keyup"].forEach(function (type) {
+      document.addEventListener(type, function (event) {
+        const at = document.activeElement;
+        if (event.key !== " " || !(shelf || open) || !(at === document.body || at.closest(".sleeves"))) return;
+        event.preventDefault();
+        if (type === "keydown" && !event.repeat) toggle();
+      });
     });
     document.addEventListener("pointerdown", function (event) {
       if (shelf && ![shelf, more, button].some((part) => part.contains(event.target))) unshelve();
@@ -526,7 +552,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=29").then(function () {
+    import("./page-turn.js?v=30").then(function () {
       turning = true;
     }, function () {});
   }

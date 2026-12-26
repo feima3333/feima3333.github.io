@@ -1,8 +1,8 @@
 // The reading stage around the 3D scroll: builds its pages from the homepage's own
 // text, keeps that text on the vellum, and handles paging. skin-switch.js decides
 // when it opens and falls back to the canvas version if anything here fails.
-import { createScroll, END } from "./scroll3d.js?v=29";
-import { createHorn } from "./horn.js?v=29";
+import { createScroll, END } from "./scroll3d.js?v=30";
+import { createHorn } from "./horn.js?v=30";
 
 const FACES = [
   ["600 24px Cinzel", "A"],
