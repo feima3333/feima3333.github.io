@@ -241,8 +241,11 @@ export function createManuscript(rollUpAsked) {
       picture.dataset.state = gramophone.dataset.state;
       picture.setAttribute("aria-hidden", "true");
       picture.append($("svg", gramophone).cloneNode(true));
-      pair.prepend(gramophone);
-      pair.after(caption);
+      // Moving it when it is there already would lose the keyboard's place.
+      if (gramophone.parentNode !== pair) {
+        pair.prepend(gramophone);
+        pair.after(caption);
+      }
       corner.replaceChildren(picture);
     } else corner.replaceChildren(gramophone, caption);
     window.dispatchEvent(new Event("resize")); // It takes its place there.
