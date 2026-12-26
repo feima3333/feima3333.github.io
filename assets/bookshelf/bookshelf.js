@@ -37,6 +37,10 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
     await rest();
     since = performance.now();
   };
+  // For long work: rests only when a good part of a frame has gone.
+  pause.often = () => (performance.now() - since > 5 ? pause() : null);
+  // Waiting, for the network or for the graphics card, is not work.
+  pause.over = async (promise) => { worked += performance.now() - since; const value = await promise; since = performance.now(); return value; };
   container.append(shelf);
   try {
     return await build(container, shelf, layer, still, pause);
@@ -62,7 +66,7 @@ async function build(container, shelf, layer, still, rest) {
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-modal", "true");
   layer.innerHTML = `<div class="bookshelf__veil"></div><canvas aria-hidden="true"></canvas>
-    <p class="bookshelf__words"></p><svg class="bookshelf__type" viewBox="0 0 900 1420" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="bookshelf__links"></div>
+    <p class="bookshelf__words"></p><div inert><svg class="bookshelf__type" viewBox="0 0 900 1420" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="bookshelf__links"></div>
     <div class="bookshelf__bar"><button type="button">Put back</button></div>`;
   const canvas = layer.querySelector("canvas"), back = layer.querySelector("button"), printed = layer.querySelector(".bookshelf__links"), type = layer.querySelector(".bookshelf__type");
   const stops = new AbortController();
@@ -84,7 +88,7 @@ async function build(container, shelf, layer, still, rest) {
   // the way. (The canvas itself only shows finished pictures.)
   const LEAN = matchMedia("(hover: none)").matches;
   const TURN = LEAN ? 0.7 : 1; // How fast the book opens, once it is in front of the reader.
-  const LATE = LEAN ? 0.05 : 0.1; // After a longer wait than this, in seconds, a book goes on from where it was instead of leaping.
+  const LATE = LEAN ? 0.05 : 0.1; // After a longer wait than this, in seconds, a book goes on from where it was instead of leaping, unless every frame is late.
   const PULL = CALM ? 0.01 : 2.5; // seconds
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !LEAN, failIfMajorPerformanceCaveat: true });
@@ -97,8 +101,15 @@ async function build(container, shelf, layer, still, rest) {
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   camera.position.z = 6;
   {
-    const pmrem = new THREE.PMREMGenerator(renderer);
+    // The light of a room, blurred in a dozen steps. Together they would hold up the page for several frames, so each
+    // is put off until there is time for it.
+    const pmrem = new THREE.PMREMGenerator(renderer), steps = [], blur = pmrem._renderCube;
+    pmrem._renderCube = (to, level, material) => {
+      const values = Object.entries(material.uniforms).map(([name, { value }]) => [name, value]);
+      steps.push(() => { for (const [name, value] of values) material.uniforms[name].value = value; blur.call(pmrem, to, level, material); });
+    };
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+    for (const step of steps) { await rest(); step(); }
     scene.environmentIntensity = 0.5;
   }
   renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
@@ -137,19 +148,20 @@ async function build(container, shelf, layer, still, rest) {
     return mix(mix(at(i, j), at(i + 1, j), u), mix(at(i, j + 1), at(i + 1, j + 1), u), v);
   };
   const fbm = (x, y) => noise(x, y) * 0.5 + noise(x * 2.1, y * 2.1) * 0.27 + noise(x * 4.3, y * 4.3) * 0.15 + noise(x * 9, y * 9) * 0.08;
-  function pixels(w, h, f) {
-    return sheet(w, h, (g) => {
-      const d = g.createImageData(w, h);
-      for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) {
+  async function pixels(w, h, f) {
+    const d = new ImageData(w, h);
+    for (let y = 0, k = 0; y < h; y++) {
+      if (y % 8 === 0) await rest.often();
+      for (let x = 0; x < w; x++, k += 4) {
         const c = f(x, y);
         d.data[k] = c[0]; d.data[k + 1] = c[1]; d.data[k + 2] = c[2]; d.data[k + 3] = 255;
       }
-      g.putImageData(d, 0, 0);
-    });
+    }
+    return sheet(d.width, d.height, (g) => g.putImageData(d, 0, 0));
   }
-  const grain = tex(pixels(512, 512, (x, y) => { const n = 255 * clamp(0.75 * Math.abs(noise(x / 5, y / 5) - 0.5) * 2 + 0.35 * noise(x / 2, y / 2)); return [n, n, n]; }), false);
+  const grain = tex(await pixels(512, 512, (x, y) => { const n = 255 * clamp(0.75 * Math.abs(noise(x / 5, y / 5) - 0.5) * 2 + 0.35 * noise(x / 2, y / 2)); return [n, n, n]; }), false);
   grain.wrapS = grain.wrapT = THREE.MirroredRepeatWrapping;
-  const mottled = pixels(256, 384, (x, y) => { const n = 90 + 150 * fbm(x / 38, y / 38); return [n, n, n]; });
+  const mottled = await pixels(256, 384, (x, y) => { const n = 90 + 150 * fbm(x / 38, y / 38); return [n, n, n]; });
 
   await rest();
 
@@ -249,14 +261,16 @@ async function build(container, shelf, layer, still, rest) {
   const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96, DENSE = LEAN ? 1.25 : 2;
   // Rag paper, with the gutter at its left: uneven in tone, a fine grain and loose fibres, darker where it goes into
   // the gutter and a little at its edges. Nothing in it repeats or runs straight, or it reads as a grid behind the type.
+  await rest();
+  const felt = await pixels(PAGE[0] / 2, PAGE[1] / 2, (x, y) => {
+    const broad = fbm((x * 0.8 + y * 0.6) / 95 + 9, (y * 0.8 - x * 0.6) / 95 + 90);
+    const pulp = noise((x * 0.6 - y * 0.8) / 5.3 + 300, (y * 0.6 + x * 0.8) / 7.1 + 300), fine = noise((x * 0.92 + y * 0.39) / 1.3 + 700, (y * 0.92 - x * 0.39) / 1.3 + 700);
+    const n = 1 - 0.13 * (1 - broad) - 0.04 * pulp - 0.05 * fine;
+    return [255 * n, 253 * n, 247 * n];
+  });
+  await rest();
   const blank = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
     const [w, h] = PAGE, kept = seed;
-    const felt = pixels(w / 2, h / 2, (x, y) => {
-      const broad = fbm((x * 0.8 + y * 0.6) / 95 + 9, (y * 0.8 - x * 0.6) / 95 + 90);
-      const pulp = noise((x * 0.6 - y * 0.8) / 5.3 + 300, (y * 0.6 + x * 0.8) / 7.1 + 300), fine = noise((x * 0.92 + y * 0.39) / 1.3 + 700, (y * 0.92 - x * 0.39) / 1.3 + 700);
-      const n = 1 - 0.13 * (1 - broad) - 0.04 * pulp - 0.05 * fine;
-      return [255 * n, 253 * n, 247 * n];
-    });
     g.scale(DENSE, DENSE);
     g.fillStyle = "#faf1df"; g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = "multiply";
@@ -279,6 +293,7 @@ async function build(container, shelf, layer, still, rest) {
     shadow(0, h, 0, h * 0.9, [0, 0.18], [1, 0]);
     seed = kept;
   });
+  await rest();
   // The edges of the pages underneath, each a little further out than the one above.
   const PILE = 0.021, pile = tex(sheet(64, 16, (g, w, h) => {
     g.fillStyle = "#dfcca4"; g.fillRect(0, 0, w, h);
@@ -340,7 +355,8 @@ async function build(container, shelf, layer, still, rest) {
   // The pencil strokes of the shelf without the book, and with it: hatching and outlines, how strong they are and
   // nothing else.
   const strokes = new THREE.WebGLRenderTarget(4, 4, { samples: 0, depthBuffer: false }), before = strokes.clone();
-  let kept = null; // where the page was when they were drawn
+  let setsOff = false;
+  let kept = null, paired = false; // where the page was when they were drawn, and whether both were
   // The moving book is drawn into this much of its picture, less where the phone cannot keep up.
   const COARSE = 0.7;
   let fine = 1, allowed = 1, pace = 1, late = 0;
@@ -406,42 +422,59 @@ async function build(container, shelf, layer, still, rest) {
   const both = (mesh, drawn) => { mesh.userData.real = mesh.material; mesh.userData.pencil = drawn; coat = ""; return mesh; };
   const pass = (to) => { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, camera); };
   // What the pencil needs to know: how light everything is, and its shape.
-  function sketch() {
+  function* sketch() {
     wall.visible = true;
     renderer.shadowMap.needsUpdate = true;
     dress("pencil"); pass(light);
+    yield;
     wall.visible = false; scene.overrideMaterial = shapeMat; pass(shape);
     scene.overrideMaterial = null;
     dress("real");
+    yield;
   }
+  const sketched = () => { for (const part of sketch()); };
   // On a phone the strokes are drawn once, with the book in its place and without it, and not again until the page moves.
-  function keep(b) {
+  function keep(b, both) {
+    half(b, false);
+    paired = both;
+    if (all.length > 1) { b.root.visible = false; dress("real"); pass(row); b.root.visible = true; }
+    renderer.setRenderTarget(null);
+    kept = lift;
+  }
+  function half(b, there) {
     const { p } = b, { part, strokes: s, before: t } = pencil.uniforms;
-    b.p = 0; b.step(0); pose(b);
+    at(b, 0);
     part.value = 1;
     s.value = t.value = null; // They cannot be read while they are written.
-    for (const [to, there] of [[before, true], [strokes, false]]) {
-      b.root.visible = there;
-      sketch();
-      renderer.setRenderTarget(to); renderer.clear(); renderer.render(paint, eye);
-    }
-    if (all.length > 1) pass(row);
+    b.root.visible = there;
+    sketched();
+    renderer.setRenderTarget(there ? before : strokes); renderer.clear(); renderer.render(paint, eye);
     renderer.setRenderTarget(null);
     s.value = strokes.texture; t.value = before.texture;
     b.root.visible = wall.visible = true;
-    b.p = p; b.step(0); pose(b);
-    kept = lift;
+    at(b, p);
+  }
+  // The same in two frames, while nobody waits for it.
+  async function keepSoon(b) {
+    const from = lift;
+    kept = null;
+    half(b, true);
+    await idle();
+    if (shown && !current && !closing && kept === null && lift === from) keep(b, true);
   }
   // Without `show` the passes run and the screen stays as it is.
   function draw(show = true) {
     const taken = all.find((o) => o.p > 0), others = all.filter((o) => o !== taken);
     pencil.uniforms.away.value = taken ? ease(taken.p, 0.2, 0.6) : 0;
     const { has, part, fade } = pencil.uniforms;
-    if (LEAN && taken) {
-      if (kept !== lift) keep(taken);
-      part.value = 2; fade.value = ease(taken.p, 0, 0.08);
+    const sudden = setsOff && kept !== lift; // Taken before the strokes were there: it sets off first.
+    setsOff = false;
+    if (LEAN && taken && !sudden) {
+      // While the book is up the shelf hardly shows, so there it can wait until nothing moves.
+      if (kept !== lift && (taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
+      part.value = 2; fade.value = paired ? ease(taken.p, 0, 0.08) : 1;
     } else {
-      sketch();
+      sketched();
       if (taken) taken.root.visible = false;
       if (others.length) pass(row);
       part.value = 0;
@@ -569,6 +602,7 @@ async function build(container, shelf, layer, still, rest) {
       this.papers.forEach((m) => { if (m.map !== unprinted) m.map.dispose(); m.dispose(); });
       this.leaves.forEach((leaf) => { leaf.userData.g.dispose(); this.root.remove(leaf); });
       this.leaves = [];
+      this.ready = false;
     }
     bend(leaf, k, open) {
       const { g, t } = leaf.userData, p = g.attributes.position, n = this.leaves.length, ds = PW / SEG;
@@ -604,12 +638,12 @@ async function build(container, shelf, layer, still, rest) {
         // The endpaper goes with the cover and the next leaves follow it.
         u.t = k > this.last ? 0 : ease(this.p, 0.7 + 0.045 * k, 0.91 + 0.045 * k);
         leaf.visible = this.p > 0.55;
-        if (u.t !== was || this.p !== before) { this.bend(leaf, k, open); busy = true; }
+        if (u.t !== was || u.open !== open) { this.bend(leaf, k, open); u.open = open; busy = true; }
       });
       return busy;
     }
   }
-  await Promise.all(['500 40px "EB Garamond"', '600 40px "EB Garamond"', 'italic 40px "EB Garamond"', '600 30px "Fermat Inscriptional"'].map((f) => document.fonts.load(f)));
+  await rest.over(Promise.all(['500 40px "EB Garamond"', '600 40px "EB Garamond"', 'italic 40px "EB Garamond"', '600 30px "Fermat Inscriptional"'].map((f) => document.fonts.load(f))));
   const all = [];
   for (const b of BOOKS) { await rest(); all.push(new Book(b)); }
   await rest();
@@ -633,6 +667,7 @@ async function build(container, shelf, layer, still, rest) {
     solid(carve([[0, 0], [0.36, 0], [0.36, -0.03], [0.2, -0.04, 0.2, -0.2, 0.12, -0.25], [0, -0.25], [0, 0]], 0.2), g, 0, -0.205, -0.35, cardWood);
     solid(new THREE.BoxGeometry(0.09, 0.27, 0.03), g, 0.04, -0.335, -0.12);
   });
+  await rest();
   // Scrolled bookends: a volute above a hollow curve, on a moulded foot.
   const ends = pair((g) => {
     const D = 0.36, F = D + 0.012;
@@ -723,8 +758,10 @@ async function build(container, shelf, layer, still, rest) {
     asleep = away ? [...document.body.children].filter((o) => o !== layer && !o.inert) : [];
     asleep.forEach((o) => { o.inert = true; });
   }
-  let links = [];
+  let links = [], filled = null;
   function fill(b) {
+    if (filled === b) return;
+    filled = b;
     layer.setAttribute("aria-label", b.title);
     layer.querySelector(".bookshelf__words").textContent = `${b.title}. ${b.by}. ${b.about}`;
     links = b.links.map(([name, href]) => {
@@ -737,7 +774,7 @@ async function build(container, shelf, layer, still, rest) {
   }
   function take(b) {
     if (current || closing) return;
-    current = b; b.over = false; b.goal = 1;
+    current = b; b.over = false; b.goal = 1; setsOff = true;
     fill(b.data); bar();
     back.focus({ preventScroll: true });
     wake();
@@ -753,41 +790,47 @@ async function build(container, shelf, layer, still, rest) {
     const button = spines[all.indexOf(closing)];
     closing = null; bar();
     button.focus({ preventScroll: true });
+    if (all.length === 1) warm(all[0]);
   }
 
   // Gets a book ready while nothing moves, a piece at a time, so that it opens without a pause.
   let warming = null;
-  const idle = () => new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 60); });
+  const idle = () => new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 400 }); else requestAnimationFrame(() => setTimeout(go)); }); // Without idle moments, right after a frame: the whole of the next one is left.
   async function warm(b) {
-    if (warming === b || b.leaves.length) return;
+    if (warming === b || b.ready) return;
     warming = b;
-    const stop = () => !shown || current || closing || warming !== b;
+    try { await prepare(b, () => !shown || current || closing || warming !== b); } finally { if (warming === b) warming = null; }
+  }
+  // How the book looks at another moment, for work that nobody sees.
+  function at(b, p) { b.p = p; b.step(0); pose(b); b.root.updateMatrixWorld(true); }
+  function lay(b) { at(b, 1); fill(b.data); layLinks(b); compose(b); at(b, 0); }
+  // Stops where it is when a book is taken; what is missing is made up for when the book is back.
+  async function prepare(b, stop) {
     await idle(); if (stop()) return;
     all.forEach((o) => { if (o !== b) o.release(); });
     b.bind();
-    for (const { map } of b.papers) { await idle(); if (stop()) return; renderer.initTexture(map); }
+    for (const map of new Set(b.papers.map((m) => m.map))) { await idle(); if (stop()) return; renderer.initTexture(map); }
     await idle(); if (stop()) return;
-    if (LEAN) { keep(b); await idle(); if (stop()) return; }
+    lay(b);
+    await idle(); if (stop()) return;
     // One unseen drawing of the open book makes its shaders.
-    b.p = 0.85; b.step(0); pose(b); draw(false);
+    at(b, 0.85); draw(false); at(b, 0);
     if (LEAN) { // How long the open book takes tells how finely it can be drawn while it moves.
-      b.p = 0; b.step(0); pose(b); // The page may move meanwhile, and shows the book as it is.
-      await idle();
-      if (!stop()) {
-        const gl = renderer.getContext(), wait = () => gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
-        b.p = 0.85; b.step(0); pose(b); wait();
-        const from = performance.now();
-        draw(false); wait();
-        allowed = clamp(Math.sqrt(10 / (performance.now() - from)), COARSE, 1);
-      }
+      await idle(); if (stop()) return;
+      const gl = renderer.getContext(), wait = () => gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
+      at(b, 0.85); wait();
+      const from = performance.now();
+      draw(false); wait();
+      allowed = clamp(Math.sqrt(10 / (performance.now() - from)), COARSE, 1);
+      at(b, 0);
     }
-    if (!current && !closing) { b.p = 0; b.step(0); pose(b); }
-    warming = null;
+    b.ready = true;
+    wake(); // Once that is over, the strokes.
   }
-  const ray = new THREE.Raycaster(), at = new THREE.Vector2();
+  const ray = new THREE.Raycaster(), aim = new THREE.Vector2();
   function pick(e) {
-    at.set((e.clientX / screen.w) * 2 - 1, 1 - (e.clientY / screen.h) * 2);
-    ray.setFromCamera(at, camera);
+    aim.set((e.clientX / screen.w) * 2 - 1, 1 - (e.clientY / screen.h) * 2);
+    ray.setFromCamera(aim, camera);
     const hit = ray.intersectObjects(all.filter((b) => b.root.visible && b.p < 0.02).map((b) => b.root), true)[0];
     if (!hit) return null;
     let o = hit.object;
@@ -803,56 +846,52 @@ async function build(container, shelf, layer, still, rest) {
     return [((corner.x + 1) / 2) * screen.w, ((1 - corner.y) / 2) * screen.h];
   }
   // Lays the real links over the printed ones.
+  function layLinks(b) {
+    b.root.updateMatrixWorld();
+    links.forEach((link, i) => {
+      const [x, y, w, h] = b.spots[i], [x0, y0] = onPage(b, x, y), [x1, y1] = onPage(b, x + w, y + h);
+      put(link, `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`);
+    });
+  }
+  const put = (o, css) => { if (o.dataset.at !== css) { o.dataset.at = css; o.style.cssText = css; } };
   function placeLinks() {
     const ready = !!current && current.p === 1;
-    if (ready) {
-      const { root, spots } = current;
-      root.updateMatrixWorld();
-      links.forEach((link, i) => {
-        const [x, y, w, h] = spots[i], [x0, y0] = onPage(current, x, y), [x1, y1] = onPage(current, x + w, y + h);
-        link.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
-      });
-    }
+    if (ready) layLinks(current);
     if (layer.classList.contains("is-ready") === ready) return;
     layer.classList.toggle("is-ready", ready);
     if (ready && layer.classList.contains("by-key") && document.activeElement === back) links[0].focus({ preventScroll: true });
   }
 
   // While the book lies open and still, its page is set in real type, as sharp as the rest of the site.
-  let set = null, swap = 0;
+  let set = null, composed = null;
+  // Lays the type over the page of an open book. Its words are set only once, before the book is opened.
+  function compose(b) {
+    // From margin to margin, where the words are: the paper bends most beside them, in the gutter.
+    b.root.updateMatrixWorld();
+    const [left] = onPage(b, MARGIN, 0), [right] = onPage(b, PAGE[0] - MARGIN, 0), [, head] = onPage(b, PAGE[0] / 2, 0), [, foot] = onPage(b, PAGE[0] / 2, PAGE[1]);
+    const wide = (right - left) / (PAGE[0] - 2 * MARGIN), start = left - wide * MARGIN;
+    put(type, `left:${start}px;top:${head}px;width:${wide * PAGE[0]}px;height:${foot - head}px`);
+    if (composed === b) return;
+    composed = b;
+    // Where on the flat page something stands that is printed at x on the bent one.
+    const over = (x) => (onPage(b, x, 0)[0] - start) / wide;
+    const make = (name, at) => { const node = document.createElementNS("http://www.w3.org/2000/svg", name); for (const key in at) node.setAttribute(key, at[key]); return node; };
+    type.replaceChildren(...b.type.map((o) => {
+      if (!o.text) return make("rect", { x: over(o.x), y: o.y, width: over(o.x + o.width) - over(o.x), height: 3, fill: o.fill });
+      const node = make("text", { y: o.y, fill: o.fill });
+      node.style.font = o.font;
+      if (o.firm) { node.style.stroke = o.fill; node.style.strokeWidth = 1.5; }
+      // Each word stands exactly over the printed one, or the line jumps as the two change places.
+      for (const [word, x] of o.words) { const span = make("tspan", { x: over(x) }); span.textContent = word; node.append(span); }
+      return node;
+    }));
+  }
   function letter() {
     const b = current && current.p === 1 ? current : null;
-    let over; // Where on the flat page something stands that is printed at x on the bent one.
-    if (b) {
-      // From margin to margin, where the words are: the paper bends most beside them, in the gutter.
-      b.root.updateMatrixWorld();
-      const [left] = onPage(b, MARGIN, 0), [right] = onPage(b, PAGE[0] - MARGIN, 0), [, foot] = onPage(b, PAGE[0] / 2, PAGE[1]), [, head] = onPage(b, PAGE[0] / 2, 0);
-      const wide = (right - left) / (PAGE[0] - 2 * MARGIN), start = left - wide * MARGIN;
-      type.style.cssText = `left:${start}px;top:${head}px;width:${wide * PAGE[0]}px;height:${foot - head}px`;
-      over = (x) => (onPage(b, x, 0)[0] - start) / wide;
-    }
+    if (b) compose(b);
     if (set === b) return;
-    set?.bare(false); set = b;
-    clearTimeout(swap);
-    if (b) swap = setTimeout(() => { if (set === b) { b.bare(true); wake(); } }, 200); // The real type has come up over the printed one.
-    type.toggleAttribute("hidden", !b);
-    type.replaceChildren();
-    if (b) for (const o of b.type) {
-      const node = document.createElementNS("http://www.w3.org/2000/svg", o.text ? "text" : "rect");
-      node.setAttribute("x", over(o.x)); node.setAttribute("y", o.y);
-      node.style.fill = o.fill;
-      if (o.text) {
-        node.style.font = o.font;
-        // Each word stands exactly over the printed one, or the line jumps as the two change places.
-        for (const [word, x] of o.words) {
-          const span = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-          span.setAttribute("x", over(x)); span.textContent = word;
-          node.append(span);
-        }
-      } else { node.setAttribute("width", over(o.x + o.width) - over(o.x)); node.setAttribute("height", 3); }
-      if (o.firm) { node.style.stroke = o.fill; node.style.strokeWidth = 1.5; }
-      type.append(node);
-    }
+    set?.bare(false); b?.bare(true); set = b;
+    type.classList.toggle("is-set", !!b);
   }
 
   let down = null;
@@ -900,7 +939,7 @@ async function build(container, shelf, layer, still, rest) {
   back.onclick = putBack;
 
   // ── loop: runs only while something moves ────────────────────────────────
-  let raf = 0, last = 0, shown = false, raced = false, ready = 0;
+  let raf = 0, last = 0, shown = false, raced = false, ready = 0, slow = 0;
   function step(dt) {
     let busy = false;
     all.forEach((b) => { if (b.step(dt)) busy = true; });
@@ -918,15 +957,19 @@ async function build(container, shelf, layer, still, rest) {
     draw();
     clearTimeout(ready);
     // The page has come to rest: what the book needs to leave is drawn before anyone asks for it.
-    if (LEAN && !busy && all.length === 1) ready = setTimeout(() => {
-      const { top, bottom } = shelf.getBoundingClientRect();
-      if (shown && !raf && !current && !closing && kept !== lift && bottom > 0 && top < screen.h) keep(all[0]);
+    if (!busy && all.length === 1) ready = setTimeout(() => {
+      const { top, bottom } = shelf.getBoundingClientRect(), [b] = all;
+      if (!shown || raf || current || closing || !b.ready || bottom < 0 || top > screen.h) return;
+      if (!type.dataset.at) lay(b);
+      if (LEAN && kept !== lift) keepSoon(b);
     }, 180);
     return busy;
   }
   function frameLoop(now) {
     raf = 0;
-    const dt = clamp((now - last) / 1000, 0.001, LATE);
+    const past = (now - last) / 1000;
+    slow = past > LATE ? slow + 1 : 0;
+    const dt = clamp(past, 0.001, slow > 2 ? 0.1 : LATE);
     last = now;
     if (LEAN && raced) {
       // Measured against the screen's own pace, which a phone saving power halves.
@@ -936,18 +979,24 @@ async function build(container, shelf, layer, still, rest) {
     }
     fine = current || closing ? allowed : 1;
     raced = !!(current || closing);
-    if (shown && step(dt)) raf = requestAnimationFrame(frameLoop);
+    if (shown && step(dt) && !raf) raf = requestAnimationFrame(frameLoop); // Landing can have woken it already.
   }
   function wake() { if (!raf && shown) { raced = false; last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
   // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
   const sharp = () => Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
+  let sized = "";
   function resize() {
     screen.w = layer.clientWidth || innerWidth; screen.h = innerHeight;
-    renderer.setPixelRatio(sharp());
-    renderer.setSize(screen.w, screen.h, false);
+    const now = [screen.w, screen.h, sharp()].join();
+    if (now !== sized) { // Setting it makes a new canvas, even of the same size.
+      sized = now;
+      renderer.setPixelRatio(sharp());
+      renderer.setSize(screen.w, screen.h, false);
+    }
     renderer.getDrawingBufferSize(size);
     for (const t of [light, shape, real, row, strokes, before]) t.setSize(size.x, size.y);
     kept = null;
+    for (const o of [type, ...links]) put(o, ""); // Laid again once the page is at rest, or when the book is open.
     pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
     camera.aspect = screen.w / screen.h;
     camera.updateProjectionMatrix();
@@ -967,15 +1016,20 @@ async function build(container, shelf, layer, still, rest) {
       dress(coat); renderer.setRenderTarget(to);
       const done = renderer.compileAsync(scene, camera);
       renderer.setRenderTarget(null);
-      await done;
+      await rest.over(done);
     }
     await rest();
-    await renderer.compileAsync(paint, eye);
+    await rest.over(renderer.compileAsync(paint, eye));
     await rest();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
-    for (const t of [light, shape, real, row, strokes, before]) t.setSize(256, 256);
+    // On a phone all of it is made at its full size, a piece at a time, so that little is left for the moment it is shown.
+    if (LEAN) { resize(); await rest(); } else for (const t of [light, shape, real, row, strokes, before]) t.setSize(256, 256);
+    for (const part of sketch()) await rest();
+    pass(row);
+    await rest();
     draw(false);
     await rest();
+    if (LEAN) { half(all[0], false); await rest(); }
   }
 
   let lost = false;

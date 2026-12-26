@@ -260,7 +260,7 @@ export function createManuscript(rollUpAsked) {
   // It is made a piece at a time, in idle moments, and never between the click and the moment
   // the page has come to rest.
   const rest = async () => {
-    do await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else setTimeout(go, 40); });
+    do await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else requestAnimationFrame(() => setTimeout(go)); }); // Right after a frame, the whole of the next one is left.
     while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]"));
   };
   function loadShelf() {
@@ -274,10 +274,11 @@ export function createManuscript(rollUpAsked) {
     return shelf;
   }
 
-  // The drawing takes the picture's place if it is ready in time. A click on the picture in the meantime is kept:
-  // the book comes forward, and is taken down as soon as it can be. If that takes too long the picture is a plain link.
+  // The drawing takes the picture's place as soon as it is ready. A click on the picture in the meantime is kept: the
+  // book comes forward, and is taken down as soon as it can be. If that takes too long the picture is a plain link until
+  // the drawing comes.
   const picture = $(".bookshelf__still", place), note = $(".bookshelf__note", place);
-  let until = 0, asked = 0, stays = false, patience = 0;
+  let asked = 0, stays = false, patience = 0;
   function ask(on) {
     asked = on ? performance.now() : 0;
     clearTimeout(patience);
@@ -291,13 +292,13 @@ export function createManuscript(rollUpAsked) {
     if (soon) open(picture.href, "_blank", "noopener");
     else note.hidden = false;
   }
-  function draw(wait) {
-    until = Math.max(until, performance.now() + wait);
+  function draw() {
     loadShelf().then((books) => {
-      if (!isOpen || stays || place.classList.contains("is-drawn")) return;
-      if (books && performance.now() > until) return;
-      if (books?.show(!!asked)) ask(false);
-      else giveUp();
+      if (!isOpen || place.classList.contains("is-drawn")) return;
+      if (!books?.show(!!asked)) return giveUp();
+      ask(false);
+      stays = false;
+      note.hidden = true;
     });
   }
   picture.addEventListener("click", (event) => {
@@ -307,7 +308,7 @@ export function createManuscript(rollUpAsked) {
     quiet = 0;
     ask(true);
     patience = setTimeout(giveUp, 3000);
-    if (isOpen) draw(3000);
+    if (isOpen) draw();
   });
 
   sheet.addEventListener("click", (event) => {
@@ -458,7 +459,7 @@ export function createManuscript(rollUpAsked) {
       stays = false;
       note.hidden = true;
       quiet = performance.now() + 600;
-      draw(4600);
+      draw();
     },
     pack() {
       isOpen = false;
