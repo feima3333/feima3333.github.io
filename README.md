@@ -16,6 +16,10 @@ Open [http://localhost:8000](http://localhost:8000).
 
 The site uses HTML, CSS, and JavaScript without a build step. The homepage is in `index.html`, publications in `publications.html`, the CV redirect in `cv.html`, and the blog landing page in `blog/index.html`. Shared styles, scripts, images, fonts, and downloadable files live under `assets/`.
 
+## Share preview
+
+Run `python tools/share-card.py` with Python Playwright and Google Chrome installed to rebuild [assets/img/share.jpg](assets/img/share.jpg) from the homepage. If the research question changes, update `og:image:alt` on the homepage, publications and blog pages too.
+
 ## Archive
 
 The archive opens as a 3D scroll: two swords break a wax seal and the vellum unrolls between its rods. Devices without hardware WebGL 2 get the earlier canvas version, which shows the same text. So does a visitor whose 3D files take longer than eight seconds to arrive, or whose graphics driver fails while the scroll is open.
