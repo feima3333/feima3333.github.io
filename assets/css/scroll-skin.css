@@ -161,7 +161,6 @@ body.archive-entering #archive-skip {
   --accent: #742812;
   --bg: #e8dbbe;
   --rule: #6b432a55;
-  --font-caps: "Fermat Inscriptional", "EB Garamond", Georgia, serif;
   position: relative;
   z-index: 5;
   color: var(--ink);
