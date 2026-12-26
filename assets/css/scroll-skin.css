@@ -337,31 +337,17 @@ body.archive-entering #archive-skip {
   max-height: none;
 }
 #manuscript .gramophone {
-  position: static;
+  position: relative;
+  inset: auto !important; /* Where it was dragged to counts only on the homepage. */
   margin: 0 auto;
   opacity: 1;
+}
+#manuscript .records > a {
+  color: var(--ink-3);
 }
 #manuscript .gramophone__art {
   width: 126px;
   height: 184px;
-}
-#manuscript .gramophone__caption {
-  position: static;
-  display: block;
-  width: auto;
-  min-height: 4.2em;
-  max-height: none;
-  margin: 6px -20px 0;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  text-align: center;
-  writing-mode: horizontal-tb;
-  transform: none;
-  background: none;
-}
-#manuscript .gramophone__caption p {
-  white-space: normal;
-  text-wrap: balance;
 }
 #manuscript .ms-links {
   display: flex;
@@ -389,9 +375,9 @@ body.archive-entering #archive-skip {
 }
 .ms-paper {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
   gap: clamp(30px, 5vw, 76px);
-  align-items: center;
+  align-items: start;
   margin-top: 34px;
 }
 .ms-meta {
@@ -420,17 +406,21 @@ body.archive-entering #archive-skip {
   color: #5d3621;
   font: italic 425 1.15em/1.4 "EB Garamond", Georgia, serif;
 }
-.ms-paper figure svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
+/* The figure is long, so the text keeps it company. */
+.ms-paper > div {
+  position: sticky;
+  top: 40px;
 }
-.ms-paper figcaption {
-  margin-top: 0.6em;
-  color: #5d3621;
-  font: italic 425 0.95em/1.4 "EB Garamond", Georgia, serif;
-  text-align: center;
+/* The figure of the publications page, in brown ink, wine and iron-gall ink. */
+#manuscript .ms-figure .tf {
+  --half: #34495c;
+  --line: #6b432a55;
+  max-width: 640px;
+  margin-inline: auto;
+}
+#manuscript .tf figcaption {
+  margin-top: 14px;
+  font-size: 15px;
 }
 
 .ms-about {
@@ -498,6 +488,9 @@ body.archive-entering #archive-skip {
   .ms-about {
     gap: 34px;
   }
+  .ms-paper > div {
+    position: static;
+  }
 }
 @media (max-width: 745px) {
   .skin-seal__label {
@@ -546,9 +539,6 @@ body.archive-entering #archive-skip {
   }
   .ms-shelf {
     min-height: 360px;
-  }
-  .ms-paper figure svg text {
-    font-size: 19px;
   }
   .ms-about {
     padding: 52px 0 44px;

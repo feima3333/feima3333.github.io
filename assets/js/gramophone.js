@@ -1,4 +1,5 @@
-/* A small gramophone at the lower right, which can be dragged. Nothing is downloaded or played until it is clicked. */
+/* A small gramophone at the lower right, which can be dragged. Nothing is downloaded or played until it is clicked.
+   A click plays, and opens the records; everything else is done there. */
 (function () {
   "use strict";
 
@@ -26,8 +27,12 @@
   const SOURCES = "assets/audio/SOURCES.txt";
   let track = records[0];
   const VOLUME = 0.55;
-  const caption = document.querySelector("[data-gramophone-caption]");
-  const more = document.querySelector("[data-gramophone-more]");
+  // The records show what is playing; this says it to a screen reader.
+  const caption = document.createElement("p");
+  caption.className = "sr-only";
+  caption.dataset.gramophoneCaption = "";
+  caption.setAttribute("aria-live", "polite");
+  document.body.append(caption);
   const phone = window.matchMedia("(max-width: 640px)");
   const narrow = window.matchMedia("(max-width: 1459px)");
   let audio = null;
@@ -38,30 +43,21 @@
   function show(state) {
     const on = state === "loading" || state === "playing";
     button.dataset.state = state;
-    button.setAttribute("aria-pressed", String(on));
     follow();
-    document.querySelectorAll(".records__toggle").forEach((one) => word(one, on));
-    if (caption) {
-      caption.textContent =
-        state === "error"
-          ? "The record would not play"
-          : on || state === "paused"
-            ? track.title + "\u00a0— " + track.by
-            : "";
-    }
-    if (more) more.hidden = state === "idle" && !shelf;
-    if (state === "idle") note(false);
-    if (state === "error") note(true);
+    document.querySelectorAll(".records__toggle").forEach(word);
+    caption.textContent =
+      state === "error"
+        ? "The record would not play"
+        : on || state === "paused"
+          ? track.title + "\u00a0— " + track.by
+          : "";
   }
 
   // On the homepage and the publications page it can be dragged, and it stays where it
-  // is put. Where the margin is narrow, or once moved, its caption is a note beside it
-  // that a click, the mouse or the keyboard brings up, and that soon fades.
+  // is put. Where the margin is narrow, or once moved, it has a patch of paper behind it.
   const KEY = "yy-gramophone";
   const EDGE = 4; // Pixels kept between it and the edge of the screen.
-  const label = caption && caption.parentNode;
   let spot = null; // Distances from the right and lower edges; null is its own place.
-  let fading = 0;
   try {
     const kept = JSON.parse(localStorage.getItem(KEY));
     if (kept && isFinite(kept.right) && isFinite(kept.bottom)) spot = kept;
@@ -75,33 +71,18 @@
     button.classList.toggle("is-loose", loose);
     button.style.right = spot ? keep(spot.right, wide - button.offsetWidth) : "";
     button.style.bottom = spot ? keep(spot.bottom, high - button.offsetHeight) : "";
-    if (!label) return;
-    label.classList.toggle("is-loose", loose);
-    label.style.cssText = "";
-    if (!loose || button.closest("#manuscript")) return;
-    const box = button.getBoundingClientRect();
-    const left = box.left + box.width / 2 > wide / 2;
-    label.style.left = left ? "auto" : box.right + 6 + "px";
-    label.style.right = left ? wide - box.left + 6 + "px" : "auto";
-    label.style.bottom = high - box.bottom + 6 + "px";
-    label.style.maxWidth = Math.min(210, (left ? box.left : wide - box.right) - 14) + "px";
   }
 
-  function note(on) {
-    if (!label) return;
-    window.clearTimeout(fading);
-    if (on) place();
-    label.classList.toggle("is-shown", on);
-    if (on) fading = window.setTimeout(expire, 5000);
-  }
-  // It waits only while it is itself in use.
-  function expire() {
-    if (label.matches(":hover, :has(:focus-visible)")) fading = window.setTimeout(expire, 800);
-    else note(false);
-  }
+  // The keyboard's place is marked only when it was reached by keyboard.
+  let keyed = false;
+  document.addEventListener("keydown", () => (keyed = true), true);
+  document.addEventListener("pointerdown", function () {
+    keyed = false;
+    button.classList.remove("is-keyed");
+  }, true);
+  button.addEventListener("focus", () => button.classList.toggle("is-keyed", keyed));
+  button.addEventListener("blur", () => button.classList.remove("is-keyed"));
 
-  const lit = () => button.dataset.state !== "idle" && !shelf;
-  let hushed = false;
   function cross(name, close) {
     const shut = document.createElement("button");
     shut.type = "button";
@@ -111,40 +92,22 @@
     shut.addEventListener("click", close);
     return shut;
   }
-  // Pause, or play from the same place, in the note and in the card of records.
-  function word(one, on) {
+  // Pause, or play from the same place, in the card of records.
+  function word(one) {
+    const state = button.dataset.state;
+    const on = state === "loading" || state === "playing";
     one.querySelector("path").setAttribute("d", on ? "M4 2.5v11M10 2.5v11" : "M3.5 2.5l8 5.5-8 5.5z");
-    one.lastChild.textContent = on ? "Pause" : "Play";
+    one.lastChild.textContent = on ? "Pause" : state === "error" ? "It would not play. Try again" : "Play";
   }
   function switcher() {
     const one = document.createElement("button");
     one.type = "button";
     one.className = "records__toggle";
     one.innerHTML = '<svg viewBox="0 0 14 16" aria-hidden="true"><path/></svg><span></span>';
-    word(one, ["loading", "playing"].includes(button.dataset.state));
+    word(one);
     one.addEventListener("click", () => toggle());
     return one;
   }
-  if (more) more.before(switcher());
-  if (label)
-    label.append(cross("Close this note", function () {
-      hushed = true;
-      button.focus({ preventScroll: true });
-      hushed = false;
-      note(false);
-    }));
-  button.addEventListener("pointerenter", function (event) {
-    if (event.pointerType === "mouse" && !event.buttons && lit()) note(true);
-  });
-  button.addEventListener("focus", function () {
-    if (!hushed && lit() && button.matches(":focus-visible")) note(true);
-  });
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") note(false);
-  });
-  document.addEventListener("pointerdown", function (event) {
-    if (label && !label.contains(event.target) && !button.contains(event.target)) note(false);
-  });
 
   let held = null;
   button.addEventListener("pointerdown", function (event) {
@@ -161,8 +124,7 @@
       if (Math.hypot(x, y) < held.slack) return;
       held.moved = true;
       button.classList.add("is-held");
-      unshelve();
-      note(false);
+      putAway();
     }
     spot = {
       right: document.documentElement.clientWidth - held.box.right - x,
@@ -189,10 +151,12 @@
   }
   button.addEventListener("pointerup", drop);
   button.addEventListener("pointercancel", drop);
-  button.addEventListener("click", function (event) {
-    // After a drag nothing plays; with the list open, a click only closes it.
-    if ((held && held.moved) || shelf) event.stopImmediatePropagation();
-    if (!held || !held.moved) unshelve();
+  button.addEventListener("click", function () {
+    if (held && held.moved) return; // It was dragged.
+    if (shelf || open) return putAway();
+    const state = button.dataset.state;
+    if (state !== "loading" && state !== "playing") play();
+    unfold();
   });
   button.addEventListener("dragstart", (event) => event.preventDefault());
   window.addEventListener("resize", () => place());
@@ -202,7 +166,7 @@
   let offstage = false;
   let lingering = 0;
   let open = false;
-  let asked = false; // Opened from the caption, so it stays when the gramophone is in view.
+  let asked = false; // Opened from the gramophone, so it stays when the gramophone is in view.
   let ui = null;
 
   function follow() {
@@ -271,7 +235,7 @@
   function seat(box, disc, shut) {
     if (sleeves) return;
     const stage = box.querySelector(".records__sleeves");
-    const mine = (sleeves = import("../sleeves/sleeves.js?v=30")
+    const mine = (sleeves = import("../sleeves/sleeves.js?v=31")
       .then(function (m) {
         if (mine !== sleeves) return null;
         return m.createSleeves(stage, {
@@ -285,10 +249,7 @@
             if (records[i] !== track) change(m.LABELS[i]);
             choose(records[i]);
           },
-          close: function () {
-            shut();
-            note(false);
-          },
+          close: shut,
         });
       })
       .catch(function (error) {
@@ -344,7 +305,6 @@
       pick.addEventListener("click", function () {
         choose(record);
         shut();
-        note(false);
       });
       row.append(pick);
       rows.append(row);
@@ -369,70 +329,69 @@
     unseat();
     shelf.remove();
     shelf = null;
-    more.setAttribute("aria-expanded", "false");
-    // Where the caption fades, the focus goes to the gramophone instead.
-    hushed = true;
-    if (refocus) (more.closest(".is-loose") && !button.closest("#manuscript") ? button : more).focus({ preventScroll: true });
-    hushed = false;
-    more.hidden = button.dataset.state === "idle";
+    button.setAttribute("aria-expanded", "false");
+    if (refocus) button.focus({ preventScroll: true });
+  }
+  // The card or the player, whichever is out. The music goes on.
+  function putAway() {
+    unshelve();
+    if (!open) return;
+    open = asked = false;
+    follow();
   }
 
-  if (more) {
-    more.setAttribute("aria-expanded", "false");
-    more.addEventListener("click", function () {
-      if (phone.matches) {
-        open = asked = true;
-        follow();
-        ui.toggle.focus({ preventScroll: true });
-        return;
-      }
-      if (shelf) return unshelve(true);
-      shelf = list();
-      shelf.prepend(cross("Close the list of records", () => unshelve(true)));
-      shelf.lastChild.before(switcher());
-      shelf.classList.add("records--card");
-      shelf.setAttribute("role", "group");
-      shelf.setAttribute("aria-label", "Records");
-      more.parentNode.after(shelf);
-      if (!button.closest("#manuscript")) {
-        const box = button.getBoundingClientRect();
-        const wide = document.documentElement.clientWidth;
-        const left = box.left + box.width / 2 > wide / 2;
-        shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
-        shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
-        // Where there is no room beside it, the card stands above it or below.
-        const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
-        const above = !beside && box.top >= shelf.offsetHeight + 16;
-        const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
-        shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
-        note(false);
-      }
-      more.setAttribute("aria-expanded", "true");
-      seat(shelf, button.querySelector(".gr"), () => unshelve(true));
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && shelf) unshelve(shelf.contains(document.activeElement));
-    });
-    // Among the sleeves, Enter plays the one that is out and the space bar pauses.
-    ["keydown", "keyup"].forEach(function (type) {
-      document.addEventListener(type, function (event) {
-        const at = document.activeElement;
-        if (event.key !== " " || !(shelf || open) || !(at === document.body || at.closest(".sleeves"))) return;
-        event.preventDefault();
-        if (type === "keydown" && !event.repeat) toggle();
-      });
-    });
-    document.addEventListener("pointerdown", function (event) {
-      if (shelf && ![shelf, more, button].some((part) => part.contains(event.target))) unshelve();
-      if (open && ![ui.player, ui.record, more, button].some((part) => part.contains(event.target))) {
-        open = asked = false;
-        follow();
-      }
-    });
-    phone.addEventListener("change", function () {
-      unshelve();
-    });
+  function unfold() {
+    if (phone.matches) {
+      open = asked = true;
+      follow();
+      ui.toggle.focus({ preventScroll: true });
+      return;
+    }
+    shelf = list();
+    shelf.prepend(cross("Close the list of records", () => unshelve(true)));
+    shelf.lastChild.before(switcher());
+    shelf.classList.add("records--card");
+    shelf.setAttribute("role", "group");
+    shelf.setAttribute("aria-label", "Records");
+    button.after(shelf);
+    if (!button.closest("#manuscript")) {
+      const box = button.getBoundingClientRect();
+      const wide = document.documentElement.clientWidth;
+      const left = box.left + box.width / 2 > wide / 2;
+      shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
+      shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
+      // Where there is no room beside it, the card stands above it or below.
+      const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
+      const above = !beside && box.top >= shelf.offsetHeight + 16;
+      const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
+      shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
+    }
+    button.setAttribute("aria-expanded", "true");
+    seat(shelf, button.querySelector(".gr"), () => unshelve(true));
   }
+
+  button.setAttribute("aria-expanded", "false");
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    if (shelf) unshelve(shelf.contains(document.activeElement));
+    else if (open) putAway();
+  });
+  // Among the sleeves, Enter plays the one that is out and the space bar pauses.
+  ["keydown", "keyup"].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      const at = document.activeElement;
+      if (event.key !== " " || !(shelf || open) || !(at === document.body || at.closest(".sleeves"))) return;
+      event.preventDefault();
+      if (type === "keydown" && !event.repeat) toggle();
+    });
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if ([button, shelf, ui && ui.player, ui && ui.record].some((part) => part && part.contains(event.target))) return;
+    putAway();
+  });
+  phone.addEventListener("change", () => unshelve());
+  // Sent before it moves to the other skin (manuscript.js).
+  button.addEventListener("carry", putAway);
 
   function build() {
     // The grooves turn; the light on them stays where it is.
@@ -480,10 +439,7 @@
     function close() {
       open = asked = false;
       follow();
-      const back = record.classList.contains("is-shown") ? record : button.closest("#manuscript") ? more : button;
-      hushed = true;
-      if (back) back.focus({ preventScroll: true });
-      hushed = false;
+      (record.classList.contains("is-shown") ? record : button).focus({ preventScroll: true });
     }
     record.addEventListener("click", function () {
       open = true;
@@ -552,7 +508,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=30").then(function () {
+    import("./page-turn.js?v=31").then(function () {
       turning = true;
     }, function () {});
   }
@@ -633,10 +589,6 @@
     if (state === "loading" || state === "playing") stop(220);
     else play();
   }
-  button.addEventListener("click", function () {
-    toggle();
-    note(true);
-  });
 
   // The war horn asks for silence.
   document.addEventListener("horn", function () {

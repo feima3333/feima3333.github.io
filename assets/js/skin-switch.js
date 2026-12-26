@@ -24,7 +24,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=30").then(function (module) {
+      loading = import("./manuscript.js?v=31").then(function (module) {
         return module.createManuscript(leave);
       });
       loading.catch(function () {
@@ -209,7 +209,7 @@
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape" || state === "standard") return;
     // The gramophone's list and player close first.
-    if (document.querySelector(".records--card") || event.target.closest(".player")) return;
+    if (document.querySelector(".records--card, .player.is-shown") || event.target.closest(".player")) return;
     event.preventDefault();
     if (stop) stop();
     else if (state === "open") leave();

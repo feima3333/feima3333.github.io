@@ -25,7 +25,6 @@ function write(home) {
         <p>${html(".paper__summary", item)}</p>
         <p class="ms-links">${links(".paper__links", item)}</p>
       </div>
-      ${$("template[data-archive-figure]", item)?.innerHTML || ""}
     </article>`;
   const column = (section) => `
     <div>
@@ -95,6 +94,36 @@ function write(home) {
     if (title && first) title.href = first.href;
   }
   return sheet;
+}
+
+// The draggable figure is written once, on the publications page, where its style and script are
+// named too. Without it the paper stands alone.
+async function borrowFigure(sheet) {
+  const response = await fetch("publications.html");
+  if (!response.ok) throw new Error("No publications page");
+  const from = new DOMParser().parseFromString(await response.text(), "text/html");
+  const figure = $("[data-transfer-figure]", from);
+  const title = $(".paper__title a", figure.closest(".paper")).textContent;
+  const paper = $$(".ms-paper", sheet).find((item) => $(".ms-title a", item)?.textContent === title);
+  if (!paper) return;
+  const style = $('link[href*="transfer-figure"]', from).getAttribute("href");
+  const script = $('script[src*="transfer-figure"]', from).getAttribute("src");
+  if (!$(`link[href="${style}"]`)) {
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: style });
+    await new Promise((resolve, reject) => {
+      link.onload = resolve;
+      link.onerror = reject;
+      document.head.append(link);
+    });
+  }
+  const { mount } = await import(new URL(script, document.baseURI).href);
+  // A form of its own keeps its choices apart from those on the publications page.
+  const form = document.createElement("form");
+  form.className = "ms-figure";
+  form.addEventListener("submit", (event) => event.preventDefault());
+  form.append(document.adoptNode(figure));
+  paper.append(form);
+  mount(figure);
 }
 
 // ── The roll ──
@@ -202,6 +231,7 @@ export function createManuscript(rollUpAsked) {
   const page = $(".ms-page", sheet);
   const images = ["vellum", "back", "garland"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
   images.push($(".ms-face", sheet));
+  const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
   const roll = createRoll(images[1]);
   $(".page").after(sheet, roll.box);
 
@@ -210,7 +240,7 @@ export function createManuscript(rollUpAsked) {
   const place = $(".ms-shelf", sheet);
   let shelf = null, isOpen = false;
   function loadShelf() {
-    shelf ||= import("../bookshelf/bookshelf.js?v=30")
+    shelf ||= import("../bookshelf/bookshelf.js?v=31")
       .then((module) => module.createBookshelf(place))
       .catch((error) => {
         console.info("The manuscript has no bookshelf here.", error);
@@ -232,9 +262,10 @@ export function createManuscript(rollUpAsked) {
 
   // There is one gramophone. It moves with the reader, so the music never breaks.
   // While the roll passes it stands on the homepage, and a picture of it keeps its place here.
-  const gramophone = $("[data-gramophone]"), caption = $(".gramophone__caption"), corner = $(".ms-music", sheet);
+  const gramophone = $("[data-gramophone]"), corner = $(".ms-music", sheet);
   function carry(home) {
-    if (!gramophone || !caption) return;
+    if (!gramophone) return;
+    gramophone.dispatchEvent(new Event("carry"));
     if (home) {
       const pair = $(".page .footer__pair"), picture = document.createElement("span");
       picture.className = "gramophone";
@@ -242,12 +273,9 @@ export function createManuscript(rollUpAsked) {
       picture.setAttribute("aria-hidden", "true");
       picture.append($("svg", gramophone).cloneNode(true));
       // Moving it when it is there already would lose the keyboard's place.
-      if (gramophone.parentNode !== pair) {
-        pair.prepend(gramophone);
-        pair.after(caption);
-      }
+      if (gramophone.parentNode !== pair) pair.prepend(gramophone);
       corner.replaceChildren(picture);
-    } else corner.replaceChildren(gramophone, caption);
+    } else corner.replaceChildren(gramophone);
     window.dispatchEvent(new Event("resize")); // It takes its place there.
   }
   carry(true);
@@ -286,7 +314,7 @@ export function createManuscript(rollUpAsked) {
     sheet,
     // A slow or missing image does not hold up the text for long.
     ready() {
-      const all = Promise.allSettled(images.map((image) => image.decode()));
+      const all = Promise.allSettled([figure, ...images.map((image) => image.decode())]);
       return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
     },
     unroll(done) {

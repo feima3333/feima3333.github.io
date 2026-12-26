@@ -35,37 +35,6 @@
   /* One steady layer: otherwise the lines soften and sharpen as the parts start and stop. */
   will-change: transform;
 }
-.gramophone__caption {
-  position: fixed;
-  z-index: 20;
-  min-height: 1.5em;
-  margin: 5px 0 3px;
-  font-family: var(--font-display);
-  font-size: var(--text-small);
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-.gramophone__caption p {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.gramophone__caption button {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font: inherit;
-  font-style: italic;
-  color: var(--accent);
-  background: none;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.gramophone__caption button:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 /* ── Ink ── */
 @media (min-width: 641px) {
   /* The narrowest margin beside the text is 48px. */
@@ -91,23 +60,6 @@
 @media (min-width: 1460px) {
   .gramophone { right: 18px; bottom: 26px; }
   .gramophone__art { width: 104px; height: 151px; }
-  /* Here the margin has room for the caption above it. */
-  .gramophone__caption {
-    right: 13px;
-    bottom: 187px;
-    width: 114px;
-    min-height: 0;
-    margin: 0;
-    font-size: var(--text-micro);
-    font-style: italic;
-    line-height: 1.4;
-    text-align: center;
-  }
-  .gramophone__caption p {
-    white-space: normal;
-    text-wrap: balance;
-  }
-  .gramophone__caption button { padding: 3px 6px; }
 }
 
 .gramophone__art path,
@@ -220,73 +172,36 @@
 }
 
 /* ── Loose: where the margin is narrow, or once it has been dragged ── */
-/* gramophone.js places the note beside it. The note fades, so it never stays over the text. */
 .page .gramophone {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-/* The ring stays inside the window. */
-.page .gramophone:focus-visible { outline-offset: 0; }
+/* A thin pencil line marks the keyboard's place, instead of a frame. */
+#manuscript .gramophone:focus-visible,
+.gramophone:focus-visible { outline: 0; }
+.gramophone.is-keyed::after {
+  content: "";
+  position: absolute;
+  right: 14%;
+  bottom: -3px;
+  left: 14%;
+  height: 1px;
+  background: var(--ink-2);
+}
 .page .gramophone.is-held { cursor: grabbing; }
 .page .gramophone.is-loose {
   opacity: 1;
   /* A patch of paper keeps the drawing clear of the words behind it. */
   background: radial-gradient(closest-side, var(--bg) 78%, transparent);
 }
-.page .gramophone__caption.is-loose {
-  display: block;
-  width: max-content;
-  max-width: 210px;
-  max-height: none;
-  min-height: 0;
-  margin: 0;
-  padding: 9px 14px 3px;
-  border: 1px solid var(--line);
-  font-size: 0.875rem;
-  font-style: italic;
-  line-height: 1.35;
-  text-align: left;
-  background: var(--bg);
-  pointer-events: auto;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.3s ease, visibility 0s 0.3s;
-}
-.page .gramophone__caption.is-loose p {
-  padding-right: 28px;
-  white-space: normal;
-  text-wrap: balance;
-}
-.page .gramophone__caption.is-loose button { min-height: 36px; padding: 0; vertical-align: top; }
-/* Its cross and its pause, as on the card of records. In the margin or the manuscript it has neither. */
-.gramophone__caption :is(.records__close, .records__toggle) { display: none; }
-.page .gramophone__caption.is-loose .records__toggle { display: inline-flex; margin-right: 18px; }
-.page .gramophone__caption.is-loose .records__close {
-  display: grid;
-  min-width: 0;
-  padding: 0;
-  color: var(--ink-2);
-}
-.page .gramophone__caption.is-loose .records__close:hover { color: var(--accent); }
-.page .gramophone__caption.is-loose.is-shown {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
-}
-/* The card takes the place of the note. */
-.page .gramophone__caption.is-loose:has(+ .records--card) { opacity: 0; visibility: hidden; }
 @media (max-width: 640px) {
   .gramophone {
     right: 8px;
     bottom: calc(14px + env(safe-area-inset-bottom));
   }
   .gramophone__art { width: 54px; height: 79px; }
-  .gramophone__caption button { min-width: 44px; min-height: 40px; padding: 0 12px; }
-  .page .gramophone__caption.is-loose p { padding-right: 34px; }
-  .page .gramophone__caption.is-loose button { min-height: 44px; }
-  .page .gramophone__caption.is-loose .records__close { width: 44px; height: 44px; }
 }
 
 /* ── The records to choose from ── */
@@ -446,6 +361,12 @@
   stroke-linecap: round;
 }
 
+/* Its buttons too have a thinner ring than the page's. */
+#manuscript .records button:focus-visible,
+.records > button:focus-visible,
+.player > button:focus-visible { outline: 1px solid var(--accent); outline-offset: -4px; }
+#manuscript .sleeves button:focus-visible { outline: 0; }
+
 /* ── The record that follows, and its player (phones only) ── */
 .disc {
   position: relative;
@@ -598,7 +519,6 @@
   .player,
   .disc__turn,
   .gramophone,
-  .page .gramophone__caption.is-loose,
   .gramophone * {
     animation: none !important;
     transition: none !important;
@@ -607,15 +527,13 @@
 
 /* ── Where it does not belong ── */
 /* It would stand on the roll. */
-body.archive-entering :is(.page .gramophone, .page .gramophone__caption, .records--card) { visibility: hidden; }
+body.archive-entering :is(.page .gramophone, .records--card) { visibility: hidden; }
 @media print {
   .gramophone,
-  .gramophone__caption,
   .record,
   .records,
   .player { display: none; }
 }
 @media (scripting: none) {
-  .gramophone[hidden],
-  .gramophone__caption { display: none; }
+  .gramophone[hidden] { display: none; }
 }
