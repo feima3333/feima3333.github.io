@@ -60,7 +60,7 @@ function make(records) {
 
   let selected = 0, armed = -1, touch = false, busy = false, scene = null;
   let on = 0; // the record that lies on the gramophone, or is on its way there
-  let wanted = 0; // the last one chosen
+  let turns = 0; // how many times one was chosen
   let turned = 0; // when another one was last brought out
   let swipe = null; // where a finger went down, and whether it has moved on to another sleeve
   let size = { w: 0, h: 0, side: 0, strip: 0, wide: 0, left: 0 };
@@ -116,23 +116,17 @@ function make(records) {
     if (root.contains(document.activeElement)) buttons[i].focus({ preventScroll: true });
   }
 
-  // Another record can be chosen while one is in the air: it is what plays, and it follows when that one has landed.
+  // Another record can be chosen while one is in the air: that one turns back, and the new one sets out at once.
   async function pick(i) {
-    if (busy && i === wanted) return;
-    const visit = shown;
-    selected = wanted = i;
+    if (busy && i === on) return;
+    const visit = shown, from = on, turn = ++turns;
+    selected = on = i;
     armed = -1;
     choose(i); // Within the click, or a phone would not play it.
+    busy = from !== i;
     show();
-    if (busy) return;
-    busy = true;
-    while (on !== wanted) {
-      const from = on;
-      on = wanted;
-      show();
-      await live()?.fly(from, on);
-      if (shown !== visit) return;
-    }
+    if (busy) await live()?.fly(from, i);
+    if (shown !== visit || turn !== turns) return;
     busy = false;
     landed();
     live()?.wake(); // The words are set once more.
@@ -224,7 +218,7 @@ function make(records) {
   function open(div, { current = 0, ...more }) {
     const visit = (shown = ++visits);
     ({ target, choose, landed } = more);
-    selected = Math.max(0, current); on = wanted = current;
+    selected = Math.max(0, current); on = current; turns++;
     armed = -1; touch = busy = false; swipe = null;
     root.classList.remove("by-key", "is-drawn");
     div.append(root);
@@ -236,7 +230,7 @@ function make(records) {
       // The record on the gramophone has changed by itself.
       update({ current: i }) {
         if (busy || shown !== visit || i === on) return;
-        on = wanted = i;
+        on = i;
         show();
       },
       destroy() {
@@ -397,7 +391,7 @@ function make(records) {
       const mark = label(i);
       add(disc, labelGeo, new MeshStandardMaterial({ map: mark, roughness: 0.8 }), 0, 0, 0.0055);
       rack.add(sleeve); world.add(disc);
-      things.push({ sleeve, disc, ink, black, x: null, out: 0, up: 0, flight: null });
+      things.push({ sleeve, disc, ink, black, x: null, out: 0, up: 0, way: 0, lane: 0, speed: {}, flight: null });
       await breath();
     }
     // The pictures go to the graphics card one by one, then the shaders are made, and one small drawing finishes the rest.
@@ -412,39 +406,54 @@ function make(records) {
     renderer.setSize(64, 64);
     renderer.render(world, camera);
     let raf = 0, last = 0, born = 0, fresh = false, box = null, width = 0, height = 0;
+    // One picture of the shadows does until something moves.
+    renderer.shadowMap.autoUpdate = false;
     const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
     // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
     const sharp = (w, h) => Math.min(devicePixelRatio || 1, Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (w * h)))));
-    // One unit is one pixel in the plane of the box, and the eye is opposite its middle.
-    function aim() {
+    // One unit is one pixel in the plane of the box, and the eye is opposite its middle. The canvas covers the box,
+    // the turntable and the way between them, not the whole screen: most of the work of a frame is in its size.
+    function aim(table) {
       box = root.getBoundingClientRect();
-      const w = document.documentElement.clientWidth, h = innerHeight;
+      const { side } = size, cx = box.left + box.width / 2, cy = box.top + (box.height - CAPTION) / 2;
+      const far = document.documentElement.clientWidth, low = innerHeight, reach = table?.width ? table : box;
+      const x0 = Math.max(0, Math.floor(Math.min(box.left, reach.left) - side * 0.5)), x1 = Math.min(far, Math.max(box.right, reach.right) + side * 0.5);
+      const y0 = Math.max(0, Math.floor(Math.min(box.top, reach.top) - side * 1.4)), y1 = Math.min(low, Math.max(box.bottom, reach.bottom) + side * 0.3);
+      // It only grows, in large steps, so that it is not made anew while something moves.
+      const w = Math.max(width, Math.ceil((x1 - x0) / 64) * 64), h = Math.max(height, Math.ceil((y1 - y0) / 64) * 64);
       if (w !== width || h !== height || sharp(w, h) !== renderer.getPixelRatio()) { width = w; height = h; renderer.setPixelRatio(sharp(w, h)); renderer.setSize(w, h); }
-      const cx = box.left + box.width / 2, cy = box.top + (box.height - CAPTION) / 2;
-      const fw = 2 * Math.max(cx, w - cx), fh = 2 * Math.max(cy, h - cy);
+      canvas.style.transform = `translate(${x0}px, ${y0}px)`;
+      const fw = 2 * Math.max(cx - x0, x0 + w - cx, 1), fh = 2 * Math.max(cy - y0, y0 + h - cy, 1);
       camera.fov = (2 * Math.atan(fh / 2 / FAR) * 180) / PI;
       camera.aspect = fw / fh;
-      camera.setViewOffset(fw, fh, fw / 2 - cx, fh / 2 - cy, w, h);
+      camera.setViewOffset(fw, fh, fw / 2 - cx + x0, fh / 2 - cy + y0, w, h);
       camera.updateProjectionMatrix();
       return { cx, cy };
     }
     const home = new Vector3(), at = new Vector3(), facing = new Quaternion(), tilt = turn(TILT, 0, 0), aside = turn(0, ASIDE, 0), straight = tilt.clone().invert();
-    const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
+    // A spring without a swing: it sets off gently, comes to rest gently, and can be sent elsewhere at any moment.
+    const PULL = 15;
+    function spring(thing, key, goal, dt, near) {
+      const gap = thing[key] - goal, speed = thing.speed[key], k = Math.exp(-PULL * dt), push = (speed + PULL * gap) * dt;
+      thing[key] = goal + (gap + push) * k;
+      thing.speed[key] = (speed - PULL * push) * k;
+      if (Math.abs(thing[key] - goal) > near || Math.abs(thing.speed[key]) > near * 8) return true;
+      thing[key] = goal; thing.speed[key] = 0;
+      return false;
+    }
     // The one in hand comes forward and turns to face the reader. Says whether it still moves.
     function pose(thing, i, dt) {
       const { side } = size, x = edge(i) - size.w / 2, chosen = i === selected ? 1 : 0;
       const enter = 1 - (1 - smooth((performance.now() - born - i * 22) / 260)) ** 2;
-      thing.x = thing.x === null ? x : mix(thing.x, x, ease(dt, 13));
-      thing.out = mix(thing.out, chosen, ease(dt, 13));
-      const moves = Math.abs(thing.x - x) > 0.2 || Math.abs(thing.out - chosen) > 0.004;
-      if (!moves) { thing.x = x; thing.out = chosen; }
+      thing.x ??= x;
+      const slides = spring(thing, "x", x, dt, 0.1), turns = spring(thing, "out", chosen, dt, 0.002);
       thing.sleeve.scale.setScalar(side);
       thing.sleeve.position.set(thing.x + side * 0.01, (enter - 1) * side * 0.22, thing.out * side * 0.16);
       thing.sleeve.quaternion.slerpQuaternions(aside, straight, thing.out);
       // Seen square on, the lamp would turn the whole record grey.
       thing.black.specularIntensity = mix(1, 0.12, thing.out); thing.black.clearcoat = mix(0.25, 0.03, thing.out); thing.black.metalness = mix(0.15, 0, thing.out);
       thing.up = mix(0.38, 0.53, thing.out);
-      return moves || enter < 1;
+      return slides || turns || enter < 1;
     }
     // Where a disc is while it stands in its place.
     function seat(thing, up) {
@@ -452,50 +461,86 @@ function make(records) {
       home.set(0.5, 0.5 + up, 0).applyMatrix4(thing.sleeve.matrixWorld);
       thing.sleeve.getWorldQuaternion(facing);
     }
+    // How far along its way a disc is, from 0 in the sleeve to 1 on the turntable. It leaves and arrives at rest, and
+    // when it is sent back on the way it slows down and turns, from the speed it has.
+    function travel(thing, dt) {
+      const f = thing.flight;
+      f.wait -= dt;
+      if (f.wait > 0) return;
+      f.t = Math.min(f.time, f.t + dt);
+      const { from, speed, to, time } = f, k = f.t / time, gap = to - from, v = speed * time;
+      const [a, b, c] = [10 * gap - 6 * v, -15 * gap + 8 * v, 6 * gap - 3 * v];
+      thing.way = clamp(from + v * k + k ** 3 * (a + k * (b + k * c)));
+      thing.speed.way = (v + k * k * (3 * a + k * (4 * b + k * 5 * c))) / time;
+    }
+    // The way: straight up until it is clear of the paper, then one curve over to the turntable and down onto it.
+    const top = new Vector3(), above = new Vector3(), over = new Vector3(), step0 = new Vector3(), step1 = new Vector3(), flat = new Quaternion(), STEPS = 32, lengths = new Float32Array(STEPS + 1);
+    function carry(thing, table, cx, cy) {
+      const { disc } = thing, { side } = size;
+      seat(thing, 1.06); top.copy(home);
+      seat(thing, thing.up);
+      const climb = top.distanceTo(home);
+      over.copy(top).sub(home).normalize(); // up along the sleeve
+      disc.scale.setScalar(side);
+      disc.quaternion.copy(facing);
+      if (!table?.width) { disc.position.lerpVectors(home, top, thing.way); disc.scale.setScalar(side * (1 - smooth(thing.way * 2 - 1))); return; }
+      at.set(table.left + table.width / 2 - cx, cy - table.top - table.height / 2, 0);
+      const high = side * 0.42, forward = side * 0.6, higher = thing.lane * side * 0.55; // The two that change places keep clear of each other.
+      over.multiplyScalar(high).add(top); over.z += forward * 0.4; over.y += higher;
+      above.copy(at); above.y += Math.max(high * 0.8, table.width * 0.5) + higher; above.z += forward * (thing.lane ? 0.5 : 1.2);
+      const curve = (t, to) => to.set(0, 0, 0).addScaledVector(top, (1 - t) ** 3).addScaledVector(over, 3 * (1 - t) ** 2 * t).addScaledVector(above, 3 * (1 - t) * t * t).addScaledVector(at, t ** 3);
+      // Measured along the curve, so that its speed is the one travel() gives it and it does not falter at the bend.
+      let long = climb;
+      step0.copy(top);
+      for (let k = 1; k <= STEPS; k++) { long += curve(k / STEPS, step1).distanceTo(step0); lengths[k] = long; step0.copy(step1); }
+      lengths[0] = climb;
+      const s = thing.way * long;
+      if (s <= climb) { over.copy(top).sub(home).normalize(); disc.position.copy(home).addScaledVector(over, s); return; }
+      let k = 1;
+      while (k < STEPS && lengths[k] < s) k++;
+      const t = (k - 1 + (s - lengths[k - 1]) / (lengths[k] - lengths[k - 1])) / STEPS, turn3 = smooth(t * 1.08);
+      curve(t, disc.position);
+      flat.setFromEuler(new Euler(-Math.acos(clamp(table.height / table.width)), 0, 0));
+      disc.quaternion.slerp(flat, turn3);
+      disc.scale.setScalar(mix(side, table.width / (2 * R), turn3));
+    }
     function frame(now) {
       raf = 0;
       if (!shown || !size.side) return;
-      const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000)), { cx, cy } = aim();
+      // A late frame is shown where it should be by then, but never further on than three frames.
+      const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000)), table = target(), { cx, cy } = aim(table);
       last = now;
       born ||= now;
-      let moving = false;
+      let moving = false, shade = fresh;
       rack.quaternion.copy(tilt);
       floor.scale.set(size.w, 1, size.side * 1.2);
       rack.position.set(0, -(size.h - CAPTION) / 2 + 7, 0);
-      const table = things.some((t) => t.flight) ? target() : null;
+      const arrived = [];
       things.forEach((thing, i) => {
-        if (pose(thing, i, dt)) moving = true;
+        if (pose(thing, i, dt)) moving = shade = true;
         const { disc, flight } = thing;
-        seat(thing, thing.up);
+        if (flight) {
+          moving = shade = true;
+          travel(thing, dt);
+          if (flight.t >= flight.time) { thing.flight = null; thing.way = flight.to; thing.speed.way = 0; arrived.push(flight); }
+        }
+        else thing.way = i === on ? 1 : 0;
         disc.visible = i !== on || !!flight;
+        if (thing.way > 0) return carry(thing, table, cx, cy);
+        seat(thing, thing.up);
         disc.position.copy(home); disc.quaternion.copy(facing); disc.scale.setScalar(size.side);
-        if (!flight) return;
-        moving = true;
-        flight.wait -= dt;
-        if (flight.wait < 0) flight.t += dt / flight.time;
-        const t = clamp(flight.away ? flight.t : 1 - flight.t);
-        // Up out of its place, over in an arc, laying itself down, and the last bit straight onto the spindle.
-        const rise = smooth(t / 0.3), go = smooth((t - 0.18) / 0.62), drop = clamp((t - 0.8) / 0.2) ** 2, own = disc.scale.x;
-        seat(thing, mix(thing.up, 1.06, rise));
-        disc.position.copy(home); disc.quaternion.copy(facing);
-        disc.position.z += smooth((t - 0.26) / 0.18) * (1 - go) * size.side * 0.45; // clear of the others
-        if (table && table.width) {
-          at.set(table.left + table.width / 2 - cx, cy - table.top - table.height / 2 + (1 - drop) * Math.max(9, table.width * 0.3), 0);
-          disc.position.lerp(at, go);
-          disc.position.y += Math.sin(PI * go) * size.side * 0.3;
-          disc.position.z += Math.sin(PI * go) * size.side * 0.5;
-          disc.quaternion.slerp(turn(-Math.acos(clamp(table.height / table.width)), 0, 0), go);
-          disc.scale.setScalar(mix(own, table.width / (2 * R), go));
-        } else disc.scale.setScalar(own * (1 - go));
-        if (flight.t >= 1) { thing.flight = null; disc.visible = !flight.away || wanted !== i; flight.done(); }
       });
       letter(!moving && !busy, cx, cy);
+      if (shade || shaded) renderer.shadowMap.needsUpdate = true;
+      shaded = shade;
       renderer.render(world, camera);
+      arrived.forEach((flight) => flight.done()); // The turntable shows its own record from here on.
       canvas.style.opacity = 1;
       // The plain sleeves go once the drawing covers them.
       if (fresh) { fresh = false; const visit = shown; setTimeout(() => { if (shown === visit && scene) root.classList.add("is-drawn"); }, 260); }
       if (moving) raf = requestAnimationFrame(frame);
     }
+    let shaded = true;
     // Once the sleeve in hand is still, its words are set by the page itself, which no picture can match.
     let sheetOf = -1;
     const type = document.createElement("div");
@@ -514,14 +559,22 @@ function make(records) {
       const [x0, y0] = spot(0, 1), [x1, y1] = spot(1, 0);
       type.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
     }
-    const fly = (from, to) => {
-      const send = (i, away, time, wait) => new Promise((done) => { if (things[i]) things[i].flight = { away, time, wait, t: 0, done }; else done(); });
-      // The old record makes way, then the new one comes down.
-      send(from, false, 0.52, 0);
-      const landed = send(to, true, 0.66, 0.2);
+    const send = (i, to, time, wait) => new Promise((done) => {
+      const thing = things[i];
+      if (!thing) return done();
+      thing.flight?.done();
+      // Sent back half way, it needs less time.
+      if (!thing.flight) thing.lane = 1 - to;
+      const speed = thing.speed.way, far = Math.abs(to - thing.way);
+      thing.flight = { from: thing.way, speed, to, time: time * (0.45 + 0.55 * far), wait: speed ? 0 : wait, t: 0, done };
+    });
+    function fly(from, to) {
+      if (things[from] && !things[from].flight) things[from].way = 1; // It lies on the turntable.
+      things.forEach((thing, i) => { if (i !== to && (i === from || thing.flight)) send(i, 0, 1.2, 0); });
+      const down = send(to, 1, 1.3, 0.16);
       wake();
-      return landed;
-    };
+      return down;
+    }
     listen(window, "resize", wake);
     listen(window, "scroll", wake, { passive: true, capture: true });
     // The next opening makes it again.
@@ -536,7 +589,7 @@ function make(records) {
     function open(settled) {
       clearTimeout(leaving);
       born = settled ? -1e4 : 0; sheetOf = -1; fresh = true;
-      things.forEach((thing, i) => Object.assign(thing, { x: null, out: settled && i === selected ? 1 : 0, flight: null }));
+      things.forEach((thing, i) => Object.assign(thing, { x: null, out: settled && i === selected ? 1 : 0, way: 0, speed: { x: 0, out: 0, way: 0 }, flight: null }));
       document.body.append(canvas, type);
       wake();
     }

@@ -68,7 +68,7 @@ async function build(container, shelf, layer, still, rest) {
   const stops = new AbortController();
   const listen = (on, type, act, options) => on.addEventListener(type, act, { ...(options === true ? { capture: true } : options), signal: stops.signal });
   document.body.append(layer);
-  const screen = { w: innerWidth, h: innerHeight }; // without the scroll bar
+  const narrow = matchMedia("(max-width: 640px)"), screen = { w: innerWidth, h: innerHeight }; // without the scroll bar
 
   const PI = Math.PI;
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -542,10 +542,11 @@ async function build(container, shelf, layer, still, rest) {
     // The shelf lives in a block of the page; its room is that block in world units.
     if (!screen.w || !shelf.clientWidth) return;
     const box = shelf.getBoundingClientRect(), room = { w: (box.width / screen.w) * vw, h: (box.height / screen.h) * vh };
+    // The boards have two lengths, as in the two pictures, and between them only the size changes with the page.
     // The books stand at an angle, spine first, and the whole shelf is seen a little from above.
     const n = all.length, yaw = n === 1 ? 1.06 : 1.2, thick = (T / 2 + BOARD) * Math.sin(yaw), deep = W * Math.cos(yaw);
     const apart = clamp(2.2 / n, 0.36, 0.55), wide = (n - 1) * apart + deep + 2 * thick;
-    const TALL = 2.02, need = wide + 1.36, long = Math.max(need, Math.min(need + 0.9, (room.w / room.h) * TALL));
+    const TALL = 2.02, need = wide + 1.36, long = narrow.matches ? need : Math.max(need, Math.min(need + 0.9, 4));
     const s = Math.min((room.h * 0.97) / TALL, (room.w * 0.97) / long), base = -0.55 * s, tilt = quat(0.12, 0, 0);
     planks.forEach((m) => { m.scale.x = long / SHELF; });
     corbels.forEach((g, i) => { g.position.x = (i ? 1 : -1) * (long / 2 - 0.52); });
@@ -821,6 +822,7 @@ async function build(container, shelf, layer, still, rest) {
       if (lost) return false;
       const picture = container.querySelector(".bookshelf__still"), held = document.activeElement === picture;
       shown = true; resize();
+      if (open) all[0].hover = 1; // As it stands in the picture.
       step(0.001); // Drawn once before it is seen.
       layer.classList.add("is-shown");
       container.classList.add("is-drawn");
