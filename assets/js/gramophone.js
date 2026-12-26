@@ -137,7 +137,9 @@
   button.addEventListener("pointerup", drop);
   button.addEventListener("pointercancel", drop);
   button.addEventListener("click", function (event) {
-    if (held && held.moved) event.stopImmediatePropagation();
+    // After a drag nothing plays; with the list open, a click only closes it.
+    if ((held && held.moved) || shelf) event.stopImmediatePropagation();
+    if (!held || !held.moved) unshelve();
   });
   button.addEventListener("dragstart", (event) => event.preventDefault());
   window.addEventListener("resize", () => place());
@@ -211,7 +213,9 @@
       by.textContent = record.composer + " · " + record.by;
       pick.append(title, " ", by);
       pick.addEventListener("click", function () {
+        open = asked = false;
         choose(record);
+        unshelve(true);
       });
       row.append(pick);
       rows.append(row);
@@ -253,13 +257,20 @@
         ui.toggle.focus({ preventScroll: true });
         return;
       }
-      if (shelf) return unshelve();
+      if (shelf) return unshelve(true);
       shelf = list();
+      const shut = document.createElement("button");
+      shut.type = "button";
+      shut.className = "records__close";
+      shut.setAttribute("aria-label", "Close the list of records");
+      shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+      shut.addEventListener("click", () => unshelve(true));
+      shelf.prepend(shut);
       shelf.classList.add("records--card");
       shelf.setAttribute("role", "group");
       shelf.setAttribute("aria-label", "Records");
       more.parentNode.after(shelf);
-      if (spot && !button.closest("#manuscript")) {
+      if (!button.closest("#manuscript")) {
         const box = button.getBoundingClientRect();
         const wide = document.documentElement.clientWidth;
         const left = box.left + box.width / 2 > wide / 2;
@@ -276,6 +287,10 @@
     });
     document.addEventListener("pointerdown", function (event) {
       if (shelf && ![shelf, more, button].some((part) => part.contains(event.target))) unshelve();
+      if (open && ![ui.player, ui.record, more, button].some((part) => part.contains(event.target))) {
+        open = asked = false;
+        follow();
+      }
     });
     phone.addEventListener("change", function () {
       unshelve();
@@ -395,7 +410,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=24").then(function () {
+    import("./page-turn.js?v=25").then(function () {
       turning = true;
     }, function () {});
   }

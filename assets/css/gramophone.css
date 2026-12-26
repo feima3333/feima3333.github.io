@@ -70,7 +70,7 @@
 @media (min-width: 641px) {
   /* The narrowest margin beside the text is 48px. */
   .gramophone {
-    right: 2px;
+    right: 5px;
     bottom: 14px;
     opacity: 0.85;
     transition: opacity 0.3s ease;
@@ -227,6 +227,8 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+/* The ring stays inside the window. */
+.page .gramophone:focus-visible { outline-offset: 0; }
 .page .gramophone.is-held { cursor: grabbing; }
 .page .gramophone.is-loose {
   opacity: 1;
@@ -257,7 +259,7 @@
   text-wrap: balance;
 }
 .page .gramophone__caption.is-loose button { min-height: 36px; padding: 0 12px; }
-.page .gramophone__caption.is-loose:is(.is-shown, :focus-within) {
+.page .gramophone__caption.is-loose:is(.is-shown, :has(:focus-visible)) {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
@@ -289,7 +291,7 @@
   list-style: none;
 }
 .records li + li { border-top: 1px solid var(--line-soft); }
-.records button {
+.records ol button {
   position: relative;
   display: block;
   width: 100%;
@@ -311,7 +313,7 @@
   color: var(--ink-2);
 }
 /* A small record beside each title; the one that is on has its label coloured. */
-.records button::before {
+.records ol button::before {
   content: "";
   position: absolute;
   top: 0.72em;
@@ -326,7 +328,7 @@
   border-color: var(--accent);
   background: radial-gradient(circle, var(--bg) 1px, var(--accent) 1.5px 4px, transparent 4.5px);
 }
-.records button:hover,
+.records ol button:hover,
 .records [aria-current] { color: var(--accent); }
 .records a {
   display: inline-block;
@@ -342,8 +344,6 @@
 .records--card {
   position: fixed;
   z-index: 25;
-  right: 56px;
-  bottom: 14px;
   width: 312px;
   max-height: calc(100vh - 96px);
   overflow-y: auto;
@@ -351,14 +351,31 @@
   border: 3px double var(--line);
   background: var(--bg);
 }
-@media (min-width: 1340px) {
-  .records--card { right: 82px; }
+
+.records__close {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink-2);
+  background: none;
+  cursor: pointer;
 }
-@media (min-width: 1400px) {
-  .records--card { right: 104px; }
-}
-@media (min-width: 1460px) {
-  .records--card { right: 134px; bottom: 26px; }
+.records__close:hover { color: var(--accent); }
+.records__close svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 
 /* ── The record that follows, and its player (phones only) ── */
@@ -468,7 +485,7 @@
   border-top: 1px solid var(--line);
   overscroll-behavior: contain;
 }
-.player .records button { padding-block: 8px; }
+.player .records ol button { padding-block: 8px; }
 .player:not([data-state="loading"], [data-state="playing"]) .player__pause,
 .player:is([data-state="loading"], [data-state="playing"]) .player__play { display: none; }
 .player__time {
