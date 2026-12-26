@@ -88,17 +88,14 @@ async function build(container, shelf, layer, still, rest) {
   // the way. (The canvas itself only shows finished pictures.)
   const LEAN = matchMedia("(hover: none)").matches;
   const LATE = LEAN ? 0.05 : 0.1; // After a longer wait than this, in seconds, a book goes on from where it was instead of leaping, unless every frame is late.
-  const PULL = CALM ? 0.01 : LEAN ? 2.6 : 2.5; // seconds
+  const PULL = CALM ? 0.01 : 2.6; // seconds
   // How far each part of the way has come when a book is p along: out of the row, over to the reader, open, each leaf
-  // turned, and the shelf faded. Under a finger the book moves as soon as it is touched and opens while it still comes
-  // nearer, so that it never seems to wait. Under the mouse, where it has already leaned out, it takes its time.
+  // turned, and the shelf faded. The book moves as soon as it is touched and opens while it still comes nearer, so that
+  // it never seems to wait.
   const swift = (p, a, b, n) => { const x = clamp((p - a) / (b - a)); return 1 - (1 - x) ** (n + 1) * (1 + (n + 1) * x); }; // Off quickly, and home over n times as long.
-  const WAY = LEAN ? {
+  const WAY = {
     out: (p) => swift(p, 0, 0.26, 3), move: (p) => swift(p, 0, 0.6, 2), open: (p) => swift(p, 0.32, 1, 2),
     leaf: (p, k) => swift(p, 0.47 + 0.05 * k, 0.86 + 0.05 * k, 2), away: (p) => ease(p, 0.08, 0.5), inside: 0.32,
-  } : {
-    out: (p) => ease(p, 0, 0.36), move: (p) => ease(p, 0.2, 0.68), open: (p) => ease(p, 0.6, 1),
-    leaf: (p, k) => ease(p, 0.7 + 0.045 * k, 0.91 + 0.045 * k), away: (p) => ease(p, 0.2, 0.6), inside: 0.55,
   };
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !LEAN, failIfMajorPerformanceCaveat: true });
@@ -635,11 +632,12 @@ async function build(container, shelf, layer, still, rest) {
     step(dt) {
       const speed = dt / PULL, before = this.p;
       if (this.goal) this.bind();
-      // On the way back a phone hurries through what the way out does slowest, so that this sets off at once too.
-      this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * (LEAN ? 1.25 + 1.5 * ease(this.p, 0.8, 1) : 1.25));
+      // On the way back it hurries through what the way out does slowest, so that this sets off at once too.
+      this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * (1.25 + 1.5 * ease(this.p, 0.8, 1)));
       const h0 = this.hover;
-      this.hover += ((this.over && !this.goal ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 9));
-      if (Math.abs(this.hover - h0) < 1e-4) this.hover = this.over && !this.goal ? 1 : 0;
+      // Taken, it goes on from where it leaned out under the mouse.
+      if (!this.goal) this.hover += ((this.over ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 9));
+      if (!this.goal && Math.abs(this.hover - h0) < 1e-4) this.hover = this.over ? 1 : 0;
       let busy = this.p !== before || this.hover !== h0;
       const open = WAY.open(this.p);
       this.front.rotation.y = -PI * open * 0.996;
