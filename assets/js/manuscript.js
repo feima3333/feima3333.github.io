@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild } from "./gramophone-colour.js?v=55";
+import { gild, flatten } from "./gramophone-colour.js?v=55";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -345,6 +345,12 @@ export function createManuscript(rollUpAsked) {
   const colours = gramophone && gild($("svg", gramophone));
   if (colours) sheet.append(colours);
   carry(true);
+  const flat = colours && flatten($("svg", gramophone), colours, 126).then((done) => {
+    if (!done) return;
+    colours.remove();
+    const copy = $("svg", corner);
+    if (copy && !corner.contains(gramophone)) copy.replaceWith($("svg", gramophone).cloneNode(true));
+  });
 
   // The manuscript has one colouring. The saved theme comes back with the homepage.
   function light(only) {
@@ -390,7 +396,7 @@ export function createManuscript(rollUpAsked) {
   }
   // A slow or missing image does not hold up the text for long.
   function ready() {
-    const all = Promise.allSettled([figure, ...images.map((image) => image.decode())]);
+    const all = Promise.allSettled([figure, flat, ...images.map((image) => image.decode())]);
     return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
   }
   function lower() {

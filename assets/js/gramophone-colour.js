@@ -85,3 +85,49 @@ export function gild(svg) {
   all[73].after(group(bell, `clip-path="${url("horn")}"`));
   return paints(all[73].getAttribute("d"));
 }
+
+// Paints each piece of colour once and puts the picture in its place. As they are, the grain, the blur and the gradients
+// each need a program of their own on the graphics card, and the browser stops for half a second to make them.
+// They are painted here by the processor, as fine as the screen. If anything fails, the drawing stays as it is.
+export async function flatten(svg, paints, width) {
+  const defs = paints.querySelector("defs").outerHTML, grain = (width / svg.viewBox.baseVal.width) * Math.min(3, Math.ceil(devicePixelRatio || 1)) * 1.5;
+  const probe = document.createElementNS(NS, "svg");
+  probe.setAttribute("style", "position:absolute;width:0;height:0;visibility:hidden");
+  document.body.append(probe);
+  const fills = [...svg.querySelectorAll(".p-fill")].map((part) => {
+    const kind = [...part.classList].find((name) => name.startsWith("p-") && name !== "p-fill").slice(2);
+    const copy = part.cloneNode();
+    for (const name of ["class", "style", "id"]) copy.removeAttribute(name);
+    copy.setAttribute("fill", url(kind));
+    copy.setAttribute("stroke", "none");
+    return { html: copy.outerHTML, place: (picture) => part.before(picture) };
+  });
+  const groups = [...svg.querySelectorAll(".g-paint")].map((part) => ({ html: part.innerHTML, clip: part.querySelector("[clip-path]") && svg.querySelector(".p-bell"), place: (picture) => part.replaceWith(picture) }));
+  try {
+    const pictures = await Promise.all([...fills, ...groups].map(async ({ html, clip }) => {
+      probe.innerHTML = clip ? clip.cloneNode().outerHTML : html;
+      const box = probe.getBBox(), edge = 2; // Room for what is soft at its edge.
+      const x = Math.floor(box.x - edge), y = Math.floor(box.y - edge), w = Math.ceil(box.width + 2 * edge) + 1, h = Math.ceil(box.height + 2 * edge) + 1;
+      const image = new Image(), canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * grain); canvas.height = Math.round(h * grain);
+      image.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="${NS}" width="${canvas.width}" height="${canvas.height}" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="none">${defs}${html}</svg>`);
+      await image.decode();
+      canvas.getContext("2d", { willReadFrequently: true }).drawImage(image, 0, 0);
+      const blob = await new Promise((done) => canvas.toBlob(done));
+      const picture = document.createElementNS(NS, "image");
+      for (const [name, value] of Object.entries({ x, y, width: w, height: h, preserveAspectRatio: "none", class: "g-paint", href: URL.createObjectURL(blob) })) picture.setAttribute(name, value);
+      const loaded = new Image();
+      loaded.src = picture.getAttribute("href");
+      await loaded.decode();
+      return picture;
+    }));
+    [...fills, ...groups].forEach(({ place }, i) => place(pictures[i]));
+    svg.classList.add("is-flat");
+    return true;
+  } catch (error) {
+    console.info("The gramophone stays a drawing.", error);
+    return false;
+  } finally {
+    probe.remove();
+  }
+}

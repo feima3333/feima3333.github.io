@@ -18,3 +18,5 @@
 #manuscript .p-brass { stroke: #d9a94e; }
 #manuscript .p-walnut { stroke: #4a2510; }
 #manuscript .p-shine { stroke: #a8683a; }
+/* Once the colour is a picture, it lies under each part. */
+#manuscript .is-flat .p-fill { fill: none; }
