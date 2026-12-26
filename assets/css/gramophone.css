@@ -242,12 +242,12 @@
   max-height: none;
   min-height: 0;
   margin: 0;
-  padding: 7px 12px 5px;
+  padding: 9px 42px 3px 14px;
   border: 1px solid var(--line);
   font-size: 0.875rem;
   font-style: italic;
   line-height: 1.35;
-  text-align: center;
+  text-align: left;
   background: var(--bg);
   pointer-events: auto;
   opacity: 0;
@@ -258,7 +258,16 @@
   white-space: normal;
   text-wrap: balance;
 }
-.page .gramophone__caption.is-loose button { min-height: 36px; padding: 0 12px; }
+.page .gramophone__caption.is-loose button { min-height: 36px; padding: 0 12px 0 0; }
+/* Its cross, as on the card of records. In the margin or the manuscript it has none. */
+.gramophone__caption .records__close { display: none; }
+.page .gramophone__caption.is-loose .records__close {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  color: var(--ink-2);
+}
+.page .gramophone__caption.is-loose .records__close:hover { color: var(--accent); }
 .page .gramophone__caption.is-loose.is-shown {
   opacity: 1;
   visibility: visible;
@@ -273,6 +282,8 @@
   }
   .gramophone__art { width: 54px; height: 79px; }
   .gramophone__caption button { min-width: 44px; min-height: 40px; padding: 0 12px; }
+  .page .gramophone__caption.is-loose { padding-right: 48px; }
+  .page .gramophone__caption.is-loose .records__close { width: 44px; height: 44px; }
 }
 
 /* ── The records to choose from ── */

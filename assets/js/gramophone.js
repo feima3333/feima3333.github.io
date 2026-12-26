@@ -101,6 +101,22 @@
 
   const lit = () => button.dataset.state !== "idle" && !shelf;
   let hushed = false;
+  function cross(name, close) {
+    const shut = document.createElement("button");
+    shut.type = "button";
+    shut.className = "records__close";
+    shut.setAttribute("aria-label", name);
+    shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+    shut.addEventListener("click", close);
+    return shut;
+  }
+  if (label)
+    label.append(cross("Close this note", function () {
+      hushed = true;
+      button.focus({ preventScroll: true });
+      hushed = false;
+      note(false);
+    }));
   button.addEventListener("pointerenter", function (event) {
     if (event.pointerType === "mouse" && !event.buttons && lit()) note(true);
   });
@@ -239,7 +255,7 @@
   function seat(box, disc, shut) {
     if (sleeves) return;
     const stage = box.querySelector(".records__sleeves");
-    const mine = (sleeves = import("../sleeves/sleeves.js?v=28")
+    const mine = (sleeves = import("../sleeves/sleeves.js?v=29")
       .then(function (m) {
         if (mine !== sleeves) return null;
         return m.createSleeves(stage, {
@@ -356,13 +372,7 @@
       }
       if (shelf) return unshelve(true);
       shelf = list();
-      const shut = document.createElement("button");
-      shut.type = "button";
-      shut.className = "records__close";
-      shut.setAttribute("aria-label", "Close the list of records");
-      shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
-      shut.addEventListener("click", () => unshelve(true));
-      shelf.prepend(shut);
+      shelf.prepend(cross("Close the list of records", () => unshelve(true)));
       shelf.classList.add("records--card");
       shelf.setAttribute("role", "group");
       shelf.setAttribute("aria-label", "Records");
@@ -516,7 +526,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=28").then(function () {
+    import("./page-turn.js?v=29").then(function () {
       turning = true;
     }, function () {});
   }
