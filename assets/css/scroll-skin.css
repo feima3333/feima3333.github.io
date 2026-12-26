@@ -260,6 +260,7 @@ body.archive-entering #archive-skip {
   color: var(--accent);
 }
 #manuscript .ms-nav .ms-brand {
+  margin-left: -0.06em;
   font: 400 1.5rem/1 var(--font-caps);
   letter-spacing: 0;
   text-transform: none;

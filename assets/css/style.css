@@ -221,6 +221,7 @@ button:focus-visible {
 
 .nav__brand {
   justify-self: start;
+  margin-left: -0.06em;
   font-family: var(--font-caps);
   font-size: calc(clamp(21px, 1.15rem, 26px) * 1.32);
   font-weight: 400;
@@ -833,6 +834,7 @@ button:focus-visible {
 
   .profile__name {
     margin-top: 0;
+    margin-left: -0.06em; /* The Y narrows to its stem, so it looks indented. */
     font-size: clamp(30px, 9vw, 46px);
   }
 
