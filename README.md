@@ -35,9 +35,15 @@ Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside 
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=17`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, and in the imports at the top of `manuscript.js` and `horn.js`, whenever one of those files changes.
+Local CSS and JavaScript URLs carry a shared version such as `?v=18`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
+
+## Transfer figure
+
+The draggable figure under the paper on the publications page is drawn by `transfer-figure.js` and `transfer-figure.css`. Its numbers are in `transfer-figure-data.js`, generated from the training logs in the [paper's repository](https://github.com/feima3333/transfer-between-memorization-tasks); that file says how each one is defined. Only the axes and the hatching are drawn unevenly, never the data. A difference no larger than the spread between repeats from scratch is described as about the same. "Halfway" is t0, the midpoint of a sigmoid fitted to the training curve.
+
+Every run has training seed 21 and downstream label seed 42, and each point is one run. Repeats from scratch stopped at epochs 48 to 51 and had t0 between 38.8 and 41.4. Random pixels have one pre-training seed; real images show label seed 33, one of the paper's four. Early stopping has no patience: a run ends at the first epoch with training accuracy of at least 0.9999. On random pixels it comes earlier for 2 to 9 epochs of pre-training, and later from about 10.
 
 ## Gramophone
 

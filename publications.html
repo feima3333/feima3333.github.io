@@ -18,10 +18,11 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js?v=17"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css?v=17">
-  <link rel="stylesheet" href="assets/css/style.css?v=17">
-  <link rel="stylesheet" href="assets/css/gramophone.css?v=17">
+  <script defer src="assets/js/theme.js?v=18"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=18">
+  <link rel="stylesheet" href="assets/css/style.css?v=18">
+  <link rel="stylesheet" href="assets/css/gramophone.css?v=18">
+  <link rel="stylesheet" href="assets/css/transfer-figure.css?v=18">
 </head>
 <body>
   <div class="page">
@@ -66,6 +67,27 @@
               <a href="https://arxiv.org/pdf/2610.00771">PDF</a>
               <a href="https://github.com/feima3333/transfer-between-memorization-tasks">Code</a>
             </div>
+            <figure class="tf" data-transfer-figure>
+              <p class="tf__say" data-say>After 5 epochs on random pixels, early stopping comes 12 epochs sooner, at 36 instead of 48.</p>
+              <fieldset class="tf__pick">
+                <legend>Pre-train on</legend>
+                <label><input type="radio" name="tf-task" value="pixels" checked><span>random pixels</span></label>
+                <label><input type="radio" name="tf-task" value="labels"><span>real images</span></label>
+              </fieldset>
+              <fieldset class="tf__pick">
+                <legend>Show</legend>
+                <label><input type="radio" name="tf-view" value="both" checked><span>both</span></label>
+                <label><input type="radio" name="tf-view" value="stop"><span>early stopping</span></label>
+                <label><input type="radio" name="tf-view" value="t0"><span>halfway, <i>t</i><sub>0</sub></span></label>
+              </fieldset>
+              <div class="tf__plot">
+                <input class="tf__range" type="range" min="0" step="1" aria-label="Pre-training epochs" aria-describedby="tf-shape">
+                <span class="tf__sr" id="tf-shape"></span><span class="tf__sr" role="status"></span>
+                <svg data-plot aria-hidden="true"></svg>
+                <div class="tf__drag"></div>
+              </div>
+              <figcaption>Training on random pixels for a few epochs can even be more efficient than training on the downstream task itself (<a href="https://arxiv.org/abs/2610.00771">Figure 2</a>, <a href="https://github.com/feima3333/transfer-between-memorization-tasks/tree/c085c464794ef792f2cb7f40671ddb1c0b79088c/figure_data">data</a>).</figcaption>
+            </figure>
           </article>
         </div>
       </section>
@@ -95,6 +117,7 @@
     </footer>
 
   </div>
-  <script defer src="assets/js/gramophone.js?v=17"></script>
+  <script defer src="assets/js/gramophone.js?v=18"></script>
+  <script type="module" src="assets/js/transfer-figure.js?v=18"></script>
 </body>
 </html>
