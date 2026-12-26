@@ -79,11 +79,13 @@ async function build(container, shelf, layer, still, rest) {
   // Book size. Origin: middle of the spine. x runs to the fore-edge, +z is the front cover.
   const W = 0.9, H = 1.42, T = 0.23, BOARD = 0.022, PW = W - 0.03, PH = H - 0.06;
   const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // A phone has the most pixels to an inch and the least to draw them with. There the picture is a little coarser, the
+  // shelf is drawn once when the book leaves it, and the pages turn a little slower, since a phone shows fewer steps of
+  // the way. (The canvas itself only shows finished pictures.)
+  const LEAN = matchMedia("(hover: none)").matches;
+  const TURN = LEAN ? 0.7 : 1; // How fast the book opens, once it is in front of the reader.
   const PULL = CALM ? 0.01 : 2.5; // seconds
 
-  // A phone has the most pixels to an inch and the least to draw them with. There the picture is a little coarser, and
-  // once the shelf has faded behind the book it is kept as it is. (The canvas itself only shows finished pictures.)
-  const LEAN = matchMedia("(hover: none)").matches;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !LEAN, failIfMajorPerformanceCaveat: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // The passes that need new shadows ask for them.
@@ -244,15 +246,15 @@ async function build(container, shelf, layer, still, rest) {
     };
   }
   // The opening: the left page carries only a faint device, the right one is set like a paper on the homepage.
-  const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96;
+  const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96, DENSE = LEAN ? 1.25 : 2;
   // Returns the page, where its links are ([x, y, width, height] on a page of 900 by 1420), and its lines of type,
   // which the page sets again over the drawing once the book lies still.
   function paperPage(b) {
     const spots = [], type = [];
-    const page = sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
+    const page = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
       const wide = PAGE[0] - 2 * MARGIN + 24;
       const set = (write) => (text, x, y) => { type.push({ text, x, y, font: g.font, fill: g.fillStyle, firm: write === firm }); if (write === firm) firm(g, text, x, y); else g.fillText(text, x, y); };
-      g.scale(2, 2); paperGround(g, ...PAGE);
+      g.scale(DENSE, DENSE); paperGround(g, ...PAGE);
       g.textAlign = "left"; g.fillStyle = INK;
       let y = lines(g, b.title, FONT(80, "600"), MARGIN, 300, wide, 90, set());
       y = lines(g, b.by, FONT(52, "italic"), MARGIN, y + 6, wide, 60, set(firm));
@@ -268,8 +270,8 @@ async function build(container, shelf, layer, still, rest) {
     });
     return { page, spots, type };
   }
-  const facingPage = () => sheet(PAGE[0] * 2, PAGE[1] * 2, (g) => {
-    g.scale(2, 2); paperGround(g, ...PAGE);
+  const facingPage = () => sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
+    g.scale(DENSE, DENSE); paperGround(g, ...PAGE);
     g.globalAlpha = 0.2; g.fillStyle = RED; device(g, PAGE[0] / 2, 690, 400);
   });
   const blank = sheet(90, 142, paperGround);
@@ -289,17 +291,20 @@ async function build(container, shelf, layer, still, rest) {
   const light = target(), shape = target(), real = target(), row = target();
   shape.samples = 0;
   if (LEAN) light.samples = 0;
-  // The pencil strokes behind an open book: how strong they are, and nothing else.
+  // The pencil strokes of the shelf without the book: hatching and outlines, how strong they are and nothing else.
   const strokes = new THREE.WebGLRenderTarget(4, 4, { samples: 0, depthBuffer: false });
   let kept = null; // where the page was when they were drawn
+  // The moving book is drawn into this much of its picture, less where the phone cannot keep up.
+  const COARSE = 0.7;
+  let fine = 1, allowed = 1, pace = 1, late = 0;
   const shapeMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     vertexShader: "varying vec3 n;varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;d=-p.z;gl_Position=projectionMatrix*p;}",
     fragmentShader: "varying vec3 n;varying float d;void main(){gl_FragColor=vec4(normalize(n)*(gl_FrontFacing?1.:-1.),d);}" });
   const pencil = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor,
-    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 }, strokes: { value: strokes.texture }, part: { value: 0 } },
+    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 }, strokes: { value: strokes.texture }, part: { value: 0 }, fade: { value: 0 }, fine: { value: 1 } },
     vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row,strokes;uniform vec3 px;uniform float slide,away;uniform int part;uniform vec2 has;
+    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row,strokes;uniform vec3 px;uniform float slide,away,fade,fine;uniform int part;uniform vec2 has;
   vec4 colour(vec4 R){gl_FragColor=vec4(R.a>.001?R.rgb/R.a:vec3(0.),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -316,10 +321,11 @@ async function build(container, shelf, layer, still, rest) {
     float i=floor(r.y/w),f=abs(fract(r.y/w)-.5)*w;
     float t=mix(.35,1.05,need)*(.7+.6*n(vec2(r.x*.035,i*7.3)));
     return (1.-smoothstep(t-.45,t+.45,f))*step(.12+.2*h(vec2(i,floor(r.x/70.+h(vec2(i,3.))))),need);}
+  float behind(vec2 u,float over){vec2 k=texture2D(strokes,u).rg;return min(max(k.x*(1.-over),k.y*mix(1.,.8,over)),.94);}
   void main(){
     if(part==2){ // Over the strokes that were kept.
-      vec4 taken=colour(texture2D(real,q)),full=taken+colour(texture2D(row,q))*has.y*.12*(1.-taken.a);
-      float a=texture2D(strokes,q).r*(1.-taken.a);
+      vec4 taken=colour(texture2D(real,q*fine)),full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
+      float a=behind(q,full.a)*(1.-.9*away)*(1.-taken.a);
       gl_FragColor=vec4(vec3(.36,.24,.155)*mix(1.,.55,full.a)*a,a)+full*(1.-a);
       return;
     }
@@ -335,9 +341,10 @@ async function build(container, shelf, layer, still, rest) {
     float e=max(.46*(line(q+j,.6*px.z)+line(q+j+px.xy*.45,.6*px.z)),line(q+j2,.5*px.z)*.36);
     float grain=.62+.55*n(p*1.7)*n(p*.9+5.)+.22*n(p*.06);
     // The books have their own colour; on the shelf they keep the drawn outline.
-    vec4 taken=colour(texture2D(real,q))*has.x, full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
+    vec4 taken=colour(texture2D(real,q*fine))*has.x, full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
     float a=clamp(max(s*(1.-full.a),e*mix(1.,.8,full.a))*grain,0.,.94)*(1.-.9*away)*(1.-taken.a*away);
-    if(part==1){gl_FragColor=vec4(a);return;}
+    if(part==1){gl_FragColor=vec4(s*grain,e*grain,0.,1.);return;}
+    if(fade>0.)a=mix(a,behind(q,full.a)*(1.-taken.a),fade); // The book's own strokes go as it leaves.
     gl_FragColor=vec4(vec3(.36,.24,.155)*mix(1.,.55,full.a)*a,a)+full*(1.-a);
   }` });
   const paint = new THREE.Scene(), eye = new THREE.Camera();
@@ -354,10 +361,14 @@ async function build(container, shelf, layer, still, rest) {
     const taken = all.find((o) => o.p > 0), others = all.filter((o) => o !== taken);
     pencil.uniforms.away.value = taken ? ease(taken.p, 0.2, 0.6) : 0;
     const pass = (to) => { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, camera); };
-    const keep = LEAN && taken && pencil.uniforms.away.value === 1, { has, part } = pencil.uniforms;
-    if (!keep) kept = null;
-    if (!keep || kept !== lift) {
-      if (keep) taken.root.visible = false;
+    const { has, part, fade } = pencil.uniforms;
+    // On a phone: the shelf without the book, drawn once, takes over while the book sets off.
+    fade.value = LEAN && taken ? ease(taken.p, 0.03, 0.15) : 0;
+    if (!fade.value) kept = null;
+    for (const keep of fade.value && kept !== lift ? [true, false] : [false]) {
+      if (!keep && fade.value === 1) break;
+      if (taken) taken.root.visible = !keep;
+      wall.visible = true;
       renderer.shadowMap.needsUpdate = true;
       dress("pencil"); pass(light);
       wall.visible = false; scene.overrideMaterial = shapeMat; pass(shape);
@@ -366,14 +377,15 @@ async function build(container, shelf, layer, still, rest) {
       if (taken) taken.root.visible = false;
       if (others.length) pass(row);
       if (keep) {
-        has.value.set(0, others.length ? 1 : 0); part.value = 1;
+        part.value = 1;
         pencil.uniforms.strokes.value = null; // It cannot be read while it is written.
         renderer.setRenderTarget(strokes); renderer.clear(); renderer.render(paint, eye);
         pencil.uniforms.strokes.value = strokes.texture;
         kept = lift;
       }
     }
-    part.value = keep ? 2 : 0;
+    part.value = fade.value === 1 ? 2 : 0;
+    pencil.uniforms.fine.value = fine;
     // A picture that was not drawn this time still holds an earlier one, so it is left out.
     has.value.set(taken ? 1 : 0, others.length ? 1 : 0);
     if (taken) {
@@ -384,6 +396,7 @@ async function build(container, shelf, layer, still, rest) {
       wall.visible = true; wall.material.opacity = 0.16 * pencil.uniforms.away.value;
       furniture.traverse((o) => { o.castShadow = false; });
       renderer.shadowMap.needsUpdate = true;
+      real.viewport.set(0, 0, Math.round(real.width * fine), Math.round(real.height * fine));
       pass(real);
       furniture.traverse((o) => { o.castShadow = true; });
       wall.material.opacity = drawn;
@@ -501,7 +514,7 @@ async function build(container, shelf, layer, still, rest) {
       g.computeBoundingSphere();
     }
     step(dt) {
-      const speed = dt / PULL, before = this.p;
+      const speed = (dt / PULL) * (this.p > 0.6 ? TURN : 1), before = this.p;
       if (this.goal) this.bind();
       this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * 1.25);
       const h0 = this.hover;
@@ -680,6 +693,16 @@ async function build(container, shelf, layer, still, rest) {
     await idle(); if (stop()) return;
     // One unseen drawing of the open book makes its shaders.
     b.p = 0.85; b.step(0); pose(b); draw(false);
+    if (LEAN) { // How long the open book takes tells how finely it can be drawn while it moves.
+      await idle();
+      if (!stop()) {
+        const gl = renderer.getContext(), wait = () => gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
+        b.p = 0.85; b.step(0); pose(b); wait();
+        const from = performance.now();
+        draw(false); wait();
+        allowed = clamp(Math.sqrt(10 / (performance.now() - from)), COARSE, 1);
+      }
+    }
     b.p = 0; b.step(0); pose(b);
     warming = null;
   }
@@ -780,7 +803,7 @@ async function build(container, shelf, layer, still, rest) {
   back.onclick = putBack;
 
   // ── loop: runs only while something moves ────────────────────────────────
-  let raf = 0, last = 0, shown = false;
+  let raf = 0, last = 0, shown = false, raced = false;
   function step(dt) {
     let busy = false;
     all.forEach((b) => { if (b.step(dt)) busy = true; });
@@ -794,6 +817,7 @@ async function build(container, shelf, layer, still, rest) {
     all.forEach((b) => { if (b.root.visible) pose(b); });
     placeLinks(); letter();
     pencil.uniforms.slide.value = (screen.h - shelf.getBoundingClientRect().top);
+    if (!busy) fine = 1; // At rest it is as fine as it can be.
     draw();
     return busy;
   }
@@ -801,9 +825,17 @@ async function build(container, shelf, layer, still, rest) {
     raf = 0;
     const dt = clamp((now - last) / 1000, 0.001, 0.1);
     last = now;
+    if (LEAN && raced) {
+      // Measured against the screen's own pace, which a phone saving power halves.
+      pace = Math.min(pace, Math.max(dt, 0.008));
+      late = dt > pace * 1.5 ? late + 1 : Math.max(0, late - 0.25);
+      if (late >= 2) { allowed = Math.max(COARSE, allowed * 0.85); late = 0; }
+    }
+    fine = current || closing ? allowed : 1;
+    raced = !!(current || closing);
     if (shown && step(dt)) raf = requestAnimationFrame(frameLoop);
   }
-  function wake() { if (!raf && shown) { last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
+  function wake() { if (!raf && shown) { raced = false; last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
   // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
   const sharp = () => Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
   function resize() {
