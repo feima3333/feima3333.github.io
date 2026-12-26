@@ -210,7 +210,7 @@ export function createManuscript(rollUpAsked) {
   const place = $(".ms-shelf", sheet);
   let shelf = null, isOpen = false;
   function loadShelf() {
-    shelf ||= import("../bookshelf/bookshelf.js?v=21")
+    shelf ||= import("../bookshelf/bookshelf.js?v=22")
       .then((module) => module.createBookshelf(place))
       .catch((error) => {
         console.info("The manuscript has no bookshelf here.", error);
@@ -245,6 +245,7 @@ export function createManuscript(rollUpAsked) {
       pair.after(caption);
       corner.replaceChildren(picture);
     } else corner.replaceChildren(gramophone, caption);
+    window.dispatchEvent(new Event("resize")); // It takes its place there.
   }
   carry(true);
 

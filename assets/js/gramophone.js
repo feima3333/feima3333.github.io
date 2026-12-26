@@ -1,4 +1,4 @@
-/* A small gramophone in the margin. Nothing is downloaded or played until it is clicked. */
+/* A small gramophone at the lower right, which can be dragged. Nothing is downloaded or played until it is clicked. */
 (function () {
   "use strict";
 
@@ -28,6 +28,7 @@
   const VOLUME = 0.55;
   const caption = document.querySelector("[data-gramophone-caption]");
   const more = document.querySelector("[data-gramophone-more]");
+  const phone = window.matchMedia("(max-width: 640px)");
   let audio = null;
   let fade = 0;
 
@@ -47,15 +48,104 @@
             : "";
     }
     if (more) more.hidden = state === "idle" && !shelf;
+    note(state !== "idle");
   }
 
-  // Phones only: while it plays, the record follows the reader away from the
-  // gramophone in the footer, and a tap on it opens a small player.
-  const phone = window.matchMedia("(max-width: 640px)");
+  // On the homepage and the publications page it can be dragged, and it stays where it
+  // is put. On a phone, or once moved, its caption is a note beside it that soon fades.
+  const KEY = "yy-gramophone";
+  const EDGE = 4; // Pixels kept between it and the edge of the screen.
+  const label = caption && caption.parentNode;
+  let spot = null; // Distances from the right and lower edges; null is its own place.
+  let fading = 0;
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY));
+    if (kept && isFinite(kept.right) && isFinite(kept.bottom)) spot = kept;
+  } catch { /* Storage may be closed. */ }
+
+  function place() {
+    const loose = Boolean(spot) || phone.matches;
+    const wide = document.documentElement.clientWidth;
+    const high = window.innerHeight;
+    const keep = (value, most) => Math.max(EDGE, Math.min(value, most - EDGE)) + "px";
+    button.classList.toggle("is-loose", loose);
+    button.style.right = spot ? keep(spot.right, wide - button.offsetWidth) : "";
+    button.style.bottom = spot ? keep(spot.bottom, high - button.offsetHeight) : "";
+    if (!label) return;
+    label.classList.toggle("is-loose", loose);
+    label.style.cssText = "";
+    if (!loose || button.closest("#manuscript")) return;
+    const box = button.getBoundingClientRect();
+    const left = box.left + box.width / 2 > wide / 2;
+    label.style.left = left ? "auto" : box.right + 6 + "px";
+    label.style.right = left ? wide - box.left + 6 + "px" : "auto";
+    label.style.bottom = high - box.bottom + 6 + "px";
+    label.style.maxWidth = Math.min(210, (left ? box.left : wide - box.right) - 14) + "px";
+  }
+
+  function note(on) {
+    if (!label) return;
+    window.clearTimeout(fading);
+    if (on) place();
+    label.classList.toggle("is-shown", on);
+    if (on) fading = window.setTimeout(() => label.classList.remove("is-shown"), 5000);
+  }
+
+  let held = null;
+  button.addEventListener("pointerdown", function (event) {
+    if (event.button || !event.isPrimary || button.closest("#manuscript")) return;
+    const box = button.getBoundingClientRect();
+    held = { x: event.clientX, y: event.clientY, box: box, slack: event.pointerType === "mouse" ? 4 : 8, moved: false };
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener("pointermove", function (event) {
+    if (!held || !event.isPrimary) return;
+    const x = event.clientX - held.x;
+    const y = event.clientY - held.y;
+    if (!held.moved) {
+      if (Math.hypot(x, y) < held.slack) return;
+      held.moved = true;
+      button.classList.add("is-held");
+      unshelve();
+      note(false);
+    }
+    spot = {
+      right: document.documentElement.clientWidth - held.box.right - x,
+      bottom: window.innerHeight - held.box.bottom - y,
+    };
+    place();
+  });
+  function drop() {
+    if (!held || !held.moved) return void (held = null);
+    button.classList.remove("is-held");
+    // Near its own place it slips back into it.
+    const box = button.getBoundingClientRect();
+    const here = { right: document.documentElement.clientWidth - box.right, bottom: window.innerHeight - box.bottom };
+    spot = null;
+    place();
+    const home = button.getBoundingClientRect();
+    if (Math.hypot(home.left - box.left, home.top - box.top) > 24) spot = here;
+    place();
+    try {
+      if (spot) localStorage.setItem(KEY, JSON.stringify(spot));
+      else localStorage.removeItem(KEY);
+    } catch { /* It is then only kept until the page closes. */ }
+    window.setTimeout(() => (held = null)); // After the click that ends the drag.
+  }
+  button.addEventListener("pointerup", drop);
+  button.addEventListener("pointercancel", drop);
+  button.addEventListener("click", function (event) {
+    if (held && held.moved) event.stopImmediatePropagation();
+  });
+  button.addEventListener("dragstart", (event) => event.preventDefault());
+  window.addEventListener("resize", () => place());
+
+  // Phones only: in the manuscript the record follows the reader away from the
+  // gramophone while it plays, and a tap on it opens a small player.
   let offstage = false;
   let lingering = 0;
   let open = false;
-  let asked = false; // Opened from the footer, so it stays when the gramophone is in view.
+  let asked = false; // Opened from the caption, so it stays when the gramophone is in view.
   let ui = null;
 
   function follow() {
@@ -167,6 +257,15 @@
       shelf.setAttribute("role", "group");
       shelf.setAttribute("aria-label", "Records");
       more.parentNode.after(shelf);
+      if (spot && !button.closest("#manuscript")) {
+        const box = button.getBoundingClientRect();
+        const wide = document.documentElement.clientWidth;
+        const left = box.left + box.width / 2 > wide / 2;
+        shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
+        shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
+        shelf.style.bottom = Math.max(8, Math.min(window.innerHeight - box.bottom, window.innerHeight - shelf.offsetHeight - 80)) + "px";
+        note(false);
+      }
       more.setAttribute("aria-expanded", "true");
       mark();
     });
@@ -228,6 +327,7 @@
       open = asked = false;
       follow();
       const back = record.classList.contains("is-shown") ? record : more;
+      if (back === more) note(true);
       if (back) back.focus({ preventScroll: true });
     }
     record.addEventListener("click", function () {
@@ -247,7 +347,10 @@
     return parts;
   }
 
-  phone.addEventListener("change", follow);
+  phone.addEventListener("change", function () {
+    follow();
+    place();
+  });
   if ("IntersectionObserver" in window)
     new IntersectionObserver(function (entries) {
       offstage = !entries[entries.length - 1].isIntersecting;
@@ -290,7 +393,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=21").then(function () {
+    import("./page-turn.js?v=22").then(function () {
       turning = true;
     }, function () {});
   }
@@ -396,6 +499,7 @@
   }
 
   show("idle");
+  place();
   draw().then(function () {
     button.hidden = false;
   }, function () {});

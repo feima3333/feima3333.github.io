@@ -1,28 +1,18 @@
 /* A gramophone drawn as a catalogue wood engraving (inline SVG).
    gramophone.js sets data-state; everything that moves is in this file.
-   It stays in the right margin while the page scrolls. A phone has no margin to
-   spare, so there it stands in the footer. While it plays, its record follows the
-   reader, and a tap on the record opens a small player. The records to choose from are
-   listed in a card beside the gramophone, or in that player. */
+   It stays at the lower right while the page scrolls, and can be dragged anywhere.
+   In the manuscript it has a place in the text; there, on a phone, its record follows
+   the reader while it plays, and a tap on the record opens a small player. The records
+   to choose from are listed in a card beside the gramophone, or in that player. */
 /* Seconds per turn, for the gramophone and for the record that follows. */
 :root { --turn: 7; }
-
-.footer__pair {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  /* Together they are as wide as the motto below. */
-  gap: 54px;
-}
-/* The mark is smaller than its target: centre the pair on what is seen. */
-.footer__pair .skin-seal {
-  margin: 0 -8px 0 0;
-}
 
 .gramophone {
   --g-ink: var(--ink-2);
   --g-disc: var(--ink);
   --g-groove: var(--bg);
+  position: fixed;
+  z-index: 20;
   display: block;
   margin: 0;
   padding: 0;
@@ -32,7 +22,7 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-/* The room is kept until the script shows it, so the footer never jumps. */
+/* In the manuscript its room is kept until the script shows it. */
 .gramophone[hidden] {
   display: block;
   visibility: hidden;
@@ -46,6 +36,8 @@
   will-change: transform;
 }
 .gramophone__caption {
+  position: fixed;
+  z-index: 20;
   min-height: 1.5em;
   margin: 5px 0 3px;
   font-family: var(--font-display);
@@ -76,12 +68,6 @@
 
 /* ── Ink ── */
 @media (min-width: 641px) {
-  .footer__pair .skin-seal { margin: 0 0 10px; }
-  .gramophone,
-  .gramophone__caption {
-    position: fixed;
-    z-index: 20;
-  }
   /* The narrowest margin beside the text is 48px. */
   .gramophone {
     right: 2px;
@@ -253,25 +239,66 @@
   }
 }
 
+/* ── Loose: on a phone, or once it has been dragged ── */
+/* gramophone.js places the note beside it. The note fades, so it never stays over the text. */
+.page .gramophone {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.page .gramophone.is-held { cursor: grabbing; }
+.page .gramophone.is-loose {
+  opacity: 1;
+  /* A patch of paper keeps the drawing clear of the words behind it. */
+  background: radial-gradient(closest-side, var(--bg) 78%, transparent);
+}
+.page .gramophone__caption.is-loose {
+  display: block;
+  width: max-content;
+  max-width: 210px;
+  max-height: none;
+  min-height: 0;
+  margin: 0;
+  padding: 7px 12px 5px;
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+  font-style: italic;
+  line-height: 1.35;
+  text-align: center;
+  writing-mode: horizontal-tb;
+  transform: none;
+  background: var(--bg);
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0s 0.3s;
+}
+.page .gramophone__caption.is-loose p {
+  white-space: normal;
+  text-wrap: balance;
+}
+.page .gramophone__caption.is-loose button { min-height: 36px; padding: 0 12px; }
+.page .gramophone__caption.is-loose:is(.is-shown, :focus-within) {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+@media (hover: hover) {
+  .page .gramophone__caption.is-loose:hover,
+  .page .footer__pair:has(.gramophone:not(.is-held, [data-state="idle"]):hover) + .gramophone__caption.is-loose {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+}
 @media (max-width: 640px) {
-  .gramophone__art { width: 74px; height: 107px; }
-  /* Smaller, so the performer is not cut off; the room is kept while it is empty. */
-  .gramophone__caption {
-    min-height: 60px;
-    margin-bottom: 0;
-    font-size: 0.875rem;
-    line-height: 1.4;
-    text-align: center;
+  .gramophone {
+    right: 8px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
   }
+  .gramophone__art { width: 54px; height: 79px; }
   .gramophone__caption button { min-width: 44px; min-height: 40px; padding: 0 12px; }
-  /* Beside the seal there is no room for its notices now; above it there is. */
-  .footer__pair .skin-seal:is([aria-busy="true"], .is-failed) .skin-seal__label {
-    inset: auto auto calc(100% - 4px) 50%;
-    width: max-content;
-    max-width: 118px;
-    transform: translateX(-50%);
-    text-align: center;
-  }
 }
 
 /* ── The records to choose from ── */
@@ -502,6 +529,7 @@
   .player,
   .disc__turn,
   .gramophone,
+  .page .gramophone__caption.is-loose,
   .gramophone * {
     animation: none !important;
     transition: none !important;
@@ -509,12 +537,9 @@
 }
 
 /* ── Where it does not belong ── */
-/* In the margin it would stand on the roll. On a phone it is in the footer. */
-@media (min-width: 641px) {
-  body.archive-entering :is(.page .gramophone, .gramophone__caption, .records--card) { visibility: hidden; }
-}
+/* It would stand on the roll. */
+body.archive-entering :is(.page .gramophone, .page .gramophone__caption, .records--card) { visibility: hidden; }
 @media print {
-  .footer__pair .skin-seal { margin: 0 0 10px; }
   .gramophone,
   .gramophone__caption,
   .record,
@@ -522,7 +547,6 @@
   .player { display: none; }
 }
 @media (scripting: none) {
-  .footer__pair .skin-seal { margin: 0 0 10px; }
   .gramophone[hidden],
   .gramophone__caption { display: none; }
 }

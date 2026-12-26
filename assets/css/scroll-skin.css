@@ -73,7 +73,7 @@
   display: block;
   opacity: 1;
   transform: translate(0, -50%);
-  max-width: min(42vw, 220px);
+  max-width: min(35vw, 220px);
   white-space: normal;
   text-align: left;
   line-height: 1.2;
@@ -527,6 +527,10 @@ body.archive-entering #archive-skip {
   .ms-ask {
     grid-template-columns: minmax(0, 1fr);
     gap: 26px;
+  }
+  #manuscript .gramophone__art {
+    width: 88px;
+    height: 128px;
   }
   .ms-hero header {
     display: grid;

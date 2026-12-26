@@ -37,7 +37,7 @@ Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside 
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=21`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
+Local CSS and JavaScript URLs carry a shared version such as `?v=22`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
 
@@ -49,7 +49,7 @@ Every run has training seed 21 and downstream label seed 42, and each point is o
 
 ## Gramophone
 
-The gramophone (`gramophone.js`, `gramophone.css`, inline SVG in `index.html`) stays in the right margin of the homepage and the publications page. The drawing is in `index.html` only; `--turn` in the CSS sets the seconds per turn. On phones it stands in the footer and its record follows the reader while it plays; a tap on the record opens a small player. In the manuscript it stands beside the research question. It is silent and downloads no music until it is clicked. Once it has played, `page-turn.js` swaps these two pages in place, so the music goes on.
+The gramophone (`gramophone.js`, `gramophone.css`, inline SVG in `index.html`) stays at the lower right of the homepage and the publications page while they scroll. It can be dragged anywhere, and the browser remembers where; dropped near its own place, it slips back into it. The drawing is in `index.html` only; `--turn` in the CSS sets the seconds per turn. On phones, and once it has been moved, its caption is a note beside it that fades after five seconds. In the manuscript it has a fixed place beside the research question; there, on phones, its record follows the reader while it plays, and a tap on the record opens a small player. It is silent and downloads no music until it is clicked. Once it has played, `page-turn.js` swaps these two pages in place, so the music goes on.
 
 Once it has been wound up, "Change record" opens the list of seven records: a card beside the gramophone, or part of the player on a phone. When a record ends the next one follows, and after the last one it stops. The media keys for next and previous work too. To add a record, put an MP3 with 0.6 seconds of silence at the start in `assets/audio/`, add a line to `records` at the top of `gramophone.js`, and add its source to [assets/audio/SOURCES.txt](assets/audio/SOURCES.txt). The files are mono, 64 kbit/s and about −24 LUFS, so one is as loud as the next.
 
