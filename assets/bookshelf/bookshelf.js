@@ -5,7 +5,7 @@ import { RoundedBoxGeometry, RoomEnvironment } from "./three.js?v=2";
 
 // One entry per paper; the bookends move apart as the row grows. A new entry also needs new pictures, shelf.webp and shelf-narrow.webp.
 const PATIENCE = 3000; // Milliseconds of work. A machine that needs more keeps the picture.
-// LAB ONLY. ?try=small,s2,s0,noshadow,nostir,gpu  Frames are written to window.shelfLog.
+// LAB ONLY. ?try=lean,small,s2,s0,noshadow,nostir,gpu  Frames are written to window.shelfLog.
 const TRY = new Set((new URLSearchParams(location.search).get("try") || "").split(","));
 const LOG = (window.shelfLog = []);
 const BOOKS = [{
@@ -351,7 +351,7 @@ async function build(container, shelf, layer, still, rest) {
   const cardWood = shade(0.3), cardSide = shade(0.42);
   const cardEdge = card((g, w, h) => { g.globalAlpha = 0.35; for (let i = 3; i < w; i += 7) g.fillRect(i, 0, 1, h); g.globalAlpha = 1; }, 64, 256);
 
-  const size = new THREE.Vector2(), target = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  const size = new THREE.Vector2(), target = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, ...(TRY.has("lean") && { resolveDepthBuffer: false, storeMultisampledDepthBuffer: false }) });
   const light = target(), shape = target(), real = target(), row = target();
   shape.samples = 0;
   if (TRY.has("s2")) real.samples = 2;
@@ -426,7 +426,15 @@ async function build(container, shelf, layer, still, rest) {
     scene.traverse((o) => { if (o.userData.pencil) o.material = o.userData[which]; });
   }
   const both = (mesh, drawn) => { mesh.userData.real = mesh.material; mesh.userData.pencil = drawn; coat = ""; return mesh; };
-  const pass = (to) => { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, camera); };
+  const pass = (to) => { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, camera); if (TRY.has("lean")) forget(to); };
+  // Nobody reads the four samples of each point, or how deep they lie, once they are one: they need not be written to memory.
+  function forget(to) {
+    const { __webglMultisampledFramebuffer: many } = renderer.properties.get(to), gl = renderer.getContext();
+    if (!to.samples || !many) return;
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, many);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  }
   // What the pencil needs to know: how light everything is, and its shape.
   function* sketch() {
     wall.visible = true;
