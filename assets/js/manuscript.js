@@ -56,7 +56,7 @@ function write(home) {
     <div class="ms-wrap">
       <section class="ms-hero">
         <header>
-          <img class="ms-face" src="${ART}portrait.webp" width="760" height="1030" alt="Drawing of Yimiao Yu">
+          <img class="ms-face" src="${ART}portrait-inked.webp" width="608" height="693" alt="Drawing of Yimiao Yu">
           <h1 class="ms-sign"><span class="sr-only">${html(".profile__plain")}</span>${$(".mark--script", home).outerHTML}</h1>
           <p class="ms-place">${html(".profile__affiliation")}</p>
           <p class="ms-links">${links(".profile__contact")}</p>
@@ -142,7 +142,7 @@ function createRoll(backside) {
   box.id = "archive-roll";
   box.hidden = true;
   box.setAttribute("aria-hidden", "true");
-  box.innerHTML = '<canvas></canvas><span class="wax"><i></i><i></i></span>';
+  box.innerHTML = '<canvas></canvas><span class="wax"><i></i><i></i><i></i><i></i></span>';
   const canvas = $("canvas", box), wax = $(".wax", box), pieces = $$("i", wax);
   const c = canvas.getContext("2d");
   const LENGTH = 900; // The texture repeats after this many pixels of vellum.
@@ -206,8 +206,9 @@ function createRoll(backside) {
     const fall = crack * crack;
     wax.style.top = r + "px";
     wax.style.opacity = 1 - ramp(crack, 0.55, 1);
-    pieces[0].style.transform = `translate(${-70 * crack}px,${150 * fall}px) rotate(${-50 * crack}deg)`;
-    pieces[1].style.transform = `translate(${64 * crack}px,${170 * fall}px) rotate(${62 * crack}deg)`;
+    // Each half and its shadow go together.
+    pieces[0].style.transform = pieces[2].style.transform = `translate(${-70 * crack}px,${150 * fall}px) rotate(${-50 * crack}deg)`;
+    pieces[1].style.transform = pieces[3].style.transform = `translate(${64 * crack}px,${170 * fall}px) rotate(${62 * crack}deg)`;
   }
 
   return { box, measure, draw, seal, get radius() { return radius; } };
@@ -245,7 +246,7 @@ export function createManuscript(rollUpAsked) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const sheet = write($(".page"));
   const page = $(".ms-page", sheet);
-  const images = ["vellum", "back", "garland"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
+  const images = ["vellum", "back", "garland-warm", "wax"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
   images.push($(".ms-face", sheet));
   const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
   const roll = createRoll(images[1]);

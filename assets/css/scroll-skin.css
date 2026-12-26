@@ -149,19 +149,22 @@ body.archive-entering #archive-skip {
   width: 104px;
   height: 104px;
   margin: -52px 0 0 -52px;
-  filter: drop-shadow(0 5px 6px #1a0804a0);
 }
+/* Four pictures side by side: the shadow of each half, then the halves. */
 .wax i {
   position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 104'%3E%3Cdefs%3E%3CradialGradient id='a' cx='.36' cy='.28' r='.85'%3E%3Cstop stop-color='%23c0392c'/%3E%3Cstop offset='.45' stop-color='%238d1713'/%3E%3Cstop offset='1' stop-color='%23500a09'/%3E%3C/radialGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23500a09'/%3E%3Cstop offset='1' stop-color='%23c4473a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23a)' d='M52 3c10-2 17 5 26 9s17 9 20 19-1 17 0 27-3 19-11 26-16 8-25 13-19 4-28 0S17 90 10 82 4 64 3 54 3 34 10 26s14-9 22-14S43 4 52 3z'/%3E%3Ccircle cx='52' cy='52' r='34' fill='%237b1210' stroke='url(%23b)' stroke-width='3'/%3E%3Cg transform='translate(52 52) scale(.95) translate(-31.7 -32)'%3E%3Cpath fill='%23d2604f' opacity='.75' transform='translate(1.2 1.2)' d='M20.76 55V51.69L30.62 50.86H32.72L42.69 51.69V55ZM27.66 55Q27.72 52.66 27.72 50.28Q27.72 47.9 27.76 45.36Q27.79 42.83 27.79 40.03Q27.79 37.24 27.79 34.1H35.66Q35.66 37.24 35.66 40Q35.66 42.76 35.66 45.29Q35.66 47.83 35.69 50.22Q35.72 52.62 35.79 55ZM29 39.93 13.62 9H22.69L34.79 35.24H33.03L34.34 32.1L45.21 9H49.38L34.14 39.93ZM10.83 12.31V9H30.72V12.31L21.93 13.14H19.38ZM37.38 12.31V9H53.17V12.31L46.48 13.14H44.76Z'/%3E%3Cpath fill='%23450807' d='M20.76 55V51.69L30.62 50.86H32.72L42.69 51.69V55ZM27.66 55Q27.72 52.66 27.72 50.28Q27.72 47.9 27.76 45.36Q27.79 42.83 27.79 40.03Q27.79 37.24 27.79 34.1H35.66Q35.66 37.24 35.66 40Q35.66 42.76 35.66 45.29Q35.66 47.83 35.69 50.22Q35.72 52.62 35.79 55ZM29 39.93 13.62 9H22.69L34.79 35.24H33.03L34.34 32.1L45.21 9H49.38L34.14 39.93ZM10.83 12.31V9H30.72V12.31L21.93 13.14H19.38ZM37.38 12.31V9H53.17V12.31L46.48 13.14H44.76Z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 104px;
+  inset: -20px;
+  background: url(../img/manuscript/wax.webp) 0 0 / 400% 100%;
   will-change: transform;
 }
-.wax i:first-child {
-  clip-path: polygon(0 0, 54% 0, 47% 22%, 56% 41%, 46% 60%, 54% 80%, 48% 100%, 0 100%);
+.wax i:nth-child(2) {
+  background-position-x: 33.3333%;
 }
-.wax i:last-child {
-  clip-path: polygon(54% 0, 100% 0, 100% 100%, 48% 100%, 54% 80%, 46% 60%, 56% 41%, 47% 22%);
+.wax i:nth-child(3) {
+  background-position-x: 66.6667%;
+}
+.wax i:nth-child(4) {
+  background-position-x: 100%;
 }
 
 /* ── The manuscript ── */
@@ -204,12 +207,18 @@ body.archive-entering #archive-skip {
   background: #e8dbbe url(../img/manuscript/vellum.webp) 50% 0 / max(100%, 1100px) auto;
 }
 /* Handling has darkened the edges of the sheet. */
-.ms-page::before {
+.ms-page::before,
+.ms-page::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #8a5a2633, #8a5a2600 7%, #8a5a2600 93%, #8a5a2633);
+  inset: 0 auto 0 0;
+  width: 7%;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAABCAYAAAAW0qa2AAAAHElEQVR42mPsilIzZmBg+M+AAP/R6JEiNiL9DgC0aDQMsxPMjAAAAABJRU5ErkJggg==") 0 0 / 100% 100%;
   pointer-events: none;
+}
+.ms-page::after {
+  inset: 0 0 0 auto;
+  transform: scaleX(-1);
 }
 .ms-wrap {
   position: relative;
@@ -278,9 +287,27 @@ body.archive-entering #archive-skip {
 .ms-garland {
   position: relative;
   height: clamp(64px, 7.4vw, 108px);
-  background: #a89c88 url(../img/manuscript/garland.webp) 50% 0 / auto 100%;
-  filter: sepia(0.3);
-  box-shadow: 0 8px 18px #3a200c4d, 0 -1px 0 #3a200c66;
+  background: #b5a68b url(../img/manuscript/garland-warm.webp) 50% 0 / auto 100%;
+}
+/* Its shadow, 0 8px 18px #3824134d under a line of #38241366 at the top. As pictures, like the edges of the sheet, the
+   portrait and the wax: a blur, a blend or a mask makes the browser stop the first time it is drawn. */
+.ms-garland::before,
+.ms-garland::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 20px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAUCAYAAACeXl35AAAAZUlEQVR42u3S0Q2AIAxF0V7TDVzBIRzI/WdwAQxSeAUT+0vSkwtwHrtlzmbJ84PfB71yjhIkq5CVrrRl6AVRF6Kuq73h1EKUv1Ra7A/LUIIUFtKIMRJkZGkJfFMcht3MrmBRCLwBZOABPNqjZYAAAAAASUVORK5CYII=") 0 0 / 28px 20px no-repeat,
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAUCAYAAACeXl35AAAAgElEQVR42u2Uyw3AMAhD7YgNukKH6D7dfwZ3geZDCJEqlVsu8cMGeJ0HdlbB5voFvy9oAJjwr1qCGcUahG10k15LtSrDiE1uQO/QKAA4lWEEjhlroZEOuVCMDQhmLn4NQuY8b+rkq564t0MO5KbeHpbggLBiod4ADMC9+ECr8dYDP3UbGGv/4u0AAAAASUVORK5CYII=") 100% 0 / 28px 20px no-repeat,
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAUCAYAAABMDlehAAAAHUlEQVR42mOwUBFmYGJgYMBJMOLiorEQBBMqKxkAM/kBBBF3Ej4AAAAASUVORK5CYII=") 28px 0 / calc(100% - 56px) 20px no-repeat;
+  pointer-events: none;
+}
+.ms-garland::after {
+  inset: 100% 0 auto;
+  height: 36px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAkCAYAAACaJFpUAAABHUlEQVR42u2WXQqDQAyEJ9Yb9AJ96CF6/4OZviikMWt+TIVCF2QFdb+d2UmQXs/7A8ANwGTM20Vi1hfErO93YwbAAJb1RTnDWOQIRoNvdkAPxqs6FirRodB6WcM4oM4FSthiwLZnHLQzpFCqZKWIA2EJnZ9WqFVZNpbTuT3XQArCRiAP+gE8CkjGzlBZ6AXYKHScsHNY+HJRdoCpsFiFbylDISiUAdLg7LI1R56lurtUYWlLtUoEU5kODQJ9spJKylgq51IivV5KDow7gSOFFky2vxYgBhvAASgdGnLA7CzKGSAMy0p2ZS0lxzLuAo5soYplFYUVCHUrRCDJaSBOKAxvcG4MYGiD8lfwkjF3dZCOM8Q3lE+4ePyBvw98A7QyW3VzAWwuAAAAAElFTkSuQmCC") 0 0 / 28px 36px no-repeat,
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAkCAYAAACaJFpUAAAA6UlEQVR42u2V2w3CMAxFDcoGrMAQ/LD/UpDLT0FgEtu3cQpIRIpiRWpPjx/q7nQ8nMVeaMRo7Pp03vdVn2UJPJCGSRCo71EW+lpDab3Ugo4AxTDU0JphaNWy9mIPyNYRBgzaEEndCs/wIv6CEUegoZTCuccaaNSQGRENo8fCah4L2ISzYxFtIOmYgh2LtbMJxpC1tGzDwAgYEePe3wKDXdvtYtaQ6dzmaf0PZ9RVRoCM6QsQg1YUPMMwmuJHDTER+HafCfRSjhlAF14SDULPfrVhyofNNJSMGkpGDTer30dSupeN1x/4+8Abyg8XybC0qJAAAAAASUVORK5CYII=") 100% 0 / 28px 36px no-repeat,
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAkCAYAAABIdFAMAAAAMUlEQVR42mOwUBG2ZWJgYPjHxMDA8BcX8QcLCxvxD5X1j4mBgeE/KgtBMOBiYeMiEQBWqRq2nIKfTwAAAABJRU5ErkJggg==") 28px 0 / calc(100% - 56px) 36px no-repeat;
 }
 
 .ms-hero {
@@ -296,11 +323,6 @@ body.archive-entering #archive-skip {
   width: 172px;
   height: 196px;
   margin: -14px 0 6px 52px;
-  object-fit: cover;
-  object-position: 50% 6%;
-  mix-blend-mode: multiply;
-  -webkit-mask-image: radial-gradient(ellipse 52% 56% at 50% 44%, #000 55%, #0000 100%);
-  mask-image: radial-gradient(ellipse 52% 56% at 50% 44%, #000 55%, #0000 100%);
 }
 #manuscript .ms-sign {
   max-width: 270px;
