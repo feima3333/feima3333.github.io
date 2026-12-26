@@ -152,7 +152,6 @@ async function build(container, shelf, layer, still, rest) {
 
   await rest();
 
-  const paperGround = (g, w, h) => { g.fillStyle = "#f8efdc"; g.fillRect(0, 0, w, h); };
   // Inside of a board: the leather turned over its edges, and plain paper.
   const turnIn = (tint) => sheet(420, 660, (g, w, h) => {
     g.fillStyle = tint; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(20,6,2,.45)"; g.fillRect(0, 0, w, h);
@@ -247,6 +246,47 @@ async function build(container, shelf, layer, still, rest) {
   }
   // The opening: the left page carries only a faint device, the right one is set like a paper on the homepage.
   const INK = "#140903", RED = "#6e1305", PAGE = [900, 1420], MARGIN = 96, DENSE = LEAN ? 1.25 : 2;
+  // Rag paper, with the gutter at its left: uneven in tone, a fine grain and loose fibres, darker where it goes into
+  // the gutter and a little at its edges. Nothing in it repeats or runs straight, or it reads as a grid behind the type.
+  const blank = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
+    const [w, h] = PAGE, kept = seed;
+    const felt = pixels(w / 2, h / 2, (x, y) => {
+      const broad = fbm((x * 0.8 + y * 0.6) / 95 + 9, (y * 0.8 - x * 0.6) / 95 + 90);
+      const pulp = noise((x * 0.6 - y * 0.8) / 5.3 + 300, (y * 0.6 + x * 0.8) / 7.1 + 300), fine = noise((x * 0.92 + y * 0.39) / 1.3 + 700, (y * 0.92 - x * 0.39) / 1.3 + 700);
+      const n = 1 - 0.13 * (1 - broad) - 0.04 * pulp - 0.05 * fine;
+      return [255 * n, 253 * n, 247 * n];
+    });
+    g.scale(DENSE, DENSE);
+    g.fillStyle = "#faf1df"; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "multiply";
+    g.drawImage(felt, 0, 0, w, h);
+    for (let i = 0; i < 1100; i++) {
+      const x = rnd() * w, y = rnd() * h, a = rnd() * 2 * PI, l = 4 + rnd() * rnd() * 30, bow = (rnd() - 0.5) * l;
+      g.strokeStyle = `rgba(110,74,34,${0.05 + 0.13 * rnd()})`; g.lineWidth = 0.6 + rnd() * 0.7;
+      g.beginPath(); g.moveTo(x, y);
+      g.quadraticCurveTo(x + (Math.cos(a) * l) / 2 - Math.sin(a) * bow, y + (Math.sin(a) * l) / 2 + Math.cos(a) * bow, x + Math.cos(a) * l, y + Math.sin(a) * l);
+      g.stroke();
+    }
+    const shadow = (x0, y0, x1, y1, ...stops) => {
+      const f = g.createLinearGradient(x0, y0, x1, y1);
+      for (const [at, a] of stops) f.addColorStop(at, `rgba(92,66,38,${a})`);
+      g.fillStyle = f; g.fillRect(0, 0, w, h);
+    };
+    shadow(0, 0, w * 0.34, 0, [0, 0.62], [0.08, 0.4], [0.22, 0.2], [0.5, 0.07], [1, 0]);
+    shadow(w, 0, w * 0.86, 0, [0, 0.2], [0.25, 0.09], [1, 0]);
+    shadow(0, 0, 0, h * 0.09, [0, 0.15], [1, 0]);
+    shadow(0, h, 0, h * 0.9, [0, 0.18], [1, 0]);
+    seed = kept;
+  });
+  // The edges of the pages underneath, each a little further out than the one above.
+  const PILE = 0.021, pile = tex(sheet(64, 16, (g, w, h) => {
+    g.fillStyle = "#dfcca4"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5; i++) {
+      const x = (i * w) / 5, f = g.createLinearGradient(x, 0, x + w / 5, 0);
+      f.addColorStop(0, "rgba(66,40,16,.8)"); f.addColorStop(0.4, "rgba(66,40,16,.22)"); f.addColorStop(1, "rgba(66,40,16,.04)");
+      g.fillStyle = f; g.fillRect(x, 0, w / 5, h);
+    }
+  }));
   // Returns the page, where its links are ([x, y, width, height] on a page of 900 by 1420), and its lines of type,
   // which the page sets again over the drawing once the book lies still.
   function paperPage(b) {
@@ -254,7 +294,7 @@ async function build(container, shelf, layer, still, rest) {
     const page = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
       const wide = PAGE[0] - 2 * MARGIN + 24;
       const set = (write) => (text, x, y) => { type.push({ text, x, y, font: g.font, fill: g.fillStyle, firm: write === firm }); if (write === firm) firm(g, text, x, y); else g.fillText(text, x, y); };
-      g.scale(DENSE, DENSE); paperGround(g, ...PAGE);
+      g.drawImage(blank, 0, 0); g.scale(DENSE, DENSE);
       g.textAlign = "left"; g.fillStyle = INK;
       let y = lines(g, b.title, FONT(80, "600"), MARGIN, 300, wide, 90, set());
       y = lines(g, b.by, FONT(52, "italic"), MARGIN, y + 6, wide, 60, set(firm));
@@ -270,11 +310,14 @@ async function build(container, shelf, layer, still, rest) {
     });
     return { page, spots, type };
   }
-  const facingPage = () => sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
-    g.scale(DENSE, DENSE); paperGround(g, ...PAGE);
-    g.globalAlpha = 0.2; g.fillStyle = RED; device(g, PAGE[0] / 2, 690, 400);
-  });
-  const blank = sheet(90, 142, paperGround);
+  // The left page is the same paper turned upside down, so that the two do not mirror each other.
+  // On an upright screen only the strip beside the gutter is seen, so the device stands there and is smaller.
+  function drawFacing(g, tall) {
+    g.save(); g.setTransform(-1, 0, 0, -1, PAGE[0] * DENSE, PAGE[1] * DENSE); g.drawImage(blank, 0, 0); g.restore();
+    g.save(); g.scale(DENSE, DENSE); g.globalAlpha = tall ? 0.42 : 0.24; g.fillStyle = RED;
+    if (tall) device(g, 752, 690, 190); else device(g, PAGE[0] / 2, 690, 400);
+    g.restore();
+  }
 
   // ── pencil ───────────────────────────────────────────────────────────────
   // Every mesh has two materials: the real one, and white card, which the pencil pass turns into
@@ -454,6 +497,11 @@ async function build(container, shelf, layer, still, rest) {
         const band = add(new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.16), new THREE.MeshStandardMaterial({ color: 0x8c1f16, roughness: 0.6, side: THREE.DoubleSide })));
         band.position.set(PW * 0.42, -H / 2 - 0.05, 0);
       }
+      for (const [parent, x, z] of [[root, PW - 0.001, T / 2 - 0.012], [this.front, PW - 0.014, -0.004]]) {
+        const edge = new THREE.Mesh(new THREE.PlaneGeometry(PILE, PH - 0.012), new THREE.MeshStandardMaterial({ map: pile, roughness: 0.95, side: THREE.DoubleSide }));
+        edge.position.set(x + PILE / 2, 0, z);
+        edge.receiveShadow = true; both(edge, c); parent.add(edge);
+      }
       this.leaves = [];
     }
     // The last leaf that turns: the book stops at this opening.
@@ -461,17 +509,17 @@ async function build(container, shelf, layer, still, rest) {
     // The leaves are made when the book is about to be taken, and released when another one is.
     bind() {
       if (this.leaves.length) return;
-      const face = (s, back) => {
-        const t = tex(s);
-        return back ? mirrored(t) : t;
-      };
       const { page, spots, type } = paperPage(this.data);
       this.spots = spots; this.type = type;
-      [[blank, blank], [blank, blank], [blank, facingPage()], [page, blank], [blank, blank]].forEach(([a, b]) => {
+      this.tall = view.tall;
+      this.facing = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => drawFacing(g, this.tall));
+      // The bare pages share one picture, which the back of a leaf shows the other way round, with the gutter on its side.
+      const front = tex(page), back = mirrored(tex(this.facing)), bare = unprinted;
+      [[bare, bare], [bare, bare], [bare, back], [front, bare], [bare, bare]].forEach(([a, b]) => {
         const g = new THREE.PlaneGeometry(PW, PH, SEG, 1);
         const leaf = new THREE.Group();
-        for (const [s, back] of [[a, false], [b, true]]) {
-          const m = new THREE.Mesh(g, paperMat(face(s, back), back ? THREE.BackSide : THREE.FrontSide));
+        for (const [map, back] of [[a, false], [b, true]]) {
+          const m = new THREE.Mesh(g, paperMat(map, back ? THREE.BackSide : THREE.FrontSide));
           m.castShadow = !back; m.receiveShadow = true;
           m.material.shadowSide = THREE.DoubleSide; both(m, cardPlain);
           leaf.add(m);
@@ -480,6 +528,13 @@ async function build(container, shelf, layer, still, rest) {
         this.root.add(leaf);
         this.leaves.push(leaf);
       });
+    }
+    // The screen was turned: the device on the left page moves to where it can be seen.
+    turn() {
+      if (!this.leaves.length || this.tall === view.tall) return;
+      this.tall = view.tall;
+      drawFacing(this.facing.getContext("2d"), this.tall);
+      this.leaves[this.last].children[1].userData.real.map.needsUpdate = true;
     }
     // The page that is read: printed while it moves, bare while the browser sets its words.
     bare(yes) {
@@ -492,7 +547,7 @@ async function build(container, shelf, layer, still, rest) {
     release() {
       if (this.p > 0) return;
       this.bare(false); this.print = null;
-      this.papers.forEach((m) => { m.map.dispose(); m.dispose(); });
+      this.papers.forEach((m) => { if (m.map !== unprinted) m.map.dispose(); m.dispose(); });
       this.leaves.forEach((leaf) => { leaf.userData.g.dispose(); this.root.remove(leaf); });
       this.leaves = [];
     }
@@ -601,8 +656,10 @@ async function build(container, shelf, layer, still, rest) {
     });
     // Reading pose, near the camera.
     const zr = 1.5, k = (6 - zr) / 6, h = vh * k, w = vw * k, bar = 0.075;
-    const rs = Math.min((h * (view.tall ? 0.8 : 0.845)) / H, view.tall ? (w * 0.93) / W : (w * 0.93) / (2 * W));
-    readPose = { z: zr - T / 2 * rs, y: h * bar * 0.5, s: rs };
+    const rs = Math.min((h * (view.tall ? 0.8 : 0.845)) / H, view.tall ? (w * 0.76) / W : (w * 0.93) / (2 * W));
+    // An upright screen shows the right page whole and as much of the left one as there is room for.
+    readPose = { z: zr - T / 2 * rs, x: view.tall ? w / 2 - (PW + PILE + 0.012) * rs : 0, y: h * bar * 0.5, s: rs };
+    all.forEach((b) => b.turn());
   }
   let readPose, lift = 0;
   // With every book on the shelf the drawing lies on the page and scrolls with it, by itself; each frame
@@ -624,7 +681,7 @@ async function build(container, shelf, layer, still, rest) {
 
   function pose(b) {
     const { pos, q, s } = b.rest, out = ease(b.p, 0, 0.36), move = ease(b.p, 0.2, 0.68), open = ease(b.p, 0.6, 1);
-    const target = V(mix(-W / 2, view.tall ? -PW / 2 : 0, open) * readPose.s, readPose.y, readPose.z);
+    const target = V(mix((-W / 2) * readPose.s, readPose.x, open), readPose.y, readPose.z);
     const p = pos.clone().add(V(0, lift, 0)).addScaledVector(b.nudge, b.hover * (1 - out)).addScaledVector(b.out, out).lerp(target, move);
     p.z += Math.sin(PI * move) * 0.25;
     const sway = move * (1 - ease(b.p, 0.7, 1)); // Square to the reader while it is read, so that the type is sharp.
