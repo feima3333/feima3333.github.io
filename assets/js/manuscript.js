@@ -56,7 +56,7 @@ function write(home) {
     <div class="ms-wrap">
       <section class="ms-hero">
         <header>
-          <img class="ms-face" src="${ART}portrait-inked.webp" width="608" height="693" alt="Drawing of Yimiao Yu">
+          <img class="ms-face" src="${ART}portrait-inked.webp" width="760" height="866" alt="Drawing of Yimiao Yu">
           <h1 class="ms-sign"><span class="sr-only">${html(".profile__plain")}</span>${$(".mark--script", home).outerHTML}</h1>
           <p class="ms-place">${html(".profile__affiliation")}</p>
           <p class="ms-links">${links(".profile__contact")}</p>
