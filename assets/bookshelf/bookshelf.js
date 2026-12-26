@@ -454,13 +454,14 @@ async function build(container, shelf, layer, still, rest) {
     b.root.visible = wall.visible = true;
     at(b, p);
   }
-  // The same in two frames, while nobody waits for it.
+  // The same in two frames, while nobody waits for it: with the book on the shelf, or lying open.
   async function keepSoon(b) {
-    const from = lift;
+    if (paired && kept === lift) return;
+    const from = lift, held = current;
     kept = null;
     half(b, true);
     await idle();
-    if (shown && !current && !closing && kept === null && lift === from) keep(b, true);
+    if (shown && current === held && !closing && kept === null && lift === from) keep(b, true);
   }
   // Without `show` the passes run and the screen stays as it is.
   function draw(show = true) {
@@ -471,7 +472,7 @@ async function build(container, shelf, layer, still, rest) {
     setsOff = false;
     if (LEAN && taken && !sudden) {
       // While the book is up the shelf hardly shows, so there it can wait until nothing moves.
-      if (kept !== lift && (taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
+      if (show && kept !== lift && (taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
       part.value = 2; fade.value = paired ? ease(taken.p, 0, 0.08) : 1;
     } else {
       sketched();
@@ -874,14 +875,12 @@ async function build(container, shelf, layer, still, rest) {
     cancelAnimationFrame(stirring);
     let left = 15;
     const turn = () => {
-      if (!left-- || !down || closing || !shown || !b.ready || kept !== lift) return;
+      if (!left-- || !down || current || closing || !shown || !b.ready || kept !== lift) return;
       stirring = requestAnimationFrame(turn);
       if (raf) return;
-      const { p } = b, now = fine;
+      const now = fine;
       fine = allowed;
-      if (!p) at(b, 0.001);
-      draw(false);
-      if (!p) at(b, 0);
+      at(b, 0.001); draw(false); at(b, 0);
       fine = now;
     };
     turn();
@@ -946,10 +945,9 @@ async function build(container, shelf, layer, still, rest) {
   let down = null;
   for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => {
     down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
-    const b = LEAN && down && !closing ? current || pick(e) : null;
+    const b = LEAN && down && !current && !closing ? pick(e) : null;
     if (b) stir(b);
   });
-  back.addEventListener("pointerdown", (e) => { if (LEAN && current) { down = { x: e.clientX, y: e.clientY }; stir(current); } });
   listen(window, "pointercancel", () => { down = null; });
   listen(window, "pointermove", (e) => {
     if (e.pointerType === "mouse") { wantX = (e.clientX / screen.w) * 2 - 1; wantY = (e.clientY / screen.h) * 2 - 1; }
@@ -1011,13 +1009,13 @@ async function build(container, shelf, layer, still, rest) {
     if (!busy) fine = 1; // At rest it is as fine as it can be.
     draw();
     clearTimeout(ready);
-    if (later && !busy) ready = setTimeout(() => { if (later && current) { attend(); anchor(); } }, 180);
+    if (later && !busy) ready = setTimeout(() => { if (later && current) { attend(); anchor(); keepSoon(current); } }, 180);
     // The page has come to rest: what the book needs to leave is drawn before anyone asks for it.
     else if (!busy && all.length === 1) ready = setTimeout(() => {
       const { top, bottom } = shelf.getBoundingClientRect(), [b] = all;
       if (!shown || raf || current || closing || !b.ready || bottom < 0 || top > screen.h) return;
       if (!type.dataset.at) lay(b);
-      if (LEAN && kept !== lift) keepSoon(b);
+      if (LEAN) keepSoon(b);
     }, 180);
     return busy;
   }
