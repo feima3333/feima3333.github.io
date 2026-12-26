@@ -81,7 +81,10 @@ async function build(container, shelf, layer, still, rest) {
   const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PULL = CALM ? 0.01 : 2.5; // seconds
 
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  // A phone has the most pixels to an inch and the least to draw them with. There the picture is a little coarser, and
+  // once the shelf has faded behind the book it is kept as it is. (The canvas itself only shows finished pictures.)
+  const LEAN = matchMedia("(hover: none)").matches;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !LEAN, failIfMajorPerformanceCaveat: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // The passes that need new shadows ask for them.
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -100,8 +103,8 @@ async function build(container, shelf, layer, still, rest) {
   const key = new THREE.DirectionalLight(0xffecd0, 2.5);
   key.position.set(-1.7, 2.9, 5.4);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 9;
+  key.shadow.mapSize.setScalar(LEAN ? 1024 : 2048);
+  key.shadow.radius = LEAN ? 4.5 : 9;
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.012;
   Object.assign(key.shadow.camera, { left: -2.8, right: 2.8, top: 2.2, bottom: -2.2, near: 1, far: 12 });
@@ -285,14 +288,18 @@ async function build(container, shelf, layer, still, rest) {
   const size = new THREE.Vector2(), target = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
   const light = target(), shape = target(), real = target(), row = target();
   shape.samples = 0;
+  if (LEAN) light.samples = 0;
+  // The pencil strokes behind an open book: how strong they are, and nothing else.
+  const strokes = new THREE.WebGLRenderTarget(4, 4, { samples: 0, depthBuffer: false });
+  let kept = null; // where the page was when they were drawn
   const shapeMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     vertexShader: "varying vec3 n;varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;d=-p.z;gl_Position=projectionMatrix*p;}",
     fragmentShader: "varying vec3 n;varying float d;void main(){gl_FragColor=vec4(normalize(n)*(gl_FrontFacing?1.:-1.),d);}" });
   const pencil = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor,
-    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 } },
+    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 }, strokes: { value: strokes.texture }, part: { value: 0 } },
     vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row;uniform vec3 px;uniform float slide,away;uniform vec2 has;
+    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row,strokes;uniform vec3 px;uniform float slide,away;uniform int part;uniform vec2 has;
   vec4 colour(vec4 R){gl_FragColor=vec4(R.a>.001?R.rgb/R.a:vec3(0.),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -310,6 +317,12 @@ async function build(container, shelf, layer, still, rest) {
     float t=mix(.35,1.05,need)*(.7+.6*n(vec2(r.x*.035,i*7.3)));
     return (1.-smoothstep(t-.45,t+.45,f))*step(.12+.2*h(vec2(i,floor(r.x/70.+h(vec2(i,3.))))),need);}
   void main(){
+    if(part==2){ // Over the strokes that were kept.
+      vec4 taken=colour(texture2D(real,q)),full=taken+colour(texture2D(row,q))*has.y*.12*(1.-taken.a);
+      float a=texture2D(strokes,q).r*(1.-taken.a);
+      gl_FragColor=vec4(vec3(.36,.24,.155)*mix(1.,.55,full.a)*a,a)+full*(1.-a);
+      return;
+    }
     vec2 p=q/px.xy/px.z; p.y-=slide; // css pixels that travel with the page
     vec2 j=(vec2(n(p*.045),n(p*.045+31.))-.5)*2.6*px.xy*px.z, j2=(vec2(n(p*.03+77.),n(p*.03+9.))-.5)*4.2*px.xy*px.z;
     vec4 L=texture2D(light,q); float g=L.a>.001?dot(L.rgb/L.a,vec3(.3,.59,.11))*.5:1.;
@@ -324,6 +337,7 @@ async function build(container, shelf, layer, still, rest) {
     // The books have their own colour; on the shelf they keep the drawn outline.
     vec4 taken=colour(texture2D(real,q))*has.x, full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
     float a=clamp(max(s*(1.-full.a),e*mix(1.,.8,full.a))*grain,0.,.94)*(1.-.9*away)*(1.-taken.a*away);
+    if(part==1){gl_FragColor=vec4(a);return;}
     gl_FragColor=vec4(vec3(.36,.24,.155)*mix(1.,.55,full.a)*a,a)+full*(1.-a);
   }` });
   const paint = new THREE.Scene(), eye = new THREE.Camera();
@@ -340,15 +354,28 @@ async function build(container, shelf, layer, still, rest) {
     const taken = all.find((o) => o.p > 0), others = all.filter((o) => o !== taken);
     pencil.uniforms.away.value = taken ? ease(taken.p, 0.2, 0.6) : 0;
     const pass = (to) => { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, camera); };
-    renderer.shadowMap.needsUpdate = true;
-    dress("pencil"); pass(light);
-    wall.visible = false; scene.overrideMaterial = shapeMat; pass(shape);
-    scene.overrideMaterial = null;
-    dress("real");
-    if (taken) taken.root.visible = false;
-    if (others.length) pass(row);
+    const keep = LEAN && taken && pencil.uniforms.away.value === 1, { has, part } = pencil.uniforms;
+    if (!keep) kept = null;
+    if (!keep || kept !== lift) {
+      if (keep) taken.root.visible = false;
+      renderer.shadowMap.needsUpdate = true;
+      dress("pencil"); pass(light);
+      wall.visible = false; scene.overrideMaterial = shapeMat; pass(shape);
+      scene.overrideMaterial = null;
+      dress("real");
+      if (taken) taken.root.visible = false;
+      if (others.length) pass(row);
+      if (keep) {
+        has.value.set(0, others.length ? 1 : 0); part.value = 1;
+        pencil.uniforms.strokes.value = null; // It cannot be read while it is written.
+        renderer.setRenderTarget(strokes); renderer.clear(); renderer.render(paint, eye);
+        pencil.uniforms.strokes.value = strokes.texture;
+        kept = lift;
+      }
+    }
+    part.value = keep ? 2 : 0;
     // A picture that was not drawn this time still holds an earlier one, so it is left out.
-    pencil.uniforms.has.value.set(taken ? 1 : 0, others.length ? 1 : 0);
+    has.value.set(taken ? 1 : 0, others.length ? 1 : 0);
     if (taken) {
       taken.root.visible = true;
       others.forEach((o) => { o.root.visible = false; });
@@ -778,13 +805,14 @@ async function build(container, shelf, layer, still, rest) {
   }
   function wake() { if (!raf && shown) { last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
   // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
-  const sharp = () => Math.min(devicePixelRatio || 1, Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
+  const sharp = () => Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
   function resize() {
     screen.w = layer.clientWidth || innerWidth; screen.h = innerHeight;
     renderer.setPixelRatio(sharp());
     renderer.setSize(screen.w, screen.h, false);
     renderer.getDrawingBufferSize(size);
-    for (const t of [light, shape, real, row]) t.setSize(size.x, size.y);
+    for (const t of [light, shape, real, row, strokes]) t.setSize(size.x, size.y);
+    kept = null;
     pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
     camera.aspect = screen.w / screen.h;
     camera.updateProjectionMatrix();
@@ -810,7 +838,7 @@ async function build(container, shelf, layer, still, rest) {
     await renderer.compileAsync(paint, eye);
     await rest();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
-    for (const t of [light, shape, real, row]) t.setSize(256, 256);
+    for (const t of [light, shape, real, row, strokes]) t.setSize(256, 256);
     draw(false);
     await rest();
   }

@@ -24,7 +24,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=43").then(function (module) {
+      loading = import("./manuscript.js?v=44").then(function (module) {
         return module.createManuscript(leave);
       });
       loading.catch(function () {
@@ -216,7 +216,11 @@
 
   // ── Events ──
   let leftTimer = 0;
+  // An iPhone takes whatever appears under a finger for the answer to a hover, and then wants a second tap.
+  // So on a touch screen nothing is drawn ahead: the click does it.
+  const hover = window.matchMedia("(hover: hover)");
   function near(event) {
+    if (event.pointerType === "touch" || (event.type === "focus" && !hover.matches)) return warm();
     const touching = event.type !== "focus";
     window.clearTimeout(leftTimer);
     load().then((ready) => state === "standard" && ready.near(touching)).catch(function () {});

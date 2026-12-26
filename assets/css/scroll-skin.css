@@ -22,10 +22,6 @@
   cursor: pointer;
 }
 
-.skin-seal:hover {
-  color: var(--accent);
-}
-
 .skin-seal__mark {
   display: grid;
   place-items: center;
@@ -40,7 +36,6 @@
     box-shadow 220ms ease;
 }
 
-.skin-seal:hover .skin-seal__mark,
 .skin-seal:focus-visible .skin-seal__mark {
   transform: rotate(12deg) scale(1.04);
   box-shadow: 0 0 0 4px color-mix(in oklch, currentColor 12%, transparent);
@@ -62,10 +57,23 @@
     transform 180ms ease;
 }
 
-.skin-seal:hover .skin-seal__label,
 .skin-seal:focus-visible .skin-seal__label {
   opacity: 1;
   transform: translate(0, -50%);
+}
+/* Not on a touch screen, where a word that appears under the finger would cost a second tap. */
+@media (hover: hover) {
+  .skin-seal:hover {
+    color: var(--accent);
+  }
+  .skin-seal:hover .skin-seal__mark {
+    transform: rotate(12deg) scale(1.04);
+    box-shadow: 0 0 0 4px color-mix(in oklch, currentColor 12%, transparent);
+  }
+  .skin-seal:hover .skin-seal__label {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
 }
 
 .skin-seal[aria-busy="true"] .skin-seal__label,
