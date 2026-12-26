@@ -1,8 +1,6 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { createHorn } from "./horn.js?v=19";
-
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
 
@@ -55,6 +53,7 @@ function write(home) {
     <div class="ms-wrap">
       <section class="ms-hero">
         <header>
+          <img class="ms-face" src="${ART}portrait.webp" width="760" height="1030" alt="Drawing of Yimiao Yu">
           <h1 class="ms-sign"><span class="sr-only">${html(".profile__plain")}</span>${$(".mark--script", home).outerHTML}</h1>
           <p class="ms-place">${html(".profile__affiliation")}</p>
           <p class="ms-links">${links(".profile__contact")}</p>
@@ -64,7 +63,7 @@ function write(home) {
           <h2 class="ms-question">${html(".profile__question")}</h2>
           <div class="ms-ask">
             <p class="ms-lead">${html(".profile__bio > .prose")}</p>
-            <div class="ms-horn"></div>
+            <div class="ms-music"></div>
           </div>
         </div>
       </section>
@@ -202,9 +201,8 @@ export function createManuscript(rollUpAsked) {
   const sheet = write($(".page"));
   const page = $(".ms-page", sheet);
   const images = ["vellum", "back", "garland"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
+  images.push($(".ms-face", sheet));
   const roll = createRoll(images[1]);
-  const horn = createHorn();
-  $(".ms-horn", sheet).append(horn.button);
   $(".page").after(sheet, roll.box);
 
   // The bookshelf is heavy, so it loads once the manuscript lies open. It draws over the page
@@ -212,7 +210,7 @@ export function createManuscript(rollUpAsked) {
   const place = $(".ms-shelf", sheet);
   let shelf = null, isOpen = false;
   function loadShelf() {
-    shelf ||= import("../bookshelf/bookshelf.js?v=19")
+    shelf ||= import("../bookshelf/bookshelf.js?v=20")
       .then((module) => module.createBookshelf(place))
       .catch((error) => {
         console.info("The manuscript has no bookshelf here.", error);
@@ -233,12 +231,22 @@ export function createManuscript(rollUpAsked) {
   });
 
   // There is one gramophone. It moves with the reader, so the music never breaks.
-  const gramophone = $("[data-gramophone]"), caption = $(".gramophone__caption");
-  function carry(to) {
+  // While the roll passes it stands on the homepage, and a picture of it keeps its place here.
+  const gramophone = $("[data-gramophone]"), caption = $(".gramophone__caption"), corner = $(".ms-music", sheet);
+  function carry(home) {
     if (!gramophone || !caption) return;
-    $(".footer__pair", to).prepend(gramophone);
-    $(".footer__pair", to).after(caption);
+    if (home) {
+      const pair = $(".page .footer__pair"), picture = document.createElement("span");
+      picture.className = "gramophone";
+      picture.dataset.state = gramophone.dataset.state;
+      picture.setAttribute("aria-hidden", "true");
+      picture.append($("svg", gramophone).cloneNode(true));
+      pair.prepend(gramophone);
+      pair.after(caption);
+      corner.replaceChildren(picture);
+    } else corner.replaceChildren(gramophone, caption);
   }
+  carry(true);
 
   // The manuscript has one colouring. The saved theme comes back with the homepage.
   function light(only) {
@@ -300,8 +308,7 @@ export function createManuscript(rollUpAsked) {
       lower();
       sheet.hidden = false;
       light(true);
-      carry(sheet);
-      horn.ready();
+      carry(false);
       isOpen = true;
       loadShelf().then((books) => {
         if (books && isOpen) books.show();
@@ -310,9 +317,8 @@ export function createManuscript(rollUpAsked) {
     pack() {
       isOpen = false;
       if (shelf) shelf.then((books) => books && books.hide());
-      horn.stop();
       light(false);
-      carry($(".page"));
+      carry(true);
     },
     hide() {
       lower();

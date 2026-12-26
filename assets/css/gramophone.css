@@ -511,7 +511,7 @@
 /* ── Where it does not belong ── */
 /* In the margin it would stand on the roll. On a phone it is in the footer. */
 @media (min-width: 641px) {
-  body.archive-entering :is(.gramophone, .gramophone__caption, .records--card) { visibility: hidden; }
+  body.archive-entering :is(.page .gramophone, .gramophone__caption, .records--card) { visibility: hidden; }
 }
 @media print {
   .footer__pair .skin-seal { margin: 0 0 10px; }

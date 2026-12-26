@@ -37,7 +37,7 @@ Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside 
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=19`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
+Local CSS and JavaScript URLs carry a shared version such as `?v=20`. Raise it on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
 
@@ -49,7 +49,7 @@ Every run has training seed 21 and downstream label seed 42, and each point is o
 
 ## Gramophone
 
-The gramophone (`gramophone.js`, `gramophone.css`, inline SVG in `index.html`) stays in the right margin of the homepage and the publications page. The drawing is in `index.html` only; `--turn` in the CSS sets the seconds per turn. On phones it stands in the footer and its record follows the reader while it plays; a tap on the record opens a small player. It is silent and downloads no music until it is clicked, and it stops when the war horn sounds. Once it has played, `page-turn.js` swaps these two pages in place, so the music goes on.
+The gramophone (`gramophone.js`, `gramophone.css`, inline SVG in `index.html`) stays in the right margin of the homepage and the publications page. The drawing is in `index.html` only; `--turn` in the CSS sets the seconds per turn. On phones it stands in the footer and its record follows the reader while it plays; a tap on the record opens a small player. In the manuscript it stands beside the research question. It is silent and downloads no music until it is clicked. Once it has played, `page-turn.js` swaps these two pages in place, so the music goes on.
 
 Once it has been wound up, "Change record" opens the list of seven records: a card beside the gramophone, or part of the player on a phone. When a record ends the next one follows, and after the last one it stops. The media keys for next and previous work too. To add a record, put an MP3 with 0.6 seconds of silence at the start in `assets/audio/`, add a line to `records` at the top of `gramophone.js`, and add its source to [assets/audio/SOURCES.txt](assets/audio/SOURCES.txt). The files are mono, 64 kbit/s and about −24 LUFS, so one is as loud as the next.
 
@@ -57,6 +57,6 @@ The records are acoustic recordings from 1915 to 1923, in the public domain in t
 
 ## War horn
 
-The war horn (`horn.js`, `horn-art.js`, `horn.css`) hangs in the manuscript, below the research question. It sounds once per click, never by itself, and a second click silences it. The drawing and the sound load with the manuscript, so homepage visitors download neither.
+The war horn (`horn.js`, `horn-art.js`, `horn.css`) is not shown at present; the gramophone has its place in the manuscript. The files are kept in case it returns. It sounds once per click, and a second click silences it.
 
 The sound ([assets/audio/war-horn.mp3](assets/audio/war-horn.mp3), 21 seconds) is a two-note call followed by war drums. The horn is a CC0 sound from The Battle for Wesnoth. The drums are "Taiko 1" from the game 0 A.D. by Wildfire Games, so the whole file is under CC BY-SA 3.0. Keep the credit in [assets/audio/SOURCES.txt](assets/audio/SOURCES.txt) with it. The movement in `horn.css` is timed to the two notes (0.18 and 1.6 seconds) and to the beat of the drums from 5.29 seconds; `DRUMS` and `LAST` in `horn.js` say when the drums take over and end.

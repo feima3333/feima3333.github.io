@@ -54,6 +54,7 @@ async function build(shelf, layer, still) {
     return button;
   });
   layer.className = "bookshelf bookshelf--layer";
+  layer.tabIndex = -1;
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-modal", "true");
   layer.innerHTML = `<div class="bookshelf__veil"></div><canvas aria-hidden="true"></canvas>
@@ -322,7 +323,8 @@ async function build(shelf, layer, still) {
     scene.traverse((o) => { if (o.userData.pencil) o.material = o.userData[which]; });
   }
   const both = (mesh, drawn) => { mesh.userData.real = mesh.material; mesh.userData.pencil = drawn; coat = ""; return mesh; };
-  function draw() {
+  // Without `show` the passes run and the screen stays as it is.
+  function draw(show = true) {
     const taken = all.find((o) => o.p > 0), others = all.filter((o) => o !== taken);
     pencil.uniforms.away.value = taken ? ease(taken.p, 0.2, 0.6) : 0;
     const pass = (to) => { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, camera); };
@@ -347,7 +349,8 @@ async function build(shelf, layer, still) {
       others.forEach((o) => { o.root.visible = true; });
     } else { renderer.setRenderTarget(real); renderer.clear(); }
     wall.visible = true;
-    renderer.setRenderTarget(null); renderer.clear(); renderer.render(paint, eye);
+    renderer.setRenderTarget(null);
+    if (show) { renderer.clear(); renderer.render(paint, eye); }
   }
 
   // ── one book ─────────────────────────────────────────────────────────────
@@ -397,18 +400,18 @@ async function build(shelf, layer, still) {
         band.position.set(PW * 0.42, -H / 2 - 0.05, 0);
       }
       this.leaves = [];
-      this.sides = [[blank, blank], [blank, blank], [blank, left(data)], [right(data, false), blank], [blank, blank]];
     }
     // The last leaf that turns: the book stops at this opening.
     get last() { return 2; }
-    // Leaves are made on the first opening only.
+    // The leaves are made when the book is about to be taken, and released when another one is.
     bind() {
       if (this.leaves.length) return;
       const face = (s, back) => {
         const t = tex(s);
         return back ? mirrored(t) : t;
       };
-      this.sides.forEach(([a, b]) => {
+      const right = this.rightPage();
+      [[blank, blank], [blank, blank], [blank, left(this.data)], [right.image, blank], [blank, blank]].forEach(([a, b]) => {
         const g = new THREE.PlaneGeometry(PW, PH, SEG, 1);
         const leaf = new THREE.Group();
         for (const [s, back] of [[a, false], [b, true]]) {
@@ -421,11 +424,18 @@ async function build(shelf, layer, still) {
         this.root.add(leaf);
         this.leaves.push(leaf);
       });
-      // Both forms of the right page, so that turning a phone changes only the picture.
-      const page = this.leaves[this.last + 1].children[0].userData.real;
-      this.right = { wide: page.map, tall: tex(right(this.data, true)) };
-      this.fit = () => { page.map = view.tall ? this.right.tall : this.right.wide; };
       this.fit();
+    }
+    // The right page has a second form for a tall screen, drawn when it is first needed.
+    rightPage() { return (this.right ??= {})[view.tall ? "tall" : "wide"] ??= tex(right(this.data, view.tall)); }
+    fit() { if (this.leaves.length) this.leaves[this.last + 1].children[0].userData.real.map = this.rightPage(); }
+    get papers() { return this.leaves.flatMap((leaf) => leaf.children.map((m) => m.userData.real)); }
+    release() {
+      if (this.p > 0) return;
+      this.papers.forEach((m) => { m.map.dispose(); m.dispose(); });
+      Object.values(this.right ?? {}).forEach((t) => t.dispose());
+      this.leaves.forEach((leaf) => { leaf.userData.g.dispose(); this.root.remove(leaf); });
+      this.leaves = []; this.right = null;
     }
     bend(leaf, k, open) {
       const { g, t } = leaf.userData, p = g.attributes.position, n = this.leaves.length, ds = PW / SEG;
@@ -508,7 +518,7 @@ async function build(shelf, layer, still) {
   function layout() {
     const vh = 2 * 6 * Math.tan((14 * PI) / 180), vw = vh * camera.aspect;
     view = { w: vw, h: vh, tall: camera.aspect < 1 };
-    all.forEach((b) => b.fit?.());
+    all.forEach((b) => b.fit());
     // The shelf lives in a block of the page; its room is that block in world units.
     if (!innerWidth || !shelf.clientWidth) return;
     const box = shelf.getBoundingClientRect(), room = { w: (box.width / innerWidth) * vw, h: (box.height / innerHeight) * vh };
@@ -519,7 +529,7 @@ async function build(shelf, layer, still) {
     const s = Math.min((room.h * 0.97) / TALL, (room.w * 0.97) / long), base = -0.55 * s, tilt = quat(0.12, 0, 0);
     planks.forEach((m) => { m.scale.x = long / SHELF; });
     corbels.forEach((g, i) => { g.position.x = (i ? 1 : -1) * (long / 2 - 0.52); });
-    ends.forEach((g, i) => { g.position.set((i ? 1 : -1) * (wide / 2 + 0.05 - (i ? 0.02 * (n - 1) : 0)), 0, -0.16); g.rotation.y = i ? -0.3 : 0.3; });
+    ends.forEach((g, i) => { g.position.set((i ? 1 : -1) * (wide / 2 + 0.05 - (i ? Math.min(0.1, 0.02 * (n - 1)) : 0)), 0, -0.16); g.rotation.y = i ? -0.3 : 0.3; });
     furniture.scale.setScalar(s); furniture.position.set(0, base, 0); furniture.quaternion.copy(tilt);
     furniture.userData.y = base;
     wall.position.z = -(W + 0.2) * s; wall.material.opacity = 0.34;
@@ -554,13 +564,16 @@ async function build(shelf, layer, still) {
   }
 
   // ── reading ──────────────────────────────────────────────────────────────
-  let current = null, tiltX = 0, tiltY = 0, wantX = 0, wantY = 0;
+  let current = null, closing = null, tiltX = 0, tiltY = 0, wantX = 0, wantY = 0;
   let asleep = [];
-  // While a book is open the rest of the page takes no focus and no clicks.
+  // While a book is off the shelf, on its way back too, the rest of the page takes no focus and no clicks.
   function bar() {
+    const away = !!(current || closing);
     layer.classList.toggle("is-open", !!current);
+    layer.classList.toggle("is-away", away);
+    if (away === !!asleep.length) return;
     asleep.forEach((o) => { o.inert = false; });
-    asleep = current ? [...document.body.children].filter((o) => o !== layer && !o.inert) : [];
+    asleep = away ? [...document.body.children].filter((o) => o !== layer && !o.inert) : [];
     asleep.forEach((o) => { o.inert = true; });
   }
   let links = [];
@@ -575,8 +588,43 @@ async function build(shelf, layer, still) {
     });
     printed.replaceChildren(...links);
   }
-  function take(b) { if (current) return; current = b; b.over = false; b.goal = 1; fill(b.data); bar(); back.focus({ preventScroll: true }); wake(); }
-  function putBack() { if (!current) return; const button = spines[all.indexOf(current)]; current.goal = 0; current = null; bar(); button.focus({ preventScroll: true }); wake(); }
+  function take(b) {
+    if (current || closing) return;
+    current = b; b.over = false; b.goal = 1;
+    fill(b.data); bar();
+    back.focus({ preventScroll: true });
+    wake();
+  }
+  function putBack() {
+    if (!current) return;
+    current.goal = 0; closing = current; current = null;
+    placeLinks(); bar();
+    layer.focus({ preventScroll: true }); // Its button is still asleep.
+    wake();
+  }
+  function landed() {
+    const button = spines[all.indexOf(closing)];
+    closing = null; bar();
+    button.focus({ preventScroll: true });
+  }
+
+  // Gets a book ready while nothing moves, a piece at a time, so that it opens without a pause.
+  let warming = null;
+  const idle = () => new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 60); });
+  async function warm(b) {
+    if (warming === b || b.leaves.length) return;
+    warming = b;
+    const stop = () => !shown || current || closing || warming !== b;
+    await idle(); if (stop()) return;
+    all.forEach((o) => { if (o !== b) o.release(); });
+    b.bind();
+    for (const { map } of b.papers) { await idle(); if (stop()) return; renderer.initTexture(map); }
+    await idle(); if (stop()) return;
+    // One unseen drawing of the open book makes its shaders.
+    b.p = 0.85; b.step(0); pose(b); draw(false);
+    b.p = 0; b.step(0); pose(b);
+    warming = null;
+  }
   const ray = new THREE.Raycaster(), at = new THREE.Vector2();
   function pick(e) {
     at.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
@@ -609,9 +657,9 @@ async function build(shelf, layer, still) {
   for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
   listen(window, "pointercancel", () => { down = null; });
   listen(window, "pointermove", (e) => {
-    if (e.pointerType === "mouse" ) { wantX = (e.clientX / innerWidth) * 2 - 1; wantY = (e.clientY / innerHeight) * 2 - 1; }
-    const b = current || e.pointerType !== "mouse" || !shelf.contains(e.target) ? null : pick(e);
-    if (b) b.bind();
+    if (e.pointerType === "mouse") { wantX = (e.clientX / innerWidth) * 2 - 1; wantY = (e.clientY / innerHeight) * 2 - 1; }
+    const b = current || closing || e.pointerType !== "mouse" || !shelf.contains(e.target) ? null : pick(e);
+    if (b) warm(b);
     all.forEach((o) => { o.over = o === b; });
     shelf.style.cursor = b ? "pointer" : "";
     wake();
@@ -620,6 +668,7 @@ async function build(shelf, layer, still) {
     if (!down) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     down = null;
+    if (closing) return;
     if (!current) { if (Math.hypot(dx, dy) > 8) return; const b = pick(e); if (b) take(b); return; }
     if (Math.hypot(dx, dy) > 8) return;
     // Beside the book: put it back.
@@ -629,20 +678,23 @@ async function build(shelf, layer, still) {
   });
   // Reached with the keyboard, the book comes forward as it does under the mouse.
   spines.forEach((button, i) => {
-    button.addEventListener("focus", () => { if (button.matches(":focus-visible")) { all[i].over = true; wake(); } });
+    button.addEventListener("focus", () => { if (button.matches(":focus-visible")) { all[i].over = true; warm(all[i]); wake(); } });
     button.addEventListener("blur", () => { all[i].over = false; wake(); });
     button.addEventListener("click", () => take(all[i]));
   });
   // Capture: the page has its own use for Escape, which must wait while a book is open.
   listen(window, "keydown", (e) => {
     if (!current) return;
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); putBack(); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); putBack(); return; }
+    const scrolls = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key) || (e.key === " " && document.activeElement !== back);
+    if (scrolls && !magnified()) e.preventDefault();
   }, true);
   // Focus shows only to someone who is using the keyboard.
   listen(window, "keydown", () => layer.classList.add("by-key"), true);
   listen(window, "pointerdown", () => layer.classList.remove("by-key"), true);
-  // The page stays where it is while a book is open.
-  for (const type of ["wheel", "touchmove"]) listen(layer, type, (e) => { if (current && !e.ctrlKey && !(e.touches?.length > 1)) e.preventDefault(); }, { passive: false });
+  // The page stays where it is while a book is open. After a pinch, one finger moves the enlarged view.
+  const magnified = () => (window.visualViewport?.scale ?? 1) > 1.01;
+  for (const type of ["wheel", "touchmove"]) listen(layer, type, (e) => { if (current && !e.ctrlKey && !(e.touches?.length > 1) && !magnified()) e.preventDefault(); }, { passive: false });
   back.onclick = putBack;
 
   // ── loop: runs only while something moves ────────────────────────────────
@@ -650,6 +702,7 @@ async function build(shelf, layer, still) {
   function step(dt) {
     let busy = false;
     all.forEach((b) => { if (b.step(dt)) busy = true; });
+    if (closing?.p === 0) landed();
     const chase = 1 - Math.exp(-dt * 6);
     tiltX += (wantX - tiltX) * chase; tiltY += (wantY - tiltY) * chase;
     if (Math.abs(wantX - tiltX) + Math.abs(wantY - tiltY) > 2e-3) busy = true;
@@ -684,8 +737,8 @@ async function build(shelf, layer, still) {
 
   const api = {
     // Call when the page around the shelf is in place, and again when it goes.
-    show() { shown = true; layer.classList.add("is-shown"); resize(); },
-    hide() { if (current) { current.goal = 0; current = null; bar(); } all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); },
+    show() { shown = true; layer.classList.add("is-shown"); resize(); if (all.length === 1) warm(all[0]); },
+    hide() { if (current) current.goal = 0; current = closing = warming = null; placeLinks(); bar(); all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); },
     destroy() { shown = false; stops.abort(); layer.remove(); renderer.dispose(); },
   };
   return api;
