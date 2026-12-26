@@ -232,12 +232,12 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=33");
+  const drawer = () => import("../sleeves/sleeves.js?v=34");
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
     button.addEventListener(type, () => drawer().then((m) => m.prepare(records)).catch(() => {}), { once: true });
   });
-  function seat(box, disc, shut) {
+  function seat(box, disc) {
     if (sleeves) return;
     const stage = box.querySelector(".records__sleeves");
     const mine = (sleeves = drawer()
@@ -254,12 +254,12 @@
             if (records[i] !== track) change(m.LABELS[i]);
             choose(records[i]);
           },
-          close: shut,
+          landed: land,
         });
       })
       .catch(function (error) {
         console.info("The records are shown as a list.", error);
-        if (mine === sleeves) stage.replaceChildren(rows(shut));
+        if (mine === sleeves) stage.replaceChildren(rows());
         box.classList.add("is-list");
         return null;
       }));
@@ -296,7 +296,7 @@
   }
 
   // Without the sleeves: plain rows.
-  function rows(shut) {
+  function rows() {
     const rows = document.createElement("ol");
     records.forEach(function (record) {
       const row = document.createElement("li");
@@ -307,10 +307,7 @@
       title.textContent = record.title;
       by.textContent = record.composer + " · " + record.by;
       pick.append(title, " ", by);
-      pick.addEventListener("click", function () {
-        choose(record);
-        shut();
-      });
+      pick.addEventListener("click", () => choose(record));
       row.append(pick);
       rows.append(row);
     });
@@ -372,7 +369,7 @@
       shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
     }
     button.setAttribute("aria-expanded", "true");
-    seat(shelf, button.querySelector(".gr"), () => unshelve(true));
+    seat(shelf, button.querySelector(".gr"));
   }
 
   button.setAttribute("aria-expanded", "false");
@@ -461,7 +458,7 @@
       if (event.key === "Escape") close();
     });
     parts.show = function (on) {
-      if (on) seat(box, player.querySelector(".disc"), close);
+      if (on) seat(box, player.querySelector(".disc"));
       else if (!shelf) unseat();
     };
     return parts;
@@ -513,7 +510,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=33").then(function () {
+    import("./page-turn.js?v=34").then(function () {
       turning = true;
     }, function () {});
   }

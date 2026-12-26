@@ -5,7 +5,7 @@ const INKS = ["#52190f", "#1f3226", "#20364b", "#5c4115", "#3b2137", "#642c15", 
 const CAPTION = 50; // pixels under the sleeves for the title
 
 // div: an empty box with a width and a height. target() gives the turntable's place on the screen, or null.
-// choose(i) is called inside the click; close() once the record has landed.
+// choose(i) is called inside the click; landed() once the record lies on it.
 // While the sleeves are open the left and right keys, and a finger moving sideways, go from one to the next.
 // They are made once and kept: opening shows them, destroy() puts them away.
 export function createSleeves(div, options) {
@@ -20,7 +20,7 @@ let made = null;
 function make(records) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let shown = 0, visits = 0; // the number of this opening, or 0 while they are away
-  let target = null, choose = null, close = null;
+  let target = null, choose = null, landed = null;
   const listen = (on, type, act, options) => on.addEventListener(type, (event) => { if (shown) act(event); }, options);
   const root = document.createElement("div"), line = document.createElement("p");
   root.className = "sleeves";
@@ -81,7 +81,7 @@ function make(records) {
     scene?.wake();
   }
   function select(i) {
-    if (busy || i === selected) return;
+    if (i === selected) return;
     selected = i;
     show();
     if (root.contains(document.activeElement)) buttons[i].focus({ preventScroll: true });
@@ -105,7 +105,8 @@ function make(records) {
       if (shown !== visit) return;
     }
     busy = false;
-    close();
+    landed();
+    scene?.wake(); // The words are set once more.
   }
   const step = (by) => select(Math.max(0, Math.min(records.length - 1, selected + by)));
   buttons.forEach((button, i) => {
@@ -179,7 +180,7 @@ function make(records) {
 
   async function open(div, { current = 0, ...more }) {
     const visit = (shown = ++visits);
-    ({ target, choose, close } = more);
+    ({ target, choose, landed } = more);
     selected = Math.max(0, current); on = wanted = current;
     armed = -1; touch = busy = false; swipe = null;
     root.classList.remove("is-deep", "is-flat", "by-key");
