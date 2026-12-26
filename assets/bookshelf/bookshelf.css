@@ -24,6 +24,9 @@
 .bookshelf--layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
 .bookshelf__veil { position: absolute; inset: 0; background: #e8dbbe; opacity: 0; transition: opacity 0.6s; }
 .is-open .bookshelf__veil { opacity: 0.92; }
+/* The way back stands over the page, whose text is hidden there. */
+.bookshelf--layer::before { content: ""; position: absolute; inset: auto 0 0; height: 150px; background: linear-gradient(to top, #e8dbbe 88px, #e8dbbe00); opacity: 0; transition: opacity 0.6s; }
+.bookshelf--layer.is-open::before { opacity: 1; }
 .bookshelf__words { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); visibility: hidden; }
 .bookshelf__type { position: absolute; overflow: visible; pointer-events: none; }
 .bookshelf__type[hidden] { display: none; }
@@ -38,12 +41,12 @@
 .bookshelf__bar button:hover { color: var(--accent, #742812); }
 .by-key .bookshelf__bar button:focus-visible { text-decoration: underline 2px #a8541f; text-underline-offset: 6px; }
 @media (max-width: 640px), (max-height: 500px) {
-  .is-open .bookshelf__veil { opacity: 1; } /* The way back stands over the text of the page. */
+  .is-open .bookshelf__veil { opacity: 1; }
 }
 @media (max-width: 640px) {
   .bookshelf:not(.bookshelf--layer) { height: 360px; }
   .bookshelf__still img { width: min(114%, 414px); }
   .bookshelf__still picture + picture img { clip-path: polygon(35.8% 22.5%, 54% 21.8%, 63.1% 22%, 62.8% 63%, 45.8% 67%, 36% 66.3%); }
 }
-@media (prefers-reduced-motion: reduce) { .bookshelf__still img, .bookshelf--layer, .bookshelf--layer * { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bookshelf__still img, .bookshelf--layer, .bookshelf--layer::before, .bookshelf--layer * { transition: none; } }
 .bookshelf:not(.bookshelf--layer, .is-drawn) > .bookshelf__shelf { visibility: hidden; } /* Under the picture, out of reach. */
