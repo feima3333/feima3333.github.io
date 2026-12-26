@@ -18,7 +18,7 @@ The site uses HTML, CSS, and JavaScript without a build step. The homepage is in
 
 ## Share preview
 
-Run `python tools/share-card.py` with Python Playwright and Google Chrome installed to rebuild [assets/img/share.jpg](assets/img/share.jpg) from the homepage. If the research question changes, update `og:image:alt` on the homepage, publications and blog pages too.
+Run `python tools/share-card.py` with Python Playwright and Google Chrome installed to rebuild [assets/img/share.jpg](assets/img/share.jpg) from the homepage.
 
 ## Archive
 
