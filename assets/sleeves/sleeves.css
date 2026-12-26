@@ -13,7 +13,7 @@
 /* Flat: paper squares with the disc behind them. */
 .sleeves button > span { display: none; }
 .is-flat button > span { position: absolute; bottom: 8px; left: 0; display: block; width: var(--side); height: var(--side); pointer-events: none; transition: transform 0.22s ease-out; }
-.is-flat .sleeves__disc { transform: translateY(-40%) scale(0.94); border-radius: 50%; background: radial-gradient(circle, #15110d 3%, var(--label) 4% 33%, #15110d 34% 40%, #2c261f 41%, #15110d 43% 52%, #2c261f 53%, #15110d 55%); }
+.is-flat .sleeves__disc { transform: translateY(-40%) scale(0.94); border-radius: 50%; box-shadow: 0 0 0 1px #8d7f6a; background: radial-gradient(circle, #15110d 3%, var(--label) 4% 33%, #15110d 34% 40%, #2c261f 41%, #15110d 43% 52%, #2c261f 53%, #15110d 55%); }
 .is-flat .sleeves__paper { border: 1px solid #5a432655; background: radial-gradient(circle, #5c4d3b 17%, var(--label) 18% 19%, var(--paper) 19.5%); box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 6px var(--label), -2px 1px 5px #2a160640; }
 .is-flat .is-out .sleeves__disc { transform: translateY(-58%) scale(0.94); }
 .is-flat .is-empty .sleeves__disc { visibility: hidden; }

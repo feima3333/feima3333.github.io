@@ -239,7 +239,7 @@
   function seat(box, disc, shut) {
     if (sleeves) return;
     const stage = box.querySelector(".records__sleeves");
-    const mine = (sleeves = import("../sleeves/sleeves.js?v=27")
+    const mine = (sleeves = import("../sleeves/sleeves.js?v=28")
       .then(function (m) {
         if (mine !== sleeves) return null;
         return m.createSleeves(stage, {
@@ -516,7 +516,7 @@
     audio.addEventListener("durationchange", progress);
     audio.addEventListener("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=27").then(function () {
+    import("./page-turn.js?v=28").then(function () {
       turning = true;
     }, function () {});
   }

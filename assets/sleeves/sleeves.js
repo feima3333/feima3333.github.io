@@ -39,9 +39,10 @@ export async function createSleeves(div, { records, current = 0, target, choose,
   // The sleeve in hand has the room of a whole one, the others show an edge. The places never overlap,
   // and the pointer stays over the sleeve it has just brought out.
   function layout() {
-    const w = root.clientWidth, h = root.clientHeight, stage = h - CAPTION, side = Math.min(stage * 0.65, w * 0.38);
-    const wide = side * 1.02, last = records.length - 1;
+    const w = root.clientWidth, h = root.clientHeight, stage = h - CAPTION;
+    const last = records.length - 1;
     const flat = !root.classList.contains("is-deep"); // Seen from the front, the last sleeve needs its whole width too.
+    const side = Math.min(stage * 0.65, w * (flat ? 0.29 : 0.38)), wide = side * 1.02;
     const strip = Math.min((w - 8 - wide * (flat ? 2 : 1)) / Math.max(1, last), side * 0.42);
     size = { w, h, side, strip, wide, left: (w - wide * (flat ? 2 : 1) - strip * (flat ? last - 1 : last)) / 2 };
     root.style.setProperty("--side", `${side}px`);
