@@ -6,6 +6,7 @@ const CAPTION = 50; // pixels under the sleeves for the title
 const HOLE = 0.175, R = 0.47, THICK = 0.026; // of a sleeve with a side of 1: the hole, the disc, the paper
 const TILT = 0.1, ASIDE = 1.06, FAR = 1000; // how they stand, in radians, and how far away the eye is, in pixels
 const PATIENCE = 3000; // Milliseconds. If the drawing takes longer, the plain sleeves stay.
+const LATE = 20000; // Milliseconds after the opening, when a drawing that had to be fetched slowly may still take over.
 
 // div: an empty box with a width and a height. target() gives the turntable's place on the screen, or null.
 // choose(i) is called inside the click; landed() once the record lies on it.
@@ -89,7 +90,7 @@ function make(records) {
       stand.style.top = `${stage - 7 - 2 * side}px`;
       stand.style.transform = `rotateX(${-TILT}rad) translate3d(${edge(i) - w / 2 + side * 0.01}px, 0, ${out ? side * 0.16 : 0}px) rotateY(${out ? 0 : ASIDE}rad) rotateX(${out ? TILT : 0}rad) scale3d(.5, .5, .5)`; // Twice the size and halved: a browser draws a turned box coarsely.
       stand.classList.toggle("is-out", out);
-      stand.classList.toggle("is-empty", i === on);
+      stand.classList.toggle("is-empty", i === on || air.has(i));
     });
   }
   const edge = (i) => size.left + i * size.strip + (i > selected ? size.wide - size.strip : 0);
@@ -116,6 +117,65 @@ function make(records) {
     if (root.contains(document.activeElement)) buttons[i].focus({ preventScroll: true });
   }
 
+  // The flight without the drawing: a flat disc goes the same way in the same time, straight up out of its sleeve
+  // and over to the turntable, or back. air: those on their way, by number.
+  const air = new Map();
+  let beat = 0;
+  function glide(from, to) {
+    if (calm.matches) return;
+    const send = (i, goal, time, wait) => new Promise((done) => {
+      const one = air.get(i) || { way: 1 - goal, disc: document.createElement("i") };
+      one.done?.();
+      const wide = Math.abs(goal - one.way);
+      if (!air.has(i)) {
+        one.disc.className = "sleeves__flyer";
+        one.disc.style.setProperty("--label", LABELS[i % LABELS.length]);
+        one.lane = goal ? 0 : 1; // The two that change places keep clear of each other.
+        document.body.append(one.disc);
+      } else wait = 0;
+      air.set(i, Object.assign(one, { from: one.way, goal, time: time * (0.45 + 0.55 * wide), start: performance.now() + wait, done }));
+    });
+    new Set([from, ...air.keys()]).forEach((i) => { if (i !== to) send(i, 0, 1200, 0); });
+    const down = send(to, 1, 1300, 160);
+    cancelAnimationFrame(beat);
+    flutter();
+    layout();
+    return down;
+  }
+  function flutter() {
+    const now = performance.now(), box = root.getBoundingClientRect(), table = target(), { side } = size, stage = size.h - CAPTION;
+    let back = false;
+    air.forEach((one, i) => {
+      const k = Math.max(0, Math.min(1, (now - one.start) / one.time)), out = i === selected;
+      one.way = one.from + (one.goal - one.from) * k ** 3 * (10 - 15 * k + 6 * k * k);
+      const x = box.left + edge(i) + (out ? size.wide : size.strip) / 2, y = box.top + stage - 7 - side / 2;
+      const seat = y - side * (out ? 0.53 : 0.38), top = y - side * 1.06, high = side * 0.42, higher = one.lane * side * 0.55;
+      const at = table ? [table.left + table.width / 2, table.top + table.height / 2] : [x, top];
+      const above = at[1] - (table ? Math.max(high * 0.8, table.width * 0.5) + higher : 0);
+      const long = seat - top + 1.1 * Math.hypot(at[0] - x, at[1] - top) + high, gone = one.way * long - (seat - top);
+      const t = Math.max(0, gone / (long - seat + top)), u = 1 - t, turned = t * t * (3 - 2 * t);
+      const cx = x * (u ** 3 + 3 * u * u * t) + at[0] * (3 * u * t * t + t ** 3);
+      const cy = gone < 0 ? seat - one.way * long : top * u ** 3 + (top - high - higher) * 3 * u * u * t + above * 3 * u * t * t + at[1] * t ** 3;
+      const full = side * 0.94, tall = full + ((table ? table.height : full * 0.6) - full) * turned, broad = (out ? full : full * Math.cos(ASIDE)) * (1 - turned) + (table ? table.width : full * 0.6) * turned;
+      one.disc.style.width = one.disc.style.height = `${full}px`;
+      one.disc.style.transform = `translate(${cx - full / 2}px, ${cy - full / 2}px) scale(${broad / full}, ${tall / full})`;
+      // What is still in the sleeve is behind its paper.
+      one.disc.style.clipPath = gone < 0 ? `inset(-9px -9px ${Math.max(0, cy + full / 2 - (y - side / 2))}px)` : "";
+      if (k < 1) return;
+      one.disc.remove();
+      air.delete(i);
+      back ||= !one.goal;
+      one.done();
+    });
+    if (back) layout();
+    if (air.size) beat = requestAnimationFrame(flutter);
+  }
+  function settle() {
+    cancelAnimationFrame(beat);
+    air.forEach((one) => { one.disc.remove(); one.done(); });
+    air.clear();
+  }
+
   // Another record can be chosen while one is in the air: that one turns back, and the new one sets out at once.
   async function pick(i) {
     if (busy && i === on) return;
@@ -124,7 +184,7 @@ function make(records) {
     choose(i); // Within the click, or a phone would not play it.
     busy = from !== i;
     show();
-    if (busy) await live()?.fly(from, i);
+    if (busy) await (live() ? live().fly(from, i) : glide(from, i));
     if (shown !== visit || turn !== turns) return;
     busy = false;
     landed();
@@ -205,12 +265,12 @@ function make(records) {
     layout();
     if (deep) scene.open(settled);
   }
-  // The drawing takes the place of the plain sleeves while they are still, and only soon after the opening.
+  // The drawing takes the place of the plain sleeves while they are still, and not long after the opening.
   async function follow(visit) {
     const opened = performance.now();
     await ready();
-    while (busy || performance.now() - turned < 400) await new Promise((go) => setTimeout(go, 50));
-    if (scene && shown === visit && performance.now() - opened < PATIENCE) dress(true);
+    while (busy || air.size || performance.now() - turned < 400) await new Promise((go) => setTimeout(go, 50));
+    if (scene && shown === visit && performance.now() - opened < LATE) dress(true);
   }
 
   function open(div, { current = 0, ...more }) {
@@ -234,6 +294,7 @@ function make(records) {
       destroy() {
         if (shown !== visit) return;
         shown = 0;
+        settle();
         scene?.shut();
         root.remove();
       },
