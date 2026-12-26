@@ -39,7 +39,7 @@
 .by-key .bookshelf__bar button:focus-visible { text-decoration: underline 2px #a8541f; text-underline-offset: 6px; }
 @media (max-width: 640px) {
   .bookshelf:not(.bookshelf--layer) { height: 360px; }
-  .is-open .bookshelf__veil { opacity: 0.985; } /* The way back stands over the text of the page. */
+  .is-open .bookshelf__veil { opacity: 1; } /* The way back stands over the text of the page. */
   .bookshelf__still img { width: min(114%, 414px); }
   .bookshelf__still picture + picture img { clip-path: polygon(35.8% 22.5%, 54% 21.8%, 63.1% 22%, 62.8% 63%, 45.8% 67%, 36% 66.3%); }
 }
