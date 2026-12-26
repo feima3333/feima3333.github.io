@@ -91,10 +91,12 @@ async function build(container, shelf, layer, still, rest) {
   const PULL = CALM ? 0.01 : 2.6; // seconds
   // How far each part of the way has come when a book is p along: out of the row, over to the reader, open, each leaf
   // turned, and the shelf faded. The book moves as soon as it is touched and opens while it still comes nearer, so that
-  // it never seems to wait.
+  // it never seems to wait. On a larger screen it comes clear of the shelf before it turns, or the board would cut a
+  // corner off it.
   const swift = (p, a, b, n) => { const x = clamp((p - a) / (b - a)); return 1 - (1 - x) ** (n + 1) * (1 + (n + 1) * x); }; // Off quickly, and home over n times as long.
+  const PHONE = matchMedia("(hover: none) and (max-width: 640px), (hover: none) and (max-height: 500px)");
   const WAY = {
-    out: (p) => swift(p, 0, 0.26, 3), move: (p) => swift(p, 0, 0.6, 2), open: (p) => swift(p, 0.32, 1, 2),
+    out: (p) => swift(p, 0, 0.26, 3), move: (p) => swift(p, PHONE.matches ? 0 : 0.09, 0.6, 2), open: (p) => swift(p, 0.32, 1, 2),
     leaf: (p, k) => swift(p, 0.47 + 0.05 * k, 0.86 + 0.05 * k, 2), away: (p) => ease(p, 0.08, 0.5), inside: 0.32,
   };
 
