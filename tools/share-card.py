@@ -1,4 +1,4 @@
-# Render the homepage name and research question as a 1200 × 630 share card.
+# Render the homepage name as a 1200 × 630 share card.
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -12,10 +12,9 @@ with sync_playwright() as playwright:
     page.evaluate("""() => {
         const name = document.querySelector(".profile__plain");
         const mark = document.createElement("div");
-        const question = document.querySelector(".profile__question");
         mark.className = "section-head__ornament";
         mark.textContent = "⁂";
-        document.body.replaceChildren(name, mark, question);
+        document.body.replaceChildren(name, mark);
     }""")
     page.add_style_tag(content="""
         body {
@@ -38,18 +37,26 @@ with sync_playwright() as playwright:
         body::after {
           content: "";
           position: absolute;
-          inset: 42px;
+          inset: 76px;
           border: 2px solid var(--line);
           outline: 2px solid var(--line-soft);
           outline-offset: 8px;
         }
-        .profile__plain { font: 550 128px/1 var(--font-display); }
+        .profile__plain { font: 550 140px/1 var(--font-display); }
         .section-head__ornament {
-          margin: 26px 0;
+          display: flex;
+          align-items: center;
+          gap: 28px;
+          margin: 42px 0 0;
           color: var(--accent);
           font-size: 48px;
         }
-        .profile__question { margin: 0; width: 570px; font-size: 58px; font-weight: 450; }
+        .section-head__ornament::before,
+        .section-head__ornament::after {
+          content: "";
+          width: 170px;
+          border-top: 2px solid var(--line);
+        }
     """)
     page.evaluate("document.fonts.ready")
     page.screenshot(path=root / "assets/img/share.jpg", quality=94)
