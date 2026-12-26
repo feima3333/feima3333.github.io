@@ -16,6 +16,10 @@ Open [http://localhost:8000](http://localhost:8000).
 
 The site uses HTML, CSS, and JavaScript without a build step. The homepage is in `index.html`, publications in `publications.html`, the CV redirect in `cv.html`, and the blog landing page in `blog/index.html`. Shared styles, scripts, images, fonts, and downloadable files live under `assets/`.
 
+## Share preview
+
+Run `python tools/share-card.py` with Python Playwright and Google Chrome installed to rebuild [assets/img/share.jpg](assets/img/share.jpg) from the homepage.
+
 ## Manuscript
 
 The manuscript is the homepage's second skin: the same text set again on vellum. The seal in the footer opens it. A roll with a wax seal travels down the screen and leaves the new page behind, which then scrolls like any other. "Roll up", the seal at its foot, Escape and the browser's Back button all close it. Skip or Escape ends the opening early, and reduced motion leaves it out. The direct link is [index.html?skin=scroll](index.html?skin=scroll).
