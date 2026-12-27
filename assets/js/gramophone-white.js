@@ -40,8 +40,8 @@ const INK = `#version 300 es
     vec3 ground = mix(dusk, paper, light), mark = ink;
     if (disc > 0.) { // The label has the colour of the record that is on.
       float r = length(uv * 2048. - vec2(360, 1156)) / 332., on = smoothstep(.352, .34, r) * smoothstep(.02, .035, r);
-      if (disc > 1.) { ground = vinyl; mark = mix(vinyl, paper, .5); drawn *= r > .97 ? 0. : .8; }
-      ground = mix(ground, label, on);
+      mark = mix(vinyl, paper, .5); drawn *= r > .97 ? 0. : .8;
+      ground = mix(vinyl, label, on);
       if (on > .5) { mark = paper; drawn *= step(r, .3); }
     }
     colour = vec4(mix(ground, mark, drawn), 1);
@@ -188,7 +188,7 @@ export async function engrave(canvas, numbers, picture, pause = async () => {}) 
   let before = "";
   // yaw, pitch: how it is seen. turned, swing, lift, wind: the record, the arm twice and the crank, in degrees.
   // breath: how much larger the horn is. bare: no record on it. width, height: of the engraving's box, ratio: pixels to one of the page.
-  function draw({ yaw = YAW, pitch = PITCH, turned = 0, swing = 0, lift = 0, wind = 0, breath = 0, bare = false, black = true, fall = 0.25, width, height, ratio, tints }) {
+  function draw({ yaw = YAW, pitch = PITCH, turned = 0, swing = 0, lift = 0, wind = 0, breath = 0, bare = false, fall = 0.25, width, height, ratio, tints }) {
     const still = move(0, 0, 0), record = times(move(0.206, 22.344, 0.276), turn(1, turned));
     const pose = {
       body: still,
@@ -259,7 +259,7 @@ export async function engrave(canvas, numbers, picture, pause = async () => {}) 
     all(model);
     gl.cullFace(gl.BACK);
     gl.uniform1f(model.at("line"), 0);
-    all(model, (name) => gl.uniform1f(model.at("disc"), name !== "disc" ? 0 : black ? 2 : 1));
+    all(model, (name) => gl.uniform1f(model.at("disc"), name === "disc" ? 1 : 0));
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST);
 
@@ -362,7 +362,7 @@ function stand(button) {
     const aside = 98 * (Math.cos(eye.yaw * RAD) - Math.cos(YAW * RAD)), down = 58 * CM * (Math.cos(PITCH * RAD) - Math.cos(eye.pitch * RAD));
     button.querySelector(".g-sound")?.setAttribute("transform", `translate(${aside.toFixed(1)} ${down.toFixed(1)})`);
     drawing.draw({
-      ...eye, ...size, tints, turned, swing: at("swing"), lift: at("lift"), wind: at("wind") + at("hint"), black: root.dataset.disc !== "white",
+      ...eye, ...size, tints, turned, swing: at("swing"), lift: at("lift"), wind: at("wind") + at("hint"),
       breath: at("breath") * 0.006 * (1 - Math.cos(sighs * 2 * Math.PI / 1.5)), bare: "changing" in button.dataset,
     });
   }
@@ -407,7 +407,7 @@ function stand(button) {
     dirty = true;
     wake();
   }).observe(button, { attributes: true, attributeFilter: ["data-state", "data-changing", "style"] });
-  new MutationObserver(() => { dye(); wake(); }).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-disc"] });
+  new MutationObserver(() => { dye(); wake(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   for (const type of ["scroll", "resize"]) addEventListener(type, () => { moved = true; wake(); }, { passive: true });
   // The crank gives a little under a pointer.
   for (const type of ["pointerenter", "pointerleave"]) button.addEventListener(type, (event) => {
