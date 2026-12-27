@@ -11,9 +11,9 @@ export function mount(root) {
   const NAMES = { pixels: "random pixels", labels: "real images" };
   const HALF = 0.55; // Halfway from chance (10%) to 100%, where the fitted sigmoid has its t0.
   const XMAX = 60, YMAX = 70;
-  let task = "pixels", view = "both", index = 5, used = false, width = 0, frame = 0;
+  let task = "pixels", view = "both", index = 5, used = false, width = 0, frame = 0, clock = 0;
   let scale = null;
-  let shown = null; // The curve on screen, which eases from one run to the next.
+  let shown = null; // What is on screen. Its k eases from one run to the next, and everything else is read off at that k.
 
   const runs = () => DATA[task];
   const seen = (key) => view === "both" || view === key;
@@ -24,8 +24,27 @@ export function mount(root) {
     return Math.abs(runs()[0][key] - run[key]) <= high - low;
   };
   const plural = (n) => n + (n === 1 ? " epoch" : " epochs");
-  const last = (acc, t) => acc[Math.min(t, acc.length - 1)];
-  const stateOf = (run) => ({ stop: run.stop, t0: run.t0, k: run.k, acc: Array.from({ length: XMAX + 1 }, (_, t) => last(run.acc, t)), end: run.acc.length - 1 });
+  const mix = (a, b, e) => a + (b - a) * e;
+  const stateOf = (run) => ({ k: run.k, stop: run.stop, t0: run.t0, curve: run.acc.map((a, t) => [t, a]) });
+
+  // The drawing at any k, also between two runs. The two curves are matched stage by stage, start to t0 and t0 to
+  // the end, and each point slides sideways to its partner. So the curve always ends at the early stopping dot.
+  function stateAt(k) {
+    const list = runs(), i = list.findIndex((run) => run.k >= k), b = stateOf(list[i]);
+    if (b.k === k) return b;
+    const a = stateOf(list[i - 1]), e = (k - a.k) / (b.k - a.k);
+    const stage = (s, t) => (t < s.t0 ? t / s.t0 : 1 + (t - s.t0) / (s.stop - s.t0));
+    const point = (s, u) => {
+      const t = u < 1 ? u * s.t0 : s.t0 + (u - 1) * (s.stop - s.t0), n = Math.min(Math.floor(t), s.curve.length - 2);
+      return [t, mix(s.curve[n][1], s.curve[n + 1][1], t - n)];
+    };
+    const stages = [...a.curve.map(([t]) => stage(a, t)), ...b.curve.map(([t]) => stage(b, t))].sort((u, v) => u - v);
+    const curve = stages.map((u) => {
+      const p = point(a, u), q = point(b, u);
+      return [mix(p[0], q[0], e), mix(p[1], q[1], e)];
+    });
+    return { k, stop: mix(a.stop, b.stop, e), t0: mix(a.t0, b.t0, e), curve };
+  }
 
   // A ruled pencil line: two passes that wander by less than a pixel. Only axes and hatching wander, never data.
   function noise(seed) { const v = Math.sin(seed * 127.1) * 43758.5; return v - Math.floor(v) - 0.5; }
@@ -46,11 +65,12 @@ export function mount(root) {
     const inner = width - LEFT - RIGHT;
     const x = (t) => LEFT + (t / XMAX) * inner, y = (a) => TOP.y + (1 - a) * TOP.h;
     const kx = (k) => LEFT + 10 + (k / kmax) * (inner - 20), ty = (t) => LOW.y + (1 - t / YMAX) * LOW.h;
-    const pts = (s) => s.acc.slice(0, s.end + 1).map((a, t) => [x(t), y(a)]);
+    const pts = (s) => s.curve.map(([t, a]) => [x(t), y(a)]);
+    const full = (s) => [...pts(s), [x(XMAX), y(s.curve[s.curve.length - 1][1])]];
     let out = "";
 
     // Upper plot: the two training curves, hatched between.
-    const between = line([...base.acc.map((a, t) => [x(t), y(a)]), ...now.acc.map((a, t) => [x(t), y(a)]).reverse()]) + "Z";
+    const between = line([...full(base), ...full(now).reverse()]) + "Z";
     let hatch = "";
     for (let i = 0, step = 7; i * step < inner + TOP.h; i++) hatch += pencil(LEFT + i * step, TOP.y, LEFT + i * step - TOP.h, TOP.y + TOP.h, i + 3, 1);
     out += `<clipPath id="tf-gap"><path d="${between}" clip-rule="evenodd"/></clipPath><path class="hatch" clip-path="url(#tf-gap)" d="${hatch}"/>`;
@@ -59,7 +79,7 @@ export function mount(root) {
     for (const t of [0, 20, 40, 60]) out += text(x(t), TOP.y + TOP.h + 20, t, "", "middle");
     out += text(LEFT + inner, TOP.y + TOP.h + 42, "fine-tuning epochs", "axis", "end") + text(0, TOP.y - 20, "training accuracy", "axis");
     out += `<path class="scratch" d="${line(pts(base))}"/>`;
-    const at = (s, a) => { const i = s.acc.findIndex((v) => v >= a); return x(i); };
+    const at = (s, a) => x(s.curve.find(([, v]) => v >= a)[0]);
     const later = now.t0 > base.t0;
     const top = TOP.y - 13, a = x(now.stop), b = x(base.stop);
     if (seen("stop")) out += `<path class="pencil" d="M${b} ${y(1) - 6}V${top - 4}"/><circle cx="${b}" cy="${y(1)}" r="3.6" style="fill:var(--ink)"/>`;
@@ -140,7 +160,7 @@ export function mount(root) {
   }
 
   function show(instant) {
-    const run = runs()[index], goal = stateOf(run), words = sentence();
+    const words = sentence();
     const strong = document.createElement("b");
     strong.textContent = words[1];
     if (lead() === "t0") strong.className = "is-half";
@@ -149,15 +169,27 @@ export function mount(root) {
     range.value = index;
     range.setAttribute("aria-valuetext", say.textContent);
     root.querySelector("#tf-shape").textContent = shape();
-    cancelAnimationFrame(frame);
-    if (instant || still.matches || !shown) { shown = goal; return draw(); }
-    const from = shown, start = performance.now();
-    (function step(time) {
-      const p = Math.min(1, Math.max(0, (time - start) / 220)), e = 1 - (1 - p) ** 3, mix = (a, b) => a + (b - a) * e;
-      shown = p < 1 ? { stop: mix(from.stop, goal.stop), t0: mix(from.t0, goal.t0), k: mix(from.k, goal.k), acc: goal.acc.map((a, i) => mix(from.acc[i], a)), end: Math.max(from.end, goal.end) } : goal;
+    if (instant || still.matches || !shown) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      shown = stateAt(runs()[index].k);
       draw();
-      if (p < 1) frame = requestAnimationFrame(step);
-    })(start);
+    } else if (!frame) {
+      clock = 0;
+      frame = requestAnimationFrame(chase);
+    }
+  }
+
+  // One loop runs until the drawing has reached the chosen run. A new choice only moves the goal: a fast drag makes
+  // one on nearly every frame, and an animation that began again each time would never get anywhere.
+  function chase(time) {
+    const list = runs(), goal = list[index].k, gap = goal - shown.k;
+    const passed = clock ? Math.min(50, Math.max(0, time - clock)) : 16;
+    clock = time;
+    const near = still.matches || Math.abs(gap) < list[list.length - 1].k / 2000;
+    shown = stateAt(near ? goal : shown.k + gap * (1 - Math.exp(-passed / 40)));
+    draw();
+    frame = near ? 0 : requestAnimationFrame(chase);
   }
 
   function choose(i) {
@@ -191,6 +223,7 @@ export function mount(root) {
     }
   });
   drag.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "touch" && !event.buttons) held = null; // The button was let go where this page could not see it.
     if (from) {
       const dx = Math.abs(event.clientX - from.x), dy = Math.abs(event.clientY - from.y);
       if (dx > 6 && dx > dy) take(event);
