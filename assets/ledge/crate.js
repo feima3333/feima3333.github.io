@@ -116,7 +116,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     <button type="button" class="ms-crate__pick" hidden></button>
     <p class="ms-crate__line"><button type="button" aria-label="Previous record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M9 3 3 10l6 7"/></svg></button><span aria-live="polite"><b></b><small></small></span><button type="button" aria-label="Next record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m3 3 6 7-6 7"/></svg></button></p>`;
   const [lid, pick] = root.children, line = root.lastElementChild, [before, after] = line.querySelectorAll("button");
-  let open = false, at = 0, near = false, swiped = false;
+  let open = false, at = 0, near = false, swiped = false, shut = -Infinity;
 
   function say() {
     const { title, by } = list[at];
@@ -157,6 +157,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     if (!open || at !== i) return;
     sleeves[i].home = performance.now();
     turn(false, root.contains(document.activeElement));
+    shut = performance.now();
   }
   before.addEventListener("click", () => leaf(-1));
   after.addEventListener("click", () => leaf(1));
@@ -166,7 +167,9 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
   root.addEventListener("pointerdown", () => root.classList.remove("is-keyed"));
   // Before the page, which rolls the manuscript up at Escape.
   document.addEventListener("keydown", (event) => {
-    if (!open || event.altKey || event.ctrlKey || event.metaKey) return;
+    // One may reach for Escape just as the box shuts by itself.
+    const late = !open && event.key === "Escape" && performance.now() - shut < 1000;
+    if ((!open && !late) || event.altKey || event.ctrlKey || event.metaKey) return;
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (by) leaf(by);
     else if (event.key === "Escape") turn(false, root.contains(document.activeElement));
