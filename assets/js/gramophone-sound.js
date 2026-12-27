@@ -3,6 +3,7 @@
 // a dark side, and it is as deep as the record was loud when it left (assets/audio/loudness.json).
 // Whoever draws the gramophone says how it is seen: button.sight() gives a function that finds the place of a point of the
 // model, [x, y, z] in centimetres, from the upper left corner of the button; or null while nothing should be drawn.
+// button.words(), where there is one, gives the boxes of the lines of text near it: the waves are gone before they get there.
 const MOUTH = { at: [16.14, 68.76, 11.03], out: [0.3229, 0.439, 0.8385], wide: 29.53 }; // Its middle, which way it faces, and its radius. Measured on the horn of the model.
 
 // In radii of the mouth: how far they go in a second, from one to the next, and how far in all. And how deep they are.
@@ -11,6 +12,7 @@ const DEPTH = (loud) => 0.85 + 0.8 * loud; // Between its quiet and its loud par
 const LOUD = 0.38;
 const PARTS = 512; // The way out is worked out in so many steps.
 const FINE = 72; // And drawn with at most so many points to a radius: they are soft.
+const CLEAR = [3, 30]; // Pixels from a line of text, where nothing is left of them and where they are whole.
 const FACING = 0.63, SPREAD = 0.78; // Up and to the right, in radians, and how soon they are lost to the sides.
 // The light comes from the upper right, as it does for the shadows of both pages. Red, green, blue, and how strong at most.
 const PAPER = { light: [255, 253, 246, 191], dark: [60, 38, 4, 59] };
@@ -38,7 +40,7 @@ export function sound(button) {
   canvas.setAttribute("aria-hidden", "true");
 
   // ── The paper ── For every point of it that they reach: which part of the way it is on, and how much it turns to the light.
-  let box = null, seen = null, image = null, points = null, parts = null, turns = null, count = 0;
+  let box = null, seen = null, image = null, points = null, parts = null, turns = null, count = 0, lines = [];
   function look(see) {
     const { at, out: ahead, wide: r } = MOUTH, out = unit(ahead), side = unit(cross([0, 1, 0], out)), up = cross(out, side);
     const m = see(at), from = (way) => { const [x, y] = see(at.map((p, i) => p + way[i] * r)); return [x - m[0], y - m[1]]; };
@@ -63,6 +65,15 @@ export function sound(button) {
     points = new Uint32Array(w * h);
     parts = new Uint16Array(w * h);
     turns = new Float32Array(w * h);
+    lines = (button.words?.() || []).map((one) => [one.left - own.left, one.top - own.top, one.right - own.left, one.bottom - own.top])
+      .filter(([l, t, r, b]) => r > left - CLEAR[1] && b > top - CLEAR[1] && l < left + w / sharp + CLEAR[1] && t < top + h / sharp + CLEAR[1]);
+  }
+  // How much the text leaves of them at a point: from 0 to 1.
+  function free(x, y) {
+    let near = CLEAR[1];
+    for (const [l, t, r, b] of lines) near = min(near, hypot(max(l - x, 0, x - r), max(t - y, 0, y - b)));
+    const k = clear((near - CLEAR[0]) / (CLEAR[1] - CLEAR[0]));
+    return k * k * (3 - 2 * k);
   }
   function survey() {
     if (!box || [0, 1].some((i) => Math.abs(seen[i] - box.at[i]) > box.pad / 2) || [2, 3, 4, 5, 6, 7].some((i) => Math.abs(seen[i] - box.at[i]) > box.pad / 4)) measure();
@@ -80,7 +91,7 @@ export function sound(button) {
     for (let j = 0; j < h - 1; j++) for (let k = 0, y = top + (j + 0.5) / sharp - my, low = clear((1.35 - y / high) / 0.75); k < w - 1; k++) {
       const i = j * w + k, far = way[i];
       if (far <= 0 || far >= REACH) continue;
-      const x = left + (k + 0.5) / sharp - mx, face = FACE[floor(((x * aimX + y * aimY) / sqrt(x * x + y * y) + 1) * 128)] * low;
+      const x = left + (k + 0.5) / sharp - mx, face = FACE[floor(((x * aimX + y * aimY) / sqrt(x * x + y * y) + 1) * 128)] * low * (lines.length ? free(x + mx, y + my) : 1);
       if (face < 0.004) continue;
       points[count] = i * 4;
       parts[count] = far / REACH * PARTS;

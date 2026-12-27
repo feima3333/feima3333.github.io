@@ -433,6 +433,12 @@ export function createManuscript(rollUpAsked) {
       const see = ([x, y, z]) => [(0.0251 * x + 0.0001 * y + 0.0128 * z + 0.791) * u, high - (0.0033 * x + 0.0272 * y - 0.0067 * z + 0.244) * u];
       return reading() ? null : see;
     };
+    // The lines above the ledge. The sound keeps clear of them.
+    gramophone.words = () => !corner.contains(gramophone) ? [] : $$(".ms-question, .ms-lead", sheet).flatMap((text) => {
+      const lines = document.createRange();
+      lines.selectNodeContents(text);
+      return [...lines.getClientRects()];
+    });
     const attend = () => {
       const src = `assets/ledge/still-gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}.webp?v=91`;
       if (still.getAttribute("src") !== src) still.src = src;
