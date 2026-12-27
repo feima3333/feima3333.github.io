@@ -223,7 +223,7 @@ export function mount(root) {
     }
   });
   drag.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "touch" && !event.buttons) held = null; // The button was let go where this page could not see it.
+    if (event.pointerId === held && event.pointerType !== "touch" && !event.buttons) held = null; // The button was let go where this page could not see it.
     if (from) {
       const dx = Math.abs(event.clientX - from.x), dy = Math.abs(event.clientY - from.y);
       if (dx > 6 && dx > dy) take(event);
