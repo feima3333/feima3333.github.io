@@ -169,10 +169,6 @@
 .ms-crate__line button:hover {
   color: var(--accent);
 }
-.ms-crate__line button:disabled {
-  opacity: 0.25;
-  cursor: default;
-}
 .ms-crate__line svg {
   width: 9px;
   height: 15px;

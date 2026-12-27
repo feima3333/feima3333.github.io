@@ -115,20 +115,19 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     <button type="button" class="ms-crate__pick" hidden></button>
     <p class="ms-crate__line"><button type="button" aria-label="Previous record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M9 3 3 10l6 7"/></svg></button><span aria-live="polite"><b></b><small></small></span><button type="button" aria-label="Next record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m3 3 6 7-6 7"/></svg></button></p>`;
   const [lid, pick] = root.children, line = root.lastElementChild, [before, after] = line.querySelectorAll("button");
-  let open = false, at = 0, near = false, swiped = false, shut = -Infinity;
+  let open = false, at = 0, near = false, swiped = false, shut = -Infinity, wraps = false;
 
   function say() {
     const { title, by } = list[at];
     line.querySelector("b").textContent = title;
     line.querySelector("small").textContent = by;
     pick.setAttribute("aria-label", `Play ${title}, ${by}`);
-    before.disabled = at === 0;
-    after.disabled = at === last;
   }
+  // After the last one comes the first.
   function leaf(by) {
-    const to = Math.max(0, Math.min(last, at + by));
-    if (to === at) return;
-    at = to;
+    const to = at + by, { length } = list;
+    if (to < 0 || to > last) wraps = true;
+    at = ((to % length) + length) % length;
     say();
     wake();
   }
@@ -235,6 +234,8 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
       moving = true;
       return mix(value, to, pull);
     };
+    // From one end to the other, all of them would fall over at once. They wait until the one that comes stands before them.
+    if (!open || sleeves[at].out > 0.9) wraps = false;
     sleeves.forEach((thing, i) => {
       if (open || calm.matches) thing.home = 0;
       if (thing.home) {
@@ -243,7 +244,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
         if (k === 1) thing.home = 0;
         moving = true;
       } else thing.out = near_(thing.out, open && i === at ? 1 : 0, 0.001);
-      thing.lean = near_(thing.lean, open ? (i < at ? -8 : 9) : 6, 0.02);
+      if (!wraps) thing.lean = near_(thing.lean, open ? (i < at ? -8 : 9) : 6, 0.02);
       thing.nod = near_(thing.nod, near && !open && i === playing ? 1 : 0, 0.002);
       const { flight } = thing;
       if (flight) {
