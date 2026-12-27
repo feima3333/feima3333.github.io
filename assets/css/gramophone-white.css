@@ -24,12 +24,12 @@
 .page .gramophone.is-modelled::before { visibility: hidden; }
 .gramophone__model { visibility: hidden; }
 .page .gramophone.is-modelled .gramophone__model { visibility: visible; }
-/* The sound that leaves the horn (gramophone-sound.js). */
+/* The sound that leaves the horn (gramophone-sound.js). It is in the paper: under the gramophone, and under all that
+   stands on the ledge. It has a layer of its own, or what lies around it would be painted again with every frame. */
 .gramophone__sound {
   position: absolute;
+  z-index: -1;
   max-width: none;
-  color: #4a4238;
   pointer-events: none;
+  will-change: transform;
 }
-:root[data-theme="dark"] .page .gramophone__sound { color: #cfc5b2; }
-#manuscript .gramophone__sound { color: #3a2314; }

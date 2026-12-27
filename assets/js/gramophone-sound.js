@@ -1,24 +1,31 @@
-// The sound of the gramophone: plain arcs that leave the mouth of its horn one after another while a record plays, on the
-// homepage and in the manuscript. Each goes out, and dies away by getting thinner, like the end of an engraved line.
+// The sound of the gramophone: while a record plays, low waves go out through the paper from the mouth of its horn, on the
+// homepage and in the manuscript. There is no ink in them. A wave is seen as a pressed letterhead is, by a light side and
+// a dark side, and it is as deep as the record was loud when it left (assets/audio/loudness.json).
 // Whoever draws the gramophone says how it is seen: button.sight() gives a function that finds the place of a point of the
 // model, [x, y, z] in centimetres, from the upper left corner of the button; or null while nothing should be drawn.
 const MOUTH = { at: [16.14, 68.76, 11.03], out: [0.3229, 0.439, 0.8385], wide: 29.53 }; // Its middle, which way it faces, and its radius. Measured on the horn of the model.
 // The coloured one on the ledge still has a smaller horn, and says so: button.sight().mouth. This goes when it gets the same.
 export const SMALLER = { at: [12.38, 64.8, 7.85], out: [0.388, 0.31, 0.868], wide: 23.1 };
-const EVERY = 0.9, LIFE = 2.7; // Seconds: from one to the next, and how long each is seen.
 
-// Three to choose from. half: half of an arc, in radians. thick: at most, in radii of the mouth. ends: how much of it is pointed.
-// round: flat circles before the mouth. The others are the rim itself, carried out of the horn (deep) and widened (wider), in its radii.
-const LOOKS = {
-  a: { half: 0.52, thick: 0.023, ends: 0.12, round: true, from: 0.06, reach: 0.78 },
-  b: { half: 0.95, thick: 0.027, ends: 0.3, from: 0.09, deep: 0.8, wider: 0.32 },
-  c: { half: 0.86, thick: 0.037, ends: 1, from: 0.02, deep: 0.92, wider: 0.3 },
-};
+// In radii of the mouth: how far they go in a second, from one to the next, and how far in all. And how deep they are.
+const PACE = 0.286, APART = 0.464, REACH = 1.45, DEEP = 1.105;
+const DEPTH = (loud) => 0.85 + 0.8 * loud; // Between its quiet and its loud parts, 0 to 1.2. On the whole a record is at LOUD.
+const LOUD = 0.38;
+const PARTS = 512; // The way out is worked out in so many steps.
+const FINE = 72; // And drawn with at most so many points to a radius: they are soft.
+const FACING = 0.63, SPREAD = 0.78; // Up and to the right, in radians, and how soon they are lost to the sides.
+// The light comes from the upper right, as it does for the shadows of both pages. Red, green, blue, and how strong at most.
+const PAPER = { light: [255, 253, 246, 191], dark: [60, 38, 4, 59] };
+const CHARCOAL = { light: [255, 238, 208, 64], dark: [0, 0, 0, 150] };
 
-const { sin, cos, hypot, min, max, atan2 } = Math;
-const between = (from, to, x) => { const t = max(0, min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
+const { sin, cos, hypot, min, max, floor, ceil, sqrt, PI } = Math;
+const clear = (x) => max(0, min(1, x));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => a.map((x) => x / hypot(...a));
+
+// How much is left of them on the way, and how much by the angle from where the horn faces, for its cosine from -1 to 1.
+const LEFT = Float32Array.from({ length: PARTS + 1 }, (_, k) => clear((k / PARTS) * REACH / 0.12) * (1 - k / PARTS) ** 1.2);
+const FACE = Float32Array.from({ length: 257 }, (_, k) => max(0, cos(Math.acos(k / 128 - 1) * SPREAD)) ** 1.6);
 
 // Out of sight: off the screen, or under the player, which covers the gramophone on a phone.
 export function unseen(box) {
@@ -28,98 +35,141 @@ export function unseen(box) {
 
 export function sound(button) {
   const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const canvas = document.createElement("canvas"), pen = canvas.getContext("2d");
+  const canvas = document.createElement("canvas"), pen = canvas.getContext("2d", { willReadFrequently: true });
   canvas.className = "gramophone__sound";
   canvas.setAttribute("aria-hidden", "true");
 
-  // ── Where they go ── out of the mouth as it is seen, on the side that it faces
-  let see = null, box = null, place = null, checked = 0, away = false;
-  function look() {
+  // ── The paper ── For every point of it that they reach: which part of the way it is on, and how much it turns to the light.
+  let box = null, seen = null, image = null, points = null, parts = null, turns = null, count = 0;
+  function look(see) {
     const { at, out: ahead, wide: r } = see.mouth || MOUTH, out = unit(ahead), side = unit(cross([0, 1, 0], out)), up = cross(out, side);
-    const from = (d, a, big) => see(at.map((x, i) => x + out[i] * d * r + (side[i] * cos(a) + up[i] * sin(a)) * big * r));
-    const m = from(0, 0, 0), front = from(0.3, 0, 0), way = atan2(front[1] - m[1], front[0] - m[0]);
-    const flat = (a) => { const [x, y] = from(0, a, 1); return [x - m[0], y - m[1]]; }, [s, u] = [flat(0), flat(Math.PI / 2)];
-    const aim = atan2(u[0] * cos(way) + u[1] * sin(way), s[0] * cos(way) + s[1] * sin(way)); // Where on the rim that side is.
-    const wide = max(hypot(...s), hypot(...u)), near = flat(aim)[0] * cos(way) + flat(aim)[1] * sin(way);
-    return { m, way, aim, wide, near, from };
+    const m = see(at), from = (way) => { const [x, y] = see(at.map((p, i) => p + way[i] * r)); return [x - m[0], y - m[1]]; };
+    return [m, from(side), from(up), from(out)].flat();
   }
-  // The box goes around the mouth, as far as they do, but not beyond the window's edge.
-  function measure({ m, wide }) {
-    const own = button.getBoundingClientRect(), r = wide * 1.9 + 10;
-    const left = Math.floor(m[0] - r), top = Math.floor(m[1] - r), high = Math.ceil(2 * r), room = root.clientWidth - own.left, sharp = min(devicePixelRatio || 1, 3);
-    const across = Math.ceil(min(2 * r, room - left));
-    box = { left, top, sharp, room, from: own.left, m };
-    canvas.style.cssText = `left: ${left}px; top: ${top}px; width: ${across}px; height: ${high}px`;
-    canvas.width = Math.round(across * sharp);
-    canvas.height = Math.round(high * sharp);
+  // The rim, carried out of the horn and widened: by far more than it was, and half as far ahead.
+  const rim = ([mx, my, sx, sy, ux, uy, gx, gy], far, a) => [mx + gx * far / 2 + (sx * cos(a) + ux * sin(a)) * (1 + far), my + gy * far / 2 + (sy * cos(a) + uy * sin(a)) * (1 + far)];
+  function measure() {
+    const own = button.getBoundingClientRect(), all = [], room = root.clientWidth - own.left; // It ends with the window.
+    for (let k = 0; k < 48; k++) for (const far of [0, REACH]) {
+      const [x, y] = rim(seen, far, k / 24 * PI), c = ((x - seen[0]) * cos(FACING) - (y - seen[1]) * sin(FACING)) / hypot(x - seen[0], y - seen[1]);
+      if (FACE[floor((c + 1) * 128)] > 0.02) all.push([x, y]);
+    }
+    const high = hypot(seen[4], seen[5]), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), pad = high * 0.12;
+    const sharp = min(devicePixelRatio || 1, 2, FINE / high), left = floor(min(...xs) - pad), top = floor(min(...ys) - pad);
+    const w = ceil((min(max(...xs) + pad, room) - left) * sharp), h = ceil((min(max(...ys) + pad, seen[1] + high * 1.35) - top) * sharp);
+    box = { left, top, sharp, from: own.left, at: seen, pad: pad * 0.8 };
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.cssText = `left: ${left}px; top: ${top}px; width: ${w / sharp}px; height: ${h / sharp}px`;
+    image = pen.createImageData(w, h);
+    points = new Uint32Array(w * h);
+    parts = new Uint16Array(w * h);
+    turns = new Float32Array(w * h);
   }
-  const N = 24;
-  // The middle of an arc that has gone s of its way.
-  function line(one, { m, way, aim, wide, near, from }, s) {
-    return Array.from({ length: 2 * N + 1 }, (_, k) => {
-      const a = (k / N - 1) * one.half, r = near + (one.from + one.reach * s) * wide;
-      return one.round ? [m[0] + cos(way + a) * r, m[1] + sin(way + a) * r] : from(one.from + one.deep * s, aim + a, 1 + one.wider * s);
-    });
-  }
-  // left: how much of its thickness is left. What is taken off is taken off everywhere, so its ends draw in as it goes.
-  function stroke(points, one, thick, left) {
-    const edge = points.map(([x, y], k) => {
-      const [a, b] = [points[max(0, k - 1)], points[min(2 * N, k + 1)]], long = hypot(b[0] - a[0], b[1] - a[1]) || 1, end = 1 - Math.abs(k / N - 1);
-      const w = max(0, thick * (min(1, sin(min(1, end / one.ends) * Math.PI / 2) ** 0.7) - 1 + left)) / 2;
-      return [x, y, ((a[1] - b[1]) / long) * w, ((b[0] - a[0]) / long) * w];
-    });
-    pen.beginPath();
-    edge.forEach(([x, y, u, v]) => pen.lineTo(x + u, y + v));
-    edge.reverse().forEach(([x, y, u, v]) => pen.lineTo(x - u, y - v));
-    pen.fill();
-  }
-  function draw(on) {
-    const seen = look(), one = LOOKS[root.dataset.wave] || LOOKS.c;
-    if (place !== button.parentElement) { place = button.parentElement; box = null; dye(); }
-    if (box && hypot(box.m[0] - seen.m[0], box.m[1] - seen.m[1]) > 6) box = null; // It has turned.
-    if (!box) measure(seen);
-    const thick = max(1.1, min(2.6, seen.wide * one.thick));
-    // Where the window ends before, they go less far.
-    const fits = (s) => max(...line(one, seen, s).map(([x]) => x)) < box.room - 2;
-    let far = 1;
-    if (!fits(1)) for (let k = 0, step = 0.5, s = 0; k < 7; k++, step /= 2) { if (fits(s + step)) s += step; far = s; }
-    pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.clearRect(0, 0, canvas.width, canvas.height);
-    pen.setTransform(box.sharp, 0, 0, box.sharp, -box.left * box.sharp, -box.top * box.sharp);
-    pen.fillStyle = ink;
-    const leave = (s, left) => left > 0 && stroke(line(one, seen, s * (1.3 - 0.3 * s) * far), one, thick, left * on);
-    if (calm.matches) return [0.1, 0.42, 0.74].forEach((s) => leave(s, 1 - s * 0.35));
-    for (let k = Math.floor(now / EVERY); k >= 0 && now - k * EVERY < LIFE; k--) {
-      const s = (now - k * EVERY) / LIFE;
-      leave(s, between(0, 0.14, s) * (1 - between(0.3, 1, s)));
+  function survey() {
+    if (!box || [0, 1].some((i) => Math.abs(seen[i] - box.at[i]) > box.pad / 2) || [2, 3, 4, 5, 6, 7].some((i) => Math.abs(seen[i] - box.at[i]) > box.pad / 4)) measure();
+    const [mx, my, sx, sy, ux, uy, gx, gy] = seen, { left, top, sharp } = box, { width: w, height: h } = canvas, high = hypot(ux, uy), det = sx * uy - sy * ux;
+    // The far of a point is where the carried rim passes through it: one root of a square, in the measure of the mouth.
+    const Gx = (gx * uy - gy * ux) / det / 2, Gy = (gy * sx - gx * sy) / det / 2, a = Gx * Gx + Gy * Gy - 1, way = new Float32Array(w * h);
+    for (let j = 0, i = 0; j < h; j++) for (let k = 0, y = top + (j + 0.5) / sharp - my; k < w; k++, i++) {
+      const x = left + (k + 0.5) / sharp - mx, p = (x * uy - y * ux) / det + Gx, q = (y * sx - x * sy) / det + Gy, b = p * Gx + q * Gy;
+      way[i] = (b - sqrt(max(0, b * b - a * (p * p + q * q)))) / a - 1;
+    }
+    image.data.fill(0);
+    count = 0;
+    const deep = 3.4 * DEEP * min(1, high / 43) * sharp, lightX = 0.62 * deep, lightY = 0.78 * deep, // Lower where the horn is small.
+      aimX = cos(FACING), aimY = -sin(FACING);
+    for (let j = 0; j < h - 1; j++) for (let k = 0, y = top + (j + 0.5) / sharp - my, low = clear((1.35 - y / high) / 0.75); k < w - 1; k++) {
+      const i = j * w + k, far = way[i];
+      if (far <= 0 || far >= REACH) continue;
+      const x = left + (k + 0.5) / sharp - mx, face = FACE[floor(((x * aimX + y * aimY) / sqrt(x * x + y * y) + 1) * 128)] * low;
+      if (face < 0.004) continue;
+      points[count] = i * 4;
+      parts[count] = far / REACH * PARTS;
+      turns[count++] = face * ((way[i + 1] - far) * lightX - (way[i + w] - far) * lightY);
     }
   }
 
-  // ── When it is drawn ── while a record plays and it can be seen; when it stops, the last of it dies away
-  let on = 0, now = -0.4, frame = 0, waiting = 0, last = 0, ink = "";
+  // ── The waves ── gone: how far the first of the sound is by now. sent: how deep it was, by where it left.
+  const sent = new Float32Array(1024), HUNDRED = 100, height = new Float32Array(PARTS + 1), slope = new Float32Array(PARTS + 1);
+  let gone = 0;
+  function send(passed, deep) {
+    const before = floor(gone * HUNDRED);
+    gone += PACE * passed;
+    for (let k = before + 1; k <= floor(gone * HUNDRED); k++) sent[k & 1023] = deep;
+  }
+  function draw(on) {
+    for (let k = 0; k <= PARTS; k++) {
+      const far = k / PARTS * REACH, left = (gone - far) * HUNDRED, i = floor(left), c = cos(2 * PI * (gone - far) / APART), next = sent[min(i + 1, floor(gone * HUNDRED)) & 1023];
+      height[k] = i < 0 ? 0 : (c > 0 ? c : 0.35 * c) * (sent[i & 1023] + (next - sent[i & 1023]) * (left - i));
+    }
+    const at = (k) => height[max(0, min(PARTS, k))], round = (k) => at(k - 4) + 2 * at(k - 2) + 3 * at(k) + 2 * at(k + 2) + at(k + 4);
+    for (let k = 0; k <= PARTS; k++) slope[k] = (round(k + 2) - round(k - 2)) * PARTS / (36 * REACH) * LEFT[k] * on;
+    const { light, dark } = tone, d = image.data;
+    for (let n = 0; n < count; n++) {
+      const lit = turns[n] * slope[parts[n]], i = points[n], [r, g, b, most] = lit > 0 ? light : dark;
+      d[i] = r;
+      d[i + 1] = g;
+      d[i + 2] = b;
+      d[i + 3] = min(1, lit > 0 ? lit : -lit) * most;
+    }
+    pen.putImageData(image, 0, 0);
+  }
+
+  // ── The record ── how loud it is there, five times a second
+  let measured = null, loud = LOUD;
+  async function listen() {
+    measured = {};
+    try {
+      const all = await (await fetch("assets/audio/loudness.json?v=86")).json();
+      for (const [name, text] of Object.entries(all)) measured[name] = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    } catch { /* They are all as deep, then. */ }
+  }
+  function heard() {
+    const { name, at } = button.records?.heard?.() || {}, one = measured?.[name];
+    if (!one) return LOUD; // It has not been measured.
+    const k = at * 5, a = one[floor(k)] ?? 0, b = one[floor(k) + 1] ?? a;
+    return (a + (b - a) * (k % 1)) / 200;
+  }
+
+  // ── When it is drawn ── while a record plays and it can be seen; when it stops, the paper lies flat again
+  let on = 0, frame = 0, waiting = 0, last = 0, checked = 0, away = false, place = null, tone = PAPER;
   const playing = () => button.dataset.state === "playing" && !("changing" in button.dataset);
+  const dye = () => { tone = root.dataset.theme === "dark" && !button.closest("#manuscript") ? CHARCOAL : PAPER; };
+  // Puts the canvas there, and works the paper out again where the gramophone has turned or was carried.
+  function lay(see) {
+    if (place !== button.parentElement || !canvas.isConnected) {
+      place = button.parentElement;
+      box = null;
+      button.prepend(canvas); // It is under the gramophone.
+      dye();
+    }
+    const now = look(see);
+    if (box && seen.every((x, i) => Math.abs(x - now[i]) < 0.3)) return;
+    seen = now;
+    survey();
+  }
   function tick(time) {
+    if (time - last < 12 && time >= last) return void (frame = requestAnimationFrame(tick)); // Sixty times a second is enough.
     frame = 0;
     const passed = max(0, min(50, time - last)) / 1000; // A frame can bear a time from before it was asked for.
     last = time;
-    if (playing()) on = min(1, on + passed / 0.5); else on = max(0, on - passed / 0.9);
-    if (!on && !playing()) return void (canvas.remove(), now = -0.4);
+    on = playing() ? min(1, on + passed / 0.4) : max(0, on - passed / 1.2);
+    if (!on && !playing()) return void (canvas.remove(), sent.fill(0));
     if (time - checked > 250) {
       checked = time;
       const own = button.getBoundingClientRect();
       away = unseen(own);
       if (box?.from !== own.left) box = null; // It has been carried.
     }
-    see = away ? null : button.sight?.();
+    const see = away ? null : button.sight?.();
     if (!see) {
       if (place !== button.parentElement) canvas.remove(); // What is on it was seen elsewhere.
       return void (waiting = setTimeout(wake, 250));
     }
-    if (!canvas.isConnected) {
-      button.append(canvas);
-      dye();
-    }
-    now += passed;
+    lay(see);
+    loud += (heard() - loud) * min(1, passed * 6);
+    send(passed, playing() ? DEPTH(loud) : 0);
     draw(on);
     frame = requestAnimationFrame(tick);
   }
@@ -128,21 +178,21 @@ export function sound(button) {
     if (frame) return;
     if (calm.matches) return still();
     if (!on && !playing()) return;
+    if (!measured) listen();
     last = performance.now();
     frame = requestAnimationFrame(tick);
   }
   // Without motion: they stand there while it plays.
   function still() {
-    see = button.sight?.();
-    if (!playing() || !see) return canvas.remove();
-    button.append(canvas);
-    dye();
-    box = null;
+    const see = button.sight?.();
+    if (!playing() || !see) return void (canvas.remove(), sent.fill(0));
+    gone = 2.05;
+    sent.fill(DEPTH(LOUD));
+    lay(see);
     draw(1);
   }
-  const dye = () => { ink = getComputedStyle(canvas).color; };
   new MutationObserver(wake).observe(button, { attributes: true, attributeFilter: ["data-state", "data-changing", "style"] });
   new MutationObserver(() => { dye(); if (calm.matches) still(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   addEventListener("resize", () => { box = null; if (calm.matches) still(); });
-  calm.addEventListener("change", () => { canvas.remove(); wake(); });
+  calm.addEventListener("change", () => { canvas.remove(); sent.fill(0); wake(); });
 }

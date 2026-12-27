@@ -350,8 +350,9 @@ function make(records) {
   async function rehearse(card) {
     if (!scene) return;
     let shelf = null;
-    // The plain sleeves one at a time, and the first in its parts: all at once they keep a graphics card busy for half a second.
-    const pieces = [...stands[0].children, ...stands.slice(1)];
+    // The plain sleeves one at a time: all at once they keep a graphics card busy for half a second. The first ones in their
+    // parts, since they are the first in front, the first turned and the first that can be seen through.
+    const pieces = stands.flatMap((stand, i) => (i < 4 ? [...stand.children] : stand));
     const steps = [
       ["card", () => {
         const { box, disc } = card();

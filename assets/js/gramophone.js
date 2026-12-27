@@ -21,6 +21,7 @@
     ["35th-street-blues", "35th Street Blues", "Charles Levy", "Jelly Roll Morton, 1924", 151, "Jelly Roll Morton"],
   ].map(function (r) {
     return {
+      name: r[0],
       src: "assets/audio/" + r[0] + ".mp3",
       title: r[1],
       composer: r[2],
@@ -325,6 +326,7 @@
   button.records = {
     list: records,
     current: () => records.indexOf(track),
+    heard: () => ({ name: track.name, at: audio ? audio.currentTime : 0 }), // For its sound (gramophone-sound.js).
     pick: function (i, label) {
       const other = records[i] !== track;
       if (other) change(label);
