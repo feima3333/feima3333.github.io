@@ -1,8 +1,8 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { coffee } from "./coffee.js?v=101";
-import { bring, still as pictured } from "../ledge/files.js?v=101";
+import { coffee } from "./coffee.js?v=102";
+import { bring, still as pictured } from "../ledge/files.js?v=102";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -36,7 +36,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=101"><img src="assets/bookshelf/shelf.webp?v=101" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=102"><img src="assets/bookshelf/shelf.webp?v=102" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -70,7 +70,7 @@ function write(home) {
       </section>
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
-        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=101" draggable="false" alt="">
+        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=102" draggable="false" alt="">
         <img class="ms-ledge__pen" src="${pictured("pen")}" draggable="false" alt="">
         <img class="ms-ledge__gramophone" src="${pictured("gramophone")}" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
@@ -324,7 +324,7 @@ export function createManuscript(rollUpAsked) {
   function loadShelf() {
     if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
     shelf ||= (TOUCH ? ledgeFirst() : rest())
-      .then(() => import("../bookshelf/bookshelf.js?v=101"))
+      .then(() => import("../bookshelf/bookshelf.js?v=102"))
       .then(async (module) => {
         await rest(); // It may have been clicked open by now. A new canvas waits for all that the graphics card still has to do.
         return module.createBookshelf(place, { rest, faded: () => faded, asked: () => !!asked, again: renew });
@@ -415,7 +415,7 @@ export function createManuscript(rollUpAsked) {
   function loadLedge() {
     if (TOUCH && !ledge) bring(); // The roll takes three seconds to come down.
     ledge ||= lull()
-      .then(() => import("../ledge/ledge.js?v=101"))
+      .then(() => import("../ledge/ledge.js?v=102"))
       .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: relay }))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
@@ -657,7 +657,7 @@ export function createManuscript(rollUpAsked) {
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=101", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=102", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {

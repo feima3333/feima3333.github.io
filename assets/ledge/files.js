@@ -6,7 +6,7 @@ export const NEEDED = ["stone.webp", "wall.webp", "ends.webp", "cup-in.webp", "c
 export const gramophone = () => (PHONE.matches ? "gramophone-small.glb" : "gramophone.glb");
 
 async function send(name) {
-  const response = await fetch(new URL(`${name}?v=101`, import.meta.url));
+  const response = await fetch(new URL(`${name}?v=102`, import.meta.url));
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return response.blob();
 }
@@ -24,4 +24,4 @@ export async function file(name) {
   return (early && (await early.catch(() => null))) || send(name);
 }
 // The picture that stands there first. A phone has its own, with the drawings and the places that its 3D has.
-export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=101` : `assets/ledge/still-${name}.webp?v=101`);
+export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=102` : `assets/ledge/still-${name}.webp?v=102`);
