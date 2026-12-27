@@ -426,7 +426,7 @@ function stand(button) {
     dirty = true;
     wake();
   }).observe(button, { attributes: true, attributeFilter: ["data-state", "data-changing", "style"] });
-  new MutationObserver(() => { dye(); wake(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  new MutationObserver(() => { dye(); wake(); expect(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   for (const type of ["scroll", "resize"]) addEventListener(type, () => { moved = true; wake(); }, { passive: true });
   // The crank gives a little under a pointer.
   for (const type of ["pointerenter", "pointerleave"]) button.addEventListener(type, (event) => {
@@ -436,10 +436,14 @@ function stand(button) {
   });
   calm.addEventListener("change", () => { button.classList.toggle("is-modelled", here()); dirty = true; wake(); });
 
-  // The still picture is in the style sheet, which cannot say that it did not come.
+  // The still picture is in the style sheet, which cannot say that it did not come. Each theme has its own.
   const picture = new Image();
-  picture.onerror = () => button.classList.add("is-pictureless");
-  picture.src = new URL(`../gramophone/still${root.dataset.theme === "dark" ? "-dark" : ""}.webp`, import.meta.url);
+  for (const type of ["load", "error"]) picture.addEventListener(type, () => button.classList.toggle("is-pictureless", type === "error"));
+  function expect() {
+    const src = new URL(`../gramophone/still${root.dataset.theme === "dark" ? "-dark" : ""}.webp`, import.meta.url).href;
+    if (picture.src !== src) picture.src = src;
+  }
+  expect();
 
   // ── When it starts ── after the page, while nothing on it moves, a piece at a time, and not before the homepage shows
   let stirred = performance.now();

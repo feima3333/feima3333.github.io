@@ -312,10 +312,10 @@ function make(records) {
   };
   let lost = () => false; // Whether the graphics card has dropped the drawing.
   const breath = async () => {
-    if (lost()) throw new Error("The graphics card has dropped them.");
     worked += performance.now() - since;
     if (worked > PATIENCE) throw new Error("This machine would be slow with them.");
     await rest();
+    if (lost()) throw new Error("The graphics card has dropped them."); // While they were made, or in the wait.
     since = performance.now();
   };
   let making = null, hush = () => {};
