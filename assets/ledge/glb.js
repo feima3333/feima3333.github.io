@@ -41,6 +41,11 @@ export async function hand(renderer, map, wanted, rest) {
       if (y) await rest();
       if (!wanted()) return;
       state.bindTexture(gl.TEXTURE_2D, __webglTexture);
+      // Another picture may have gone over since the last strip.
+      state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, map.flipY);
+      state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, map.premultiplyAlpha);
+      state.pixelStorei(gl.UNPACK_ALIGNMENT, map.unpackAlignment);
+      state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, Math.min(rows, height - y), gl.RGBA, gl.UNSIGNED_BYTE, map.image);
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);

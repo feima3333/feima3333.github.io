@@ -179,10 +179,15 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       diffuseColor.rgb *= 1.0 + 0.2 * loud * smoothstep(-0.3, 0.1, way) * smoothstep(0.1, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));`);
   };
 
+  const nextFrame = () => new Promise(requestAnimationFrame);
   let fitted = null;
   async function fit() {
+    const mine = turn, needed = () => !lost && mine === turn;
     await furnish();
-    await Promise.all(Object.values(own).map((map) => hand(renderer, map, () => !lost))); // At once: the reader is looking.
+    if (!needed()) return;
+    // The reader is looking already. Give the sleeves a frame per strip without waiting for a lull.
+    await Promise.all(Object.values(own).map((map) => hand(renderer, map, needed, nextFrame)));
+    if (!needed()) return;
     furnished = true;
     if (shown && layout()) wake();
   }
@@ -441,6 +446,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     turn++;
     coming = null;
     for (const map of maps()) map.dispose();
+    if (fitted && !furnished) {
+      for (const map of Object.values(own)) map.dispose();
+      fitted = null;
+    }
     close.leave();
     renderer.setSize(1, 1, false);
     sized = "";
