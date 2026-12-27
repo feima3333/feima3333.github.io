@@ -1,0 +1,23 @@
+/* The gramophone of the homepage and the publications page is a white model (gramophone-white.js). Until it is drawn, or
+   for good where it cannot be or motion is reduced, this still picture of it stands there, with the needle up or down. */
+.page .gramophone.gramophone { --still: url("../gramophone/still.webp"); opacity: 1; background: none; }
+:root[data-theme="dark"] .page .gramophone.gramophone { --still: url("../gramophone/still-dark.webp"); }
+/* The engraving keeps its place, because a record flies to its turntable. Only the sound is seen of it. */
+.page .gramophone__art > :not(.g-sound) { visibility: hidden; }
+.page .gramophone::before,
+.gramophone__model {
+  position: absolute;
+  top: -10%;
+  left: -30%;
+  width: 146%;
+  height: 120%;
+  pointer-events: none;
+}
+.page .gramophone::before {
+  content: "";
+  background: var(--still) 0 0 / 200% 100% no-repeat;
+}
+.page .gramophone:is([data-state="loading"], [data-state="playing"])::before { background-position: 100% 0; }
+.page .gramophone.is-modelled::before { visibility: hidden; }
+.gramophone__model { visibility: hidden; }
+.page .gramophone.is-modelled .gramophone__model { visibility: visible; }
