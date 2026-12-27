@@ -24,7 +24,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=98").then(function (module) {
+      loading = import("./manuscript.js?v=99").then(function (module) {
         return module.createManuscript(leave);
       });
       loading.catch(function () {
