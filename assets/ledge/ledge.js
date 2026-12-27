@@ -425,6 +425,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       if (lost || mine !== turn) return false;
       await hand(renderer, map, () => !lost && mine === turn);
     }
+    if (lost || mine !== turn) return false; // It may have left during the last one.
     away = false;
     await rest();
     return mine === turn;
