@@ -101,7 +101,8 @@ async function build(container, shelf, layer, still, rest, faded) {
     leaf: (p, k) => swift(p, 0.47 + 0.05 * k, 0.86 + 0.05 * k, 2), away: (p) => ease(p, 0.08, 0.5), inside: 0.32,
   };
 
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !LEAN, failIfMajorPerformanceCaveat: true });
+  // The canvas itself only ever shows one finished picture, so it needs neither smoothing nor depth of its own.
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, depth: false, failIfMajorPerformanceCaveat: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // The passes that need new shadows ask for them.
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -358,10 +359,31 @@ async function build(container, shelf, layer, still, rest, faded) {
   const cardWood = shade(0.3), cardSide = shade(0.42);
   const cardEdge = card((g, w, h) => { g.globalAlpha = 0.35; for (let i = 3; i < w; i += 7) g.fillRect(i, 0, 1, h); g.globalAlpha = 1; }, 64, 256);
 
-  const size = new THREE.Vector2(), target = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
-  const light = target(), shape = target(), real = target(), row = target();
-  shape.samples = 0;
-  if (LEAN) light.samples = 0;
+  const size = new THREE.Vector2(), target = (samples = 4) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
+  const light = target(LEAN ? 0 : 4), shape = target(0), real = target();
+  const row = BOOKS.length > 1 ? target() : real; // A single book is either on the shelf or in the hand, never both.
+  // Smooth edges take four samples for every pixel, by far the most memory of all. These pictures are drawn one after
+  // another, so they all use the samples of `real`, and each keeps only its finished pixels. three.js has no way to ask
+  // for that, so what it made is changed here, whenever it is made.
+  function share(t) {
+    const gl = renderer.getContext(), made = renderer.properties.get(t), from = renderer.properties.get(real);
+    if (made.__webglFramebuffer || renderer.extensions.has("WEBGL_multisampled_render_to_texture")) return; // With that the samples are never stored.
+    renderer.initRenderTarget(t);
+    const attach = (point, buffer) => gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, buffer);
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER, made.__webglFramebuffer);
+    attach(gl.DEPTH_ATTACHMENT, null); // Finished pixels have no use for depth.
+    gl.deleteRenderbuffer(made.__webglDepthbuffer);
+    delete made.__webglDepthbuffer;
+    if (t !== real) {
+      renderer.state.bindFramebuffer(gl.FRAMEBUFFER, made.__webglMultisampledFramebuffer);
+      attach(gl.COLOR_ATTACHMENT0, from.__webglColorRenderbuffer[0]);
+      attach(gl.DEPTH_ATTACHMENT, from.__webglDepthRenderbuffer);
+      for (const own of [...made.__webglColorRenderbuffer, made.__webglDepthRenderbuffer]) gl.deleteRenderbuffer(own);
+      made.__webglColorRenderbuffer = [];
+      delete made.__webglDepthRenderbuffer;
+    }
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
   // The pencil strokes of the shelf without the book, and with it: hatching and outlines, how strong they are and
   // nothing else.
   const strokes = new THREE.WebGLRenderTarget(4, 4, { samples: 0, depthBuffer: false }), before = strokes.clone();
@@ -519,6 +541,7 @@ async function build(container, shelf, layer, still, rest, faded) {
       renderer.shadowMap.needsUpdate = true;
       real.viewport.set(0, 0, Math.round(real.width * fine), Math.round(real.height * fine));
       pass(real);
+      real.viewport.set(0, 0, real.width, real.height);
       furniture.traverse((o) => { o.castShadow = true; });
       wall.material.opacity = drawn;
       others.forEach((o) => { o.root.visible = true; });
@@ -884,7 +907,7 @@ async function build(container, shelf, layer, still, rest, faded) {
         else if (took > 14) took = Math.min(took, time());
       }
       if (!LEAN && !thrifty) {
-        if (took > 14) { thrifty = true; floor = 0.5; draw(false); wait(); took = time(); }
+        if (took > 14) { thrifty = true; floor = 0.5; fit(size.x, size.y); draw(false); wait(); took = time(); }
       }
       if (thrifty) allowed = clamp(Math.sqrt(10 / took), floor, 1);
       at(b, 0);
@@ -1122,6 +1145,11 @@ async function build(container, shelf, layer, still, rest, faded) {
   // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
   const sharp = () => Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
   let sized = "", room = "";
+  // Pictures that are never drawn stay as small as they were made.
+  function fit(w, h) {
+    for (const t of [light, shape, real, row, ...(thrifty ? [strokes, before] : [])]) t.setSize(w, h);
+    for (const t of [real, row, light]) if (t.samples) share(t);
+  }
   const now = () => [innerWidth, innerHeight, shelf.clientWidth, shelf.clientHeight, narrow.matches].join();
   function resize() {
     if (later) attend(); // The layer has to follow the screen at once.
@@ -1134,7 +1162,7 @@ async function build(container, shelf, layer, still, rest, faded) {
       renderer.setSize(screen.w, screen.h, false);
     }
     renderer.getDrawingBufferSize(size);
-    for (const t of [light, shape, real, row, strokes, before]) t.setSize(size.x, size.y);
+    fit(size.x, size.y);
     kept = null;
     for (const o of [type, ...links]) put(o, ""); // Laid again once the page is at rest, or when the book is open.
     pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
@@ -1168,7 +1196,7 @@ async function build(container, shelf, layer, still, rest, faded) {
     await rest();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
     // On a phone all of it is made at its full size, a piece at a time, so that little is left for the moment it is shown.
-    if (LEAN) { resize(); await rest(); } else for (const t of [light, shape, real, row, strokes, before]) t.setSize(256, 256);
+    if (LEAN) { resize(); await rest(); } else fit(256, 256);
     for (const part of sketch()) await rest();
     pass(row);
     await rest();
