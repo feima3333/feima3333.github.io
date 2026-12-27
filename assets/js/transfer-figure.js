@@ -186,7 +186,7 @@ export function mount(root) {
     const list = runs(), goal = list[index].k, gap = goal - shown.k;
     const passed = clock ? Math.min(50, Math.max(0, time - clock)) : 16;
     clock = time;
-    const near = Math.abs(gap) < list[list.length - 1].k / 2000;
+    const near = still.matches || Math.abs(gap) < list[list.length - 1].k / 2000;
     shown = stateAt(near ? goal : shown.k + gap * (1 - Math.exp(-passed / 40)));
     draw();
     frame = near ? 0 : requestAnimationFrame(chase);
@@ -223,6 +223,7 @@ export function mount(root) {
     }
   });
   drag.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "touch" && !event.buttons) held = null; // The button was let go where this page could not see it.
     if (from) {
       const dx = Math.abs(event.clientX - from.x), dy = Math.abs(event.clientY - from.y);
       if (dx > 6 && dx > dy) take(event);
