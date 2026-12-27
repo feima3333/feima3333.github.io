@@ -158,7 +158,14 @@ async function build(container, shelf, layer, watch, rest, faded) {
     for (const step of steps) { await rest(); step(); }
     scene.environmentIntensity = 0.5;
   }
-  renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
+  // Resolves when the graphics card has done all it was given. The page goes on meanwhile.
+  async function finished() {
+    const gl = renderer.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    do await new Promise((go) => setTimeout(go, 1)); while (mark && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
+    gl.deleteSync(mark);
+  }
+  await finished(); // So that the time it takes is known.
   await rest();
   const key = new THREE.DirectionalLight(0xffecd0, 2.5);
   key.position.set(-1.7, 2.9, 5.4);
@@ -939,7 +946,43 @@ async function build(container, shelf, layer, watch, rest, faded) {
     renderer.setRenderTarget(null);
     if (!(await made) || stop()) return;
     await idle(); if (stop()) return;
-    at(b, 0.85); draw(false); at(b, 0);
+    // On a computer it covers a quarter of the picture: a weak graphics card needs a quarter of a second for all of it,
+    // and the whole page would stand still for that long.
+    const part = LEAN ? 1 : 0.5;
+    const glance = () => {
+      const kept = fine, all = [light, shape, row];
+      fine = part;
+      for (const t of all) t.viewport.set(0, 0, Math.round(t.width * part), Math.round(t.height * part));
+      at(b, 0.85); draw(false); at(b, 0);
+      fine = kept;
+      for (const t of all) t.viewport.set(0, 0, t.width, t.height);
+    };
+    glance();
+    if (!LEAN && !thrifty) {
+      // Where a quarter takes too long, that settles it. The page goes on while the card draws.
+      let least = Infinity;
+      for (let i = 0; i < 3 && least > 14; i++) {
+        if (i) await new Promise((go) => setTimeout(go, 250)); // It may have been waking up, or busy with something else.
+        await finished(); await idle(); if (stop()) return;
+        const from = performance.now();
+        glance();
+        await finished(); if (stop()) return;
+        least = Math.min(least, performance.now() - from);
+      }
+      if (least > 14) {
+        thrifty = true; floor = 0.5; fit(size.x, size.y);
+        await idle(); if (stop()) return;
+        glance();
+        await finished(); if (stop()) return;
+        const from = performance.now();
+        glance();
+        await finished(); if (stop()) return;
+        allowed = clamp(Math.sqrt(10 / (4 * (performance.now() - from))), floor, 1);
+        b.ready = true;
+        wake();
+        return;
+      }
+    }
     { // How long the open book takes tells how finely it can be drawn while it moves.
       await idle(); if (stop()) return;
       const gl = renderer.getContext(), wait = () => gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
