@@ -200,14 +200,16 @@ async function build(container, shelf, layer, watch, rest, faded) {
       if (y % 8 === 0) await rest.often();
       for (let x = 0; x < w; x++, k += 4) {
         const c = f(x, y);
-        d.data[k] = c[0]; d.data[k + 1] = c[1]; d.data[k + 2] = c[2]; d.data[k + 3] = 255;
+        d.data[k] = c[0]; d.data[k + 1] = c[1]; d.data[k + 2] = c[2]; d.data[k + 3] = c[3] ?? 255;
       }
     }
     return sheet(d.width, d.height, (g) => g.putImageData(d, 0, 0));
   }
   const grain = tex(await pixels(512, 512, (x, y) => { const n = 255 * clamp(0.75 * Math.abs(noise(x / 5, y / 5) - 0.5) * 2 + 0.35 * noise(x / 2, y / 2)); return [n, n, n]; }), false);
   grain.wrapS = grain.wrapT = THREE.MirroredRepeatWrapping;
-  const mottled = await pixels(256, 384, (x, y) => { const n = 90 + 150 * fbm(x / 38, y / 38); return [n, n, n]; });
+  // "multiply" is not used in any of these: for each stroke of it the graphics card first copies the whole picture, and
+  // everything on the page waits. Colours that come out the same are laid over what is there instead.
+  const mottled = await pixels(256, 384, (x, y) => [0, 0, 0, 165 - 150 * fbm(x / 38, y / 38)]); // How much darker the leather is.
 
   await rest();
 
@@ -240,9 +242,8 @@ async function build(container, shelf, layer, watch, rest, faded) {
   // Leather with gilding: the same drawing makes the colour and the metal mask.
   function leather(w, h, tint, art) {
     const colour = sheet(w, h, (g) => {
+      g.fillStyle = tint; g.fillRect(0, 0, w, h);
       g.drawImage(mottled, 0, 0, w, h);
-      g.globalCompositeOperation = "multiply"; g.fillStyle = tint; g.fillRect(0, 0, w, h);
-      g.globalCompositeOperation = "source-over";
       const e = Math.min(w, h) * 0.12;
       for (const [x0, y0, x1, y1] of [[0, 0, e, 0], [w, 0, w - e, 0], [0, 0, 0, e], [0, h, 0, h - e]]) {
         const s = g.createLinearGradient(x0, y0, x1, y1);
@@ -312,25 +313,23 @@ async function build(container, shelf, layer, watch, rest, faded) {
     const broad = fbm((x * 0.8 + y * 0.6) / 95 + 9, (y * 0.8 - x * 0.6) / 95 + 90);
     const pulp = noise((x * 0.6 - y * 0.8) / 5.3 + 300, (y * 0.6 + x * 0.8) / 7.1 + 300), fine = noise((x * 0.92 + y * 0.39) / 1.3 + 700, (y * 0.92 - x * 0.39) / 1.3 + 700);
     const n = 1 - 0.13 * (1 - broad) - 0.04 * pulp - 0.05 * fine;
-    return [255 * n, 253 * n, 247 * n];
+    return [250 * n, 239.1 * n, 216 * n];
   });
   await rest();
   const blank = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
     const [w, h] = PAGE, kept = seed;
     g.scale(DENSE, DENSE);
-    g.fillStyle = "#faf1df"; g.fillRect(0, 0, w, h);
-    g.globalCompositeOperation = "multiply";
     g.drawImage(felt, 0, 0, w, h);
     for (let i = 0; i < 1100; i++) {
       const x = rnd() * w, y = rnd() * h, a = rnd() * 2 * PI, l = 4 + rnd() * rnd() * 30, bow = (rnd() - 0.5) * l;
-      g.strokeStyle = `rgba(110,74,34,${0.05 + 0.13 * rnd()})`; g.lineWidth = 0.6 + rnd() * 0.7;
+      g.strokeStyle = `rgba(76,38,0,${0.867 * (0.05 + 0.13 * rnd())})`; g.lineWidth = 0.6 + rnd() * 0.7;
       g.beginPath(); g.moveTo(x, y);
       g.quadraticCurveTo(x + (Math.cos(a) * l) / 2 - Math.sin(a) * bow, y + (Math.sin(a) * l) / 2 + Math.cos(a) * bow, x + Math.cos(a) * l, y + Math.sin(a) * l);
       g.stroke();
     }
     const shadow = (x0, y0, x1, y1, ...stops) => {
       const f = g.createLinearGradient(x0, y0, x1, y1);
-      for (const [at, a] of stops) f.addColorStop(at, `rgba(92,66,38,${a})`);
+      for (const [at, a] of stops) f.addColorStop(at, `rgba(55,27,0,${0.851 * a})`);
       g.fillStyle = f; g.fillRect(0, 0, w, h);
     };
     shadow(0, 0, w * 0.34, 0, [0, 0.62], [0.08, 0.4], [0.22, 0.2], [0.5, 0.07], [1, 0]);
