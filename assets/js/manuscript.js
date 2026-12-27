@@ -406,11 +406,13 @@ export function createManuscript(rollUpAsked) {
   const lull = async () => {
     do await rest(); while (asked || (!TOUCH && performance.now() - stirred < 500));
   };
-  // On the way down the ledge comes first. Someone who asks for the book does not wait for it.
+  // On the way down the ledge comes first. Someone who asks for the book does not wait for it, and nobody does for long:
+  // its files may hang.
   const ledgeFirst = async () => {
+    const since = performance.now();
     let done = false;
     loadLedge().then(() => { done = true; });
-    do await rest(); while (!done && !asked);
+    do await rest(); while (!done && !asked && performance.now() - since < 6000);
   };
   function loadLedge() {
     if (TOUCH && !ledge) bring(); // The roll takes three seconds to come down.
@@ -429,9 +431,8 @@ export function createManuscript(rollUpAsked) {
   function relay() {
     const now = performance.now();
     relaid = relaid.filter((time) => now - time < 60000);
-    if (relaid.push(now) > 3) return;
     ledge = null;
-    if (isOpen) loadLedge().then((made) => isOpen && made?.show());
+    if (relaid.push(now) <= 3 && isOpen) loadLedge().then((made) => isOpen && made?.show());
   }
 
   // There is one gramophone to press. It moves with the reader, so the music never breaks. Its line drawing is seen on

@@ -30,10 +30,27 @@ const STONE = { long: 1130, deep: 160, under: 50, front: 41.16, high: 251.16, en
 
 // A canvas that is to be given back has to be held on to, and nothing else of its ledge.
 const waiting = new Set();
+function wait(canvas, again) {
+  waiting.add(canvas);
+  canvas.addEventListener("webglcontextrestored", () => { waiting.delete(canvas); canvas.width = canvas.height = 1; again(); }, { once: true });
+}
 
 // busy() says when something else needs the screen to itself. again() is called when the graphics card, having dropped the
 // ledge, can make another: ask for a new one then.
-export async function createLedge(place, { cup, music, disc, button, rest, busy, again = () => {} }) {
+export async function createLedge(place, given) {
+  const hold = { end() {}, lose() { made = null; } };
+  let made = null;
+  try {
+    made = await make(place, given, hold);
+  } catch (error) {
+    hold.end();
+    throw error;
+  }
+  hold.end = null;
+  return { show: () => made?.show(), hide: () => made?.hide() };
+}
+
+async function make(place, { cup, music, disc, button, rest, busy, again = () => {} }, hold) {
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
@@ -46,17 +63,24 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
   renderer.setClearColor(0, 0);
   renderer.autoClear = false;
   // The graphics card may drop it at any time. The pictures then stay, or come back.
-  let lost = false, drop = () => {};
+  let lost = false, drop = () => {}, stop;
+  const dropped = new Promise((go, no) => { stop = () => no(new Error("the graphics card dropped it")); });
+  dropped.catch(() => {});
   const heard = new AbortController(), { signal } = heard; // What listens to the page goes with it.
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault(); // Or it is never given back.
+  const end = (hold.end = () => {
     lost = true;
+    stop();
     drop();
     heard.abort();
     renderer.dispose(); // Stop compileAsync waiting for programs that are gone.
-    waiting.add(canvas);
-    canvas.addEventListener("webglcontextrestored", () => { waiting.delete(canvas); canvas.width = canvas.height = 1; again(); }, { once: true });
-  }, { once: true });
+  });
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault(); // Or it is never given back.
+    end();
+    hold.lose();
+    wait(canvas, again);
+  }, { once: true, signal });
+  const pause = () => Promise.race([dropped, rest()]); // While it is made. Nothing is begun once the card has dropped it.
   const scene = new Scene(), camera = new PerspectiveCamera(FOV), all = new Group();
   const stone = new Group(), coffee = new Group(), gramophone = new Group(), records = new Group(), writing = new Group();
   scene.add(all);
@@ -84,7 +108,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
   const own = { wood: later("crate-wood.webp", true), sleeves: later("crate-sleeves.webp", true), crateShade: later("crate-shadow.webp", true) };
   let furnished = false, furnishing = null;
   const furnish = () => (furnishing ||= Promise.all(Object.values(own).map((map) => map.fetch())));
-  const [made] = await Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), !PHONE.matches && furnish().then(() => { furnished = true; })]);
+  const [made] = await Promise.race([dropped, Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), !PHONE.matches && furnish().then(() => { furnished = true; })])]);
   const got = { ...own, ...Object.fromEntries(made) };
 
   // The stone. Its length follows the page, and the drawing is cut to it, not stretched.
@@ -123,7 +147,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
   }
 
   // The cup: every piece has a drawing of its own.
-  await rest();
+  await pause();
   const WEARS = { inside: "in", coffee: "in", outside: "out", dish: "dish", shadow: "dish", bowl: "spoon" }, LINES = { outside: 0.085, dish: 0.085, bowl: 0.05 };
   for (const [name, part] of Object.entries(got.cup.parts)) {
     const mesh = part.children[0], flat = name === "shadow";
@@ -145,13 +169,13 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
   lean(["dish", "bowl"], 3, 0, 0.1);
   coffee.add(got.cup.whole);
 
-  await rest();
-  const pen = await createPen({ got, drawn, over, calm, rest, wake: () => wake() });
+  await pause();
+  const pen = await createPen({ got, drawn, over, calm, rest: pause, wake: () => wake() });
   writing.add(pen.group);
   writing.position.z = 4;
 
   // The gramophone, in centimetres. Its shadow was drawn for this turn of it.
-  await rest();
+  await pause();
   const { record, platter, sheen, arm, armShade, lift, crank } = got.gramophone.parts, nib = burin();
   for (const part of Object.values(got.gramophone.parts)) {
     const mesh = part.children.find((o) => o.isMesh);
@@ -160,7 +184,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
     mesh.material = drawn(map, { vertexColors: true, ...(transparent && over) });
     if (transparent) mesh.renderOrder = part === armShade ? 3 : 2;
     else nib.line(mesh);
-    await rest();
+    await pause();
   }
   got.gramophone.whole.rotation.y = 26 * RAD;
   const shade = new Mesh(new PlaneGeometry(460 / CM, 160 / CM), drawn(got.shade, over));
@@ -172,7 +196,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
   gramophone.scale.setScalar(CM);
 
   // The box of records, where there is room for it.
-  await rest();
+  await pause();
   const crate = createCrate(place, { got, drawn, over, ink, unit: CM, music: button.records, record, calm, signal, wake: () => wake() });
   crate.group.scale.setScalar(CM);
   crate.group.position.z = 8;
@@ -573,7 +597,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
     await ready(); // Or the first drawing would wait for it.
   }
   carve(STONE.long); // The shaders depend on what the stone is made of.
-  await rest();
+  await pause();
   if (!lost) {
     const sheets = Array.from(finer.values(), (one) => one.sheet);
     const compiled = Promise.all([renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
@@ -581,8 +605,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy,
     if (!lost) await Promise.all([load(got.labels), compiled.then(() => !lost && rehearse())]);
     if (!lost) await dip();
   }
-  await rest();
-  if (lost) throw new Error("the graphics card dropped it");
+  await pause();
 
   return {
     // The manuscript lies open.
