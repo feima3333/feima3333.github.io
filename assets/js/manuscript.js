@@ -1,8 +1,8 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { coffee } from "./coffee.js?v=86";
-import { SMALLER } from "./gramophone-sound.js?v=86";
+import { coffee } from "./coffee.js?v=88";
+import { SMALLER } from "./gramophone-sound.js?v=88";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -36,7 +36,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=86"><img src="assets/bookshelf/shelf.webp?v=86" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=88"><img src="assets/bookshelf/shelf.webp?v=88" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -70,8 +70,8 @@ function write(home) {
       </section>
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
-        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=86" draggable="false" alt="">
-        <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=86" draggable="false" alt="">
+        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=88" draggable="false" alt="">
+        <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=88" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
       </div>
       <section id="ms-publications">
@@ -313,10 +313,12 @@ export function createManuscript(rollUpAsked) {
     do await new Promise((go) => { if (asked) setTimeout(go); else if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else requestAnimationFrame(() => setTimeout(go)); }); // Right after a frame, the whole of the next one is left.
     while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]"));
   };
+  let renewed = null; // When new ones were begun after the first.
   function loadShelf() {
+    if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=86"))
-      .then((module) => module.createBookshelf(place, { rest, faded: () => faded }))
+      .then(() => import("../bookshelf/bookshelf.js?v=88"))
+      .then((module) => module.createBookshelf(place, { rest, faded: () => faded, again: renew }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
         return null;
@@ -344,13 +346,27 @@ export function createManuscript(rollUpAsked) {
     else note.hidden = false;
   }
   function draw() {
-    loadShelf().then((books) => {
-      if (!isOpen || place.classList.contains("is-drawn")) return;
+    const asking = loadShelf();
+    asking.then((books) => {
+      if (asking !== shelf || !isOpen || place.classList.contains("is-drawn")) return;
       const { top, bottom } = place.getBoundingClientRect(), seen = bottom > 0 && top < innerHeight;
       if (!books?.show(!!asked && seen)) return giveUp();
       ask(false);
       note.hidden = true;
     });
+  }
+  // The graphics card dropped the shelf and is back. Three new ones in a minute are enough; after that the picture stays
+  // until the manuscript is opened another time.
+  let owed = false;
+  function renew() {
+    const now = performance.now();
+    renewed = renewed.filter((time) => now - time < 60000);
+    owed = renewed.length >= 3;
+    if (owed) return;
+    shelf = null;
+    stays = false;
+    note.hidden = true;
+    if (isOpen) draw();
   }
   picture.addEventListener("click", (event) => {
     if (stays || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -381,7 +397,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadLedge() {
     ledge ||= lull()
-      .then(() => import("../ledge/ledge.js?v=86"))
+      .then(() => import("../ledge/ledge.js?v=88"))
       .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading }))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
@@ -414,7 +430,7 @@ export function createManuscript(rollUpAsked) {
       return reading() ? null : Object.assign(see, { mouth: SMALLER });
     };
     const attend = () => {
-      const src = `assets/ledge/still-gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}.webp?v=86`;
+      const src = `assets/ledge/still-gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}.webp?v=88`;
       if (still.getAttribute("src") !== src) still.src = src;
     };
     new MutationObserver(attend).observe(gramophone, { attributes: true, attributeFilter: ["data-state"] });
@@ -602,7 +618,7 @@ export function createManuscript(rollUpAsked) {
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=86", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=88", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
@@ -650,6 +666,7 @@ export function createManuscript(rollUpAsked) {
       sheet.hidden = false;
       light(true);
       carry(false);
+      if (owed) renew();
       isOpen = true;
       stays = false;
       note.hidden = true;
