@@ -120,16 +120,8 @@
 .g-crank {
   transition: transform 260ms ease-in-out;
 }
-.g-w {
-  opacity: 0;
-}
 @keyframes gramophone-turn {
   to { transform: rotate(360deg); }
-}
-@keyframes gramophone-wave {
-  0%, 100% { opacity: 0; }
-  35% { opacity: 0.6; }
-  70% { opacity: 0; }
 }
 @keyframes gramophone-breathe {
   50% { transform: scale(1.012); }
@@ -159,11 +151,6 @@
 [data-state="playing"] .g-horn {
   animation: gramophone-breathe 1.5s ease-in-out 600ms infinite;
 }
-[data-state="playing"] .g-w {
-  animation: gramophone-wave 3s ease-in-out 700ms infinite;
-}
-[data-state="playing"] .g-w:nth-child(2) { animation-delay: 1000ms; }
-[data-state="playing"] .g-w:nth-child(3) { animation-delay: 1300ms; }
 
 @media (hover: hover) {
   .gramophone:is([data-state="idle"], [data-state="paused"], [data-state="error"]):hover .g-crank {
