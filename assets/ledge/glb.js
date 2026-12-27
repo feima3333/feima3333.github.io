@@ -231,24 +231,37 @@ export function fine(renderer, samples = 4) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
     return good;
   }
+  function size(w, h) {
+    if (target.width !== 2 * w || target.height !== 2 * h) { target.setSize(2 * w, 2 * h); fresh = true; }
+  }
+  function check() {
+    if (fresh && !poor && !whole()) {
+      poor = true;
+      renderer.setRenderTarget(null);
+      target.dispose();
+    }
+    fresh = false;
+    return !poor;
+  }
   return {
     sheet,
+    // Both ahead of the first draw, which would wait for them: the buffers, and once the card has had time, the check.
+    reserve(w, h) {
+      if (poor) return;
+      size(w, h);
+      renderer.initRenderTarget(target);
+    },
+    check,
     // part: left, top, width and height, in pixels of the canvas, which has a size of [wide, high] before its sharpness.
     // False where it cannot: then it has to be drawn the plain way.
     draw(scene, camera, [left, top, w, h], [wide, high]) {
       if (poor) return false;
       const { view } = camera, sharp = renderer.getPixelRatio(), k = 1 / sharp, W = Math.round(wide * sharp), H = Math.round(high * sharp);
-      if (target.width !== 2 * w || target.height !== 2 * h) { target.setSize(2 * w, 2 * h); fresh = true; }
+      size(w, h);
       eye.copy(camera);
       eye.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX + (left / W) * wide, view.offsetY + (top / H) * high, (w / W) * wide, (h / H) * high);
       renderer.setRenderTarget(target);
-      if (fresh && !whole()) {
-        poor = true;
-        renderer.setRenderTarget(null);
-        target.dispose();
-        return false;
-      }
-      fresh = false;
+      if (!check()) return false;
       renderer.clear();
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);

@@ -165,7 +165,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
 
   // The gramophone is drawn finer than the rest. On a phone the lines are fine enough, and there is less to spare.
   const close = fine(renderer, devicePixelRatio > 2 ? 2 : 4);
+  close.box = [250, 380]; // What it has to hold, in the ledge's own measure.
   const finer = new Map([[gramophone, close]]);
+  const used = (one) => one && !(PHONE.matches && one === close);
+  const detail = (one, k) => one.box.map((side) => Math.ceil(side * k));
   // The light on the brass goes a little with the music, from the throat of the horn to the petals.
   const hum = { value: [0, 0, 0, 0] };
   const brass = got.gramophone.parts.horn.children[0].material;
@@ -276,7 +279,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
         renderer.render(scene, camera);
         got.gramophone.whole.visible = true;
         shade.visible = false;
-        const drawn = close.draw(scene, camera, [Math.floor(x * sharp - 112 * k), Math.floor(y * sharp - 330 * k), Math.ceil(250 * k), Math.ceil(380 * k)], [box.w, box.h]);
+        const drawn = close.draw(scene, camera, [Math.floor(x * sharp - 112 * k), Math.floor(y * sharp - 330 * k), ...detail(close, k)], [box.w, box.h]);
         if (!drawn) renderer.render(scene, camera);
         shade.visible = true;
       } else renderer.render(scene, camera);
@@ -427,9 +430,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   const maps = () => [...["stone", "wall", "ends", "in", "out", "dish", "spoon", "shade", "labels"].map((name) => got[name]), ...got.gramophone.maps, ...(furnished ? Object.values(own) : [])];
   let away = false, wanted = false, leaving = 0, coming = null, turn = 0;
   // True once they are all there; not if it has left again meanwhile.
-  async function load() {
+  async function load(already) {
     const mine = turn;
     for (const map of maps()) {
+      if (map === already) continue;
       await rest();
       if (lost || mine !== turn) return false;
       await hand(renderer, map, () => !lost && mine === turn, rest);
@@ -454,14 +458,24 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     sized = "";
     place.classList.remove("is-live"); // The pictures stand there again when it is opened.
   }
+  // Asking about a program or a framebuffer would also wait for earlier work from the bookshelf.
+  async function ready() {
+    const gl = renderer.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + 2000;
+    gl.flush();
+    if (!mark) return;
+    do await new Promise((go) => setTimeout(go, 1)); while (!lost && performance.now() < end && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
+    gl.deleteSync(mark);
+  }
   // Even a compiled program can keep the page waiting on its first draw. Try each on the unseen canvas.
   async function rehearse() {
-    const first = new Map();
+    const first = [], known = new Set();
     for (const part of all.children) {
       part.traverse((mesh) => {
         if (!mesh.isMesh) return;
-        const program = renderer.properties.get(mesh.material).currentProgram;
-        if (!first.has(program)) first.set(program, [mesh, finer.get(part)]);
+        // What is clear and has two faces has a program for each.
+        const programs = [...renderer.properties.get(mesh.material).programs.values()];
+        if (programs.some((one) => !known.has(one))) first.push([mesh, finer.get(part)]);
+        for (const one of programs) known.add(one);
       });
     }
     // Both faces, with the brass's colours and the burin's direction. A shader must actually colour a pixel.
@@ -472,24 +486,18 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     const gl = renderer.getContext();
     camera.position.z = 5;
     camera.setViewOffset(128, 128, 0, 0, 128, 128);
-    for (const [{ geometry, material }, aside] of first.values()) {
+    for (const [{ geometry, material }, aside] of first) {
       await rest();
       if (lost) break;
-      // The first question about a program would also wait for work from the bookshelf.
-      const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + 2000;
-      gl.flush();
-      if (mark) {
-        do await new Promise((go) => setTimeout(go, 1)); while (!lost && performance.now() < end && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
-        gl.deleteSync(mark);
-      }
+      await ready();
       if (lost) break;
       // The presence of normals selects a different program, even on the unlit brass.
       if (geometry.attributes.normal) square.setAttribute("normal", square.attributes.pen);
       else square.deleteAttribute("normal");
       const one = new Mesh(square, material), map = material.map;
-      if (!furnished && map && !map.image && !map.file) material.map = got.labels;
+      if (map) material.map = got.labels; // The others are still going over, or not needed on a phone.
       renderer.clear();
-      if (PHONE.matches || !aside || !aside.draw(one, camera, [0, 0, 128, 128], [128, 128])) renderer.render(one, camera);
+      if (!used(aside) || !aside.draw(one, camera, [0, 0, 128, 128], [128, 128])) renderer.render(one, camera);
       material.map = map;
       gl.flush();
     }
@@ -499,8 +507,9 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   await rest();
   if (!lost) {
     const sheets = Array.from(finer.values(), (one) => one.sheet);
-    await Promise.all([load(), renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
-    if (!lost) await rehearse();
+    const compiled = Promise.all([renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
+    await hand(renderer, got.labels, () => !lost);
+    if (!lost) await Promise.all([load(got.labels), compiled.then(() => !lost && rehearse())]);
   }
   await rest();
   if (lost) throw new Error("the graphics card dropped it");
@@ -512,13 +521,19 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       clearTimeout(leaving);
       if (away && !(await (coming ||= load()))) return;
       coming = null;
+      if (!sized) await ready(); // Sizing the canvas would wait for what the card still has to do.
       if (lost || !wanted || renderer.getContext().isContextLost()) return;
       const resize = !sized;
       if (!layout()) return;
       wide = innerWidth;
       if (resize) {
-        await nextFrame(); // The canvas has its size. Leave the first drawing a frame to itself.
-        if (lost || !wanted || shown || renderer.getContext().isContextLost()) return;
+        for (const one of finer.values()) if (used(one)) one.reserve(...detail(one, u / 100 * renderer.getPixelRatio()));
+        const gone = () => lost || !wanted || shown || renderer.getContext().isContextLost();
+        await ready();
+        if (gone()) return;
+        for (const one of finer.values()) if (used(one)) one.check();
+        await nextFrame(); // Leave the first drawing a frame to itself.
+        if (gone()) return;
         if (wide !== innerWidth || tall !== innerHeight) layout();
       }
       shown = true;
