@@ -225,8 +225,8 @@ function make(records) {
     if (Math.abs(swipe.speed) > 0.35 && performance.now() - swipe.at < 90 && Math.abs(lean) > 0.08 && lean * swipe.speed < 0) step(Math.sign(lean));
     lean = 0;
     live()?.wake();
-    // A finger does not look around first, so the record it stops at plays, as after a tap.
-    if (touch && type === "pointerup" && selected !== on) pick(selected);
+    // The record it stops at plays, as after a tap.
+    if (type === "pointerup" && selected !== on) pick(selected);
   }
   listen(window, "pointerup", release);
   listen(window, "pointercancel", release);
