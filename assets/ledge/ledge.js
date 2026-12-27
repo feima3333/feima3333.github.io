@@ -40,7 +40,11 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   renderer.autoClear = false;
   // The graphics card may drop it at any time. The pictures then stay, or come back.
   let lost = false, drop = () => {};
-  canvas.addEventListener("webglcontextlost", () => { lost = true; drop(); });
+  canvas.addEventListener("webglcontextlost", () => {
+    lost = true;
+    drop();
+    renderer.dispose(); // Stop compileAsync waiting for programs that are gone.
+  });
   const scene = new Scene(), camera = new PerspectiveCamera(FOV), all = new Group();
   const stone = new Group(), coffee = new Group(), gramophone = new Group(), records = new Group();
   scene.add(all);
@@ -161,6 +165,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
 
   // The gramophone is drawn finer than the rest. On a phone the lines are fine enough, and there is less to spare.
   const close = fine(renderer, devicePixelRatio > 2 ? 2 : 4);
+  const finer = new Map([[gramophone, close]]);
   // The light on the brass goes a little with the music, from the throat of the horn to the petals.
   const hum = { value: [0, 0, 0, 0] };
   const brass = got.gramophone.parts.horn.children[0].material;
@@ -441,9 +446,33 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     sized = "";
     place.classList.remove("is-live"); // The pictures stand there again when it is opened.
   }
-  await load();
+  // Even a compiled program can keep the page waiting on its first draw. Try each on the unseen canvas.
+  async function rehearse() {
+    const first = new Map();
+    for (const part of all.children) {
+      if (part === records && !furnished) continue;
+      part.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        const program = renderer.properties.get(mesh.material).currentProgram;
+        if (!first.has(program)) first.set(program, [mesh, finer.get(part)]);
+      });
+    }
+    camera.setViewOffset(1, 1, 0, 0, 1, 1);
+    for (const [{ geometry, material }, aside] of first.values()) {
+      await rest();
+      if (lost) return;
+      const one = new Mesh(geometry, material); // No children, and no change to the real drawing.
+      one.frustumCulled = false;
+      if (PHONE.matches || !aside || !aside.draw(one, camera, [0, 0, 1, 1], [1, 1])) renderer.render(one, camera);
+    }
+  }
   carve(STONE.long); // The shaders depend on what the stone is made of.
-  if (!lost) await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(close.sheet, camera)]);
+  await rest();
+  if (!lost) {
+    const sheets = Array.from(finer.values(), (one) => one.sheet);
+    await Promise.all([load(), renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
+    if (!lost) await rehearse();
+  }
   await rest();
   if (lost) throw new Error("the graphics card dropped it");
 
