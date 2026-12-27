@@ -21,6 +21,10 @@ export function prepare(records) {
 }
 let made = null;
 
+// TRIAL: three ways for them to stand. deep: a ring, seen from the front. row: a loose row that slides. two: two groups.
+let look = "deep";
+export function arrange(name) { look = name; made?.rearrange(); }
+
 function make(records) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let shown = 0, visits = 0; // the number of this opening, or 0 while they are away
@@ -65,35 +69,82 @@ function make(records) {
   let turned = 0; // when another one was last brought out
   let swipe = null; // where a finger went down, and whether it has moved on to another sleeve
   let size = { w: 0, h: 0, side: 0, strip: 0, wide: 0, left: 0 };
+  let pressed = false, lean = 0, near = -1; // a pointer is down; how far a drag is on its way to the next one; the one under the pointer
+  const count = records.length, SPLIT = records.findIndex((r) => r.front !== r.composer); // the first of the blues
 
   const live = () => (root.classList.contains("is-deep") ? scene : null); // the drawing, while it is what is seen
 
-  // The sleeve in hand has the room of a whole one, the others show an edge. The places never overlap,
-  // and the pointer stays over the sleeve it has just brought out.
+  const bound = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => bound(x) ** 2 * (3 - 2 * bound(x));
+  // How far a record is from the one in hand, the short way round the ring.
+  const away = (i) => ((i - selected + count * 1.5) % count) - count / 2;
+  // Where a sleeve stands. x: its left fold, from the middle of the box. z: how near it is. yaw: how it is turned.
+  // out: 1 in hand. seen: 0 is gone. dim: how much light it still has. For the ring, by its distance from the front.
+  function ring(d) {
+    const { side, w } = size, a = Math.abs(d), s = Math.sign(d), room = Math.min(1.06, w / 2 / side / 1.8);
+    const yaw = -s * 0.95 * Math.tanh(a * 0.95), z = 0.16 - 1.55 * (Math.hypot(a, 0.25) - 0.25);
+    const x = s * 3.2 * (1 - Math.exp(-a * 0.395)) * room, out = 1 - ease(a);
+    return { x: (x - 0.5 * Math.cos(yaw)) * side, z: (z + 0.5 * Math.sin(yaw)) * side, yaw, out, seen: 1 - ease((a - 1.7) / 1.85), dim: 1 - 0.3 * ease(a / 2.6) };
+  }
+  function place(i) {
+    if (look === "deep") return ring(away(i));
+    const { side, w } = size, out = i === selected ? 1 : 0, back = look === "two" && (i >= SPLIT) !== (selected >= SPLIT);
+    const x = edge(i), wide = side * Math.cos(ASIDE), z = back ? -side * 1.5 : out * side * 0.16, k = back ? FAR / (FAR - z) : 1, over = Math.max(-x, x + (out ? side : wide) - w) / (side * 0.42);
+    return { x: (x - w / 2) / k + side * 0.01, z, yaw: out ? 0 : ASIDE, out, seen: look === "row" ? 1 - ease(over) : 1, dim: back ? 0.82 : 1 };
+  }
+  // The part of the box a sleeve takes up, for the pointer.
+  function reach(i) {
+    if (look !== "deep") {
+      const x = edge(i), end = i === count - 1 || (look === "two" && i === SPLIT - 1), full = size.side * 0.49;
+      return [x, i === selected ? size.wide : end ? full : Math.min(full, edge(i + 1) - x)];
+    }
+    const p = place(i), k = FAR / (FAR - p.z), broad = size.side * Math.cos(p.yaw) * k;
+    return [size.w / 2 + p.x * k, broad];
+  }
+  const middle = (i) => { const [x, broad] = reach(i); return x + broad / 2; };
+
   function layout() {
     const w = root.clientWidth, h = root.clientHeight, stage = h - CAPTION;
-    const last = records.length - 1;
-    const side = Math.min(stage * 0.65, w * 0.38), wide = side * 1.02;
-    const strip = Math.min((w - 8 - wide) / Math.max(1, last), side * 0.42);
-    size = { w, h, side, strip, wide, left: (w - wide - strip * last) / 2 };
+    const last = count - 1;
+    const side = Math.min(stage * 0.65, w * 0.38);
+    let wide = side * 1.02, strip = Math.min((w - 8 - wide) / Math.max(1, last), side * 0.42), left = (w - wide - strip * last) / 2, steps = null, gap = 0;
+    if (look === "row") {
+      gap = side * 0.15; strip = side * 0.47;
+      const long = wide + 2 * gap + strip * last, most = Math.max(0, long - w + 4), from = selected * strip, margin = strip + 4;
+      // It slides only as far as it must for the one in hand to have a neighbour on either side.
+      left = bound(size.look === look ? size.left : -most / 2, -most, 0);
+      left = bound(bound(left, margin - from, w - margin - from - wide - 2 * gap), -most, 0) + (most ? 2 : (w - long) / 2);
+    }
+    if (look === "two") {
+      // The group of the one in hand is spread out in front, the other stands together behind.
+      const tight = side * 0.1, turned = side * 0.49, thin = turned * 0.87, first = selected < SPLIT, group = first ? SPLIT : count - SPLIT, rest = count - group, stack = tight * (rest - 1) + thin;
+      gap = side * 0.3;
+      strip = Math.min((w - 4 - stack - gap - wide - turned) / Math.max(1, group - 2), side * 0.5);
+      left = (w - stack - gap - wide - turned - strip * (group - 2)) / 2;
+      const front = first ? left : left + stack + gap, behind = first ? w - left - stack : left;
+      steps = records.map((_, i) => (i < SPLIT === first ? front + (i - (first ? 0 : SPLIT)) * strip + (i > selected ? wide - strip : 0) : behind + (i - (first ? SPLIT : 0)) * tight));
+    }
+    size = { w, h, side, strip, wide, left, steps, gap, look, stage };
     root.style.setProperty("--side", `${side}px`);
-    buttons.forEach((button, i) => {
-      button.style.left = `${edge(i)}px`;
-      button.style.width = `${i === selected ? wide : strip}px`;
-      button.style.height = `${stage}px`;
-    });
-    // As in pose(), below.
     plain.style.perspectiveOrigin = `50% ${stage / 2}px`;
-    stands.forEach((stand, i) => {
-      const out = i === selected;
-      stand.style.left = `${w / 2}px`;
-      stand.style.top = `${stage - 7 - 2 * side}px`;
-      stand.style.transform = `rotateX(${-TILT}rad) translate3d(${edge(i) - w / 2 + side * 0.01}px, 0, ${out ? side * 0.16 : 0}px) rotateY(${out ? 0 : ASIDE}rad) rotateX(${out ? TILT : 0}rad) scale3d(.5, .5, .5)`; // Twice the size and halved: a browser draws a turned box coarsely.
-      stand.classList.toggle("is-out", out);
+    records.forEach((_, i) => {
+      const p = place(i), [x, broad] = reach(i), d = Math.abs(look === "deep" ? away(i) : i - selected);
+      Object.assign(buttons[i].style, { left: `${x}px`, width: `${broad}px`, height: `${stage}px`, zIndex: 20 - Math.round(d), pointerEvents: p.seen > 0.12 ? "" : "none" });
+      // As in pose(), below. Twice the size and halved: a browser draws a turned box coarsely.
+      const stand = stands[i];
+      Object.assign(stand.style, {
+        left: `${w / 2}px`, top: `${stage - 7 - 2 * side}px`, zIndex: 20 - Math.round(d), opacity: p.seen > 0.98 ? "" : p.seen,
+        transform: `rotateX(${-TILT}rad) translate3d(${p.x}px, 0, ${p.z}px) rotateY(${p.yaw}rad) rotateX(${p.out * TILT}rad) scale3d(.5, .5, .5)`,
+      });
+      stand.style.setProperty("--shade", p.out ? 0 : 1 - 0.7 * p.dim);
+      stand.classList.toggle("is-out", !!p.out);
       stand.classList.toggle("is-empty", i === on || air.has(i));
     });
   }
-  const edge = (i) => size.left + i * size.strip + (i > selected ? size.wide - size.strip : 0);
+  // The left side of a sleeve in a row, from the left of the box.
+  function edge(i) {
+    if (look === "row") return size.left + i * size.strip + (i > selected ? size.wide + 2 * size.gap - size.strip : i === selected ? size.gap : 0);
+    return size.steps?.[i] ?? 0;
+  }
 
   function show() {
     const { title, composer, by } = records[selected];
@@ -148,7 +199,7 @@ function make(records) {
     air.forEach((one, i) => {
       const k = Math.max(0, Math.min(1, (now - one.start) / one.time)), out = i === selected;
       one.way = one.from + (one.goal - one.from) * k ** 3 * (10 - 15 * k + 6 * k * k);
-      const x = box.left + edge(i) + (out ? size.wide : size.strip) / 2, y = box.top + stage - 7 - side / 2;
+      const x = box.left + middle(i), y = box.top + stage - 7 - side / 2;
       const seat = y - side * (out ? 0.53 : 0.38), top = y - side * 1.06, high = side * 0.42, higher = one.lane * side * 0.55;
       const at = table ? [table.left + table.width / 2, table.top + table.height / 2] : [x, top];
       const above = at[1] - (table ? Math.max(high * 0.8, table.width * 0.5) + higher : 0);
@@ -190,20 +241,33 @@ function make(records) {
     landed();
     live()?.wake(); // The words are set once more.
   }
-  const step = (by) => select(Math.max(0, Math.min(records.length - 1, selected + by)));
+  const step = (by) => select(look === "deep" ? (selected + by + count * 9) % count : bound(selected + by, 0, count - 1));
   buttons.forEach((button, i) => {
-    button.addEventListener("focus", () => { if (!touch) select(i); }); // A screen reader moves the focus by itself.
+    button.addEventListener("focus", () => { if (!touch && !pressed) select(i); }); // A screen reader moves the focus by itself.
     button.addEventListener("click", (event) => {
-      if (touch && swipe?.moved && event.detail) return; // The end of a swipe, which has chosen already.
+      if (swipe?.moved && event.detail) return; // The end of a swipe, which has chosen already.
       pick(i);
     });
   });
   listen(root, "pointerdown", (event) => {
     touch = event.pointerType === "touch";
-    swipe = { x: event.clientX, moved: false };
+    pressed = true;
+    swipe = { x: event.clientX, from: selected, moved: false, at: performance.now(), last: event.clientX, speed: 0 };
   }, { capture: true });
+  const release = (event) => {
+    if (!pressed) return;
+    pressed = false;
+    if (look === "deep" && swipe?.moved) {
+      // A flick goes on to the next one.
+      if (Math.abs(swipe.speed) > 0.35 && performance.now() - swipe.at < 90 && Math.abs(lean) > 0.08 && Math.sign(lean) === -Math.sign(swipe.speed)) step(Math.sign(lean));
+      lean = 0;
+      live()?.wake();
+    }
+  };
   // A finger has no hover to look around with, so the record it stops at plays, as after a tap.
-  listen(root, "pointerup", () => { if (touch && swipe?.moved && selected !== on) pick(selected); });
+  listen(root, "pointercancel", release);
+  listen(window, "pointerup", (event) => { if (!root.contains(event.target)) release(event); });
+  listen(root, "pointerup", (event) => { release(event); if (touch && swipe?.moved && selected !== on) pick(selected); });
   listen(window, "keydown", (event) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key], node = document.activeElement;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || node?.matches("input, textarea, select")) return;
@@ -217,6 +281,20 @@ function make(records) {
   });
   listen(root, "pointermove", (event) => {
     root.classList.remove("by-key");
+    if (look === "deep") {
+      if (!pressed || !swipe) return hover(event.pointerType === "mouse" ? event.clientX : null, event.clientY);
+      // They follow the hand.
+      const now = performance.now(), gone = event.clientX - swipe.x;
+      if (!swipe.moved && Math.abs(gone) < 8) return;
+      if (!swipe.moved) { swipe.x += Math.sign(gone) * 8; swipe.moved = true; root.setPointerCapture?.(event.pointerId); hover(null); }
+      swipe.speed = swipe.speed * 0.5 + 0.5 * (event.clientX - swipe.last) / Math.max(1, now - swipe.at);
+      swipe.last = event.clientX; swipe.at = now;
+      const way = -(event.clientX - swipe.x) / (size.side * 0.72), whole = Math.round(way);
+      lean = way - whole;
+      select((((swipe.from + whole) % count) + count) % count);
+      live()?.wake();
+      return;
+    }
     if (event.pointerType === "touch") {
       if (!swipe) return; // It came down before they were here.
       const gone = event.clientX - swipe.x;
@@ -226,12 +304,46 @@ function make(records) {
       return;
     }
     const box = root.getBoundingClientRect(), x = event.clientX - box.left;
-    if (event.clientY > box.bottom - CAPTION || x < size.left) return;
+    if (event.clientY > box.bottom - CAPTION || x < 0 || x > box.width) return;
     let i = buttons.length - 1;
-    while (i > 0 && x < edge(i)) i--;
-    if (x > edge(i) + (i === selected ? size.wide : size.strip)) return;
+    while (i > 0 && x < edge(i) - (i === selected ? size.look === "row" ? size.gap : 0 : 0)) i--; // The gaps belong to the one in hand.
+    const [from, broad] = reach(i);
+    if (x > from + broad + (look === "row" ? size.gap : 0)) return;
     select(i);
   });
+  // In the ring the pointer moves nothing but the disc it points at, which rises a little: a click brings it to the front.
+  function hover(x, y) {
+    const box = root.getBoundingClientRect();
+    let i = -1;
+    if (x !== null && y < box.bottom - CAPTION) {
+      i = [...records.keys()].filter((k) => { const [from, broad] = reach(k), at = x - box.left - from; return at >= 0 && at <= broad && place(k).seen > 0.12; }).sort((a, b) => Math.abs(away(a)) - Math.abs(away(b)))[0] ?? -1;
+      if (i === selected) i = -1;
+    }
+    if (i === near) return;
+    near = i;
+    live()?.wake();
+  }
+  listen(root, "pointerleave", () => hover(null));
+  // A wheel or two fingers moving sideways.
+  let rolled = 0;
+  listen(root, "wheel", (event) => {
+    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    rolled += event.deltaX;
+    if (Math.abs(rolled) < 50) return;
+    step(Math.sign(rolled));
+    rolled = 0;
+  }, { passive: false });
+  for (const by of [-1, 1]) {
+    const arrow = document.createElement("button");
+    arrow.type = "button";
+    arrow.className = `sleeves__step ${by < 0 ? "is-before" : "is-after"}`;
+    arrow.tabIndex = -1;
+    arrow.setAttribute("aria-hidden", "true"); // The arrow keys do the same.
+    arrow.innerHTML = `<svg viewBox="0 0 12 20"><path d="${by < 0 ? "M9 3L3 10l6 7" : "M3 3l6 7-6 7"}"/></svg>`;
+    arrow.addEventListener("click", () => { step(by); if (touch) pick(selected); });
+    root.append(arrow);
+  }
   new ResizeObserver(() => { if (shown) { layout(); live()?.wake(); } }).observe(root);
 
   // The drawing is made in pieces, so that nothing on the page waits long for it. A machine that needs more than
@@ -277,7 +389,7 @@ function make(records) {
     const visit = (shown = ++visits);
     ({ target, choose, landed } = more);
     selected = Math.max(0, current); on = current; turns++;
-    touch = busy = false; swipe = null;
+    touch = busy = pressed = false; swipe = null; lean = 0; near = -1;
     root.classList.remove("by-key", "is-drawn");
     div.append(root);
     dress();
@@ -353,7 +465,16 @@ function make(records) {
     return svg;
   }
 
-  return { open, ready };
+  function rearrange() {
+    root.dataset.look = look;
+    lean = 0; near = -1;
+    if (!shown) return;
+    layout();
+    scene?.reset();
+    live()?.wake();
+  }
+  root.dataset.look = look;
+  return { open, ready, rearrange };
 
   // ── the drawing: one canvas over the screen, so that a record can leave the box ──
   async function build({ WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, RoomEnvironment, DirectionalLight, ShadowMaterial, PlaneGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Shape,
@@ -384,7 +505,7 @@ function make(records) {
     lamp.castShadow = true;
     lamp.shadow.mapSize.set(1024, 1024);
     lamp.shadow.radius = 5; lamp.shadow.bias = -0.0008; lamp.shadow.normalBias = 0.4;
-    Object.assign(lamp.shadow.camera, { left: -220, right: 220, top: 190, bottom: -190, near: 50, far: 1100 });
+    Object.assign(lamp.shadow.camera, { left: -250, right: 250, top: 270, bottom: -190, near: 50, far: 1300 });
     world.add(lamp);
 
     // Everything is built for a sleeve of side 1 and scaled.
@@ -438,7 +559,7 @@ function make(records) {
     floor.receiveShadow = true;
     rack.add(floor);
 
-    const things = [];
+    const things = [], rim2 = [];
     for (const [i, record] of records.entries()) {
       const sleeve = new Group(), disc = new Group(), paper = new MeshStandardMaterial({ color: PAPERS[i % PAPERS.length], roughness: 0.95 });
       paper.color.multiply({ r: 0.74, g: 0.68, b: 0.6 }); // The fold has browned with the edges.
@@ -452,7 +573,16 @@ function make(records) {
       const mark = label(i);
       add(disc, labelGeo, new MeshStandardMaterial({ map: mark, roughness: 0.8 }), 0, 0, 0.0055);
       rack.add(sleeve); world.add(disc);
-      things.push({ sleeve, disc, ink, black, x: null, out: 0, up: 0, way: 0, lane: 0, speed: {}, flight: null });
+      // All of them can fade. Far ones are drawn first, and of each its front first, so that no sleeve is seen through itself.
+      const inks = [];
+      let order = 0;
+      for (const part of [...sleeve.children, ...disc.children]) {
+        part.material = [part.material].flat().map((m) => (m === rim ? (rim2[i] ||= rim.clone()) : m));
+        for (const m of part.material) if (!inks.some((one) => one.m === m)) { Object.assign(m, { transparent: true, forceSinglePass: true }); inks.push({ m, colour: m.color.clone() }); }
+        if (part.material.length === 1) part.material = part.material[0];
+        part.userData.order = part === ink ? 9 : order++;
+      }
+      things.push({ sleeve, disc, ink, black, inks, x: null, out: 0, up: 0, way: 0, lane: 0, speed: {}, flight: null });
       await breath();
     }
     // The pictures go to the graphics card one by one, then the shaders are made, and one small drawing finishes the rest.
@@ -494,27 +624,46 @@ function make(records) {
     const home = new Vector3(), at = new Vector3(), facing = new Quaternion(), tilt = turn(TILT, 0, 0), aside = turn(0, ASIDE, 0), straight = tilt.clone().invert();
     // A spring without a swing: it sets off gently, comes to rest gently, and can be sent elsewhere at any moment.
     const PULL = 15;
-    function spring(thing, key, goal, dt, near) {
-      const gap = thing[key] - goal, speed = thing.speed[key], k = Math.exp(-PULL * dt), push = (speed + PULL * gap) * dt;
+    function spring(thing, key, goal, dt, near, pull = PULL) {
+      const gap = thing[key] - goal, speed = thing.speed[key] || 0, k = Math.exp(-pull * dt), push = (speed + pull * gap) * dt;
       thing[key] = goal + (gap + push) * k;
-      thing.speed[key] = (speed - PULL * push) * k;
+      thing.speed[key] = (speed - pull * push) * k;
       if (Math.abs(thing[key] - goal) > near || Math.abs(thing.speed[key]) > near * 8) return true;
       thing[key] = goal; thing.speed[key] = 0;
       return false;
     }
     // The one in hand comes forward and turns to face the reader. Says whether it still moves.
+    const KEYS = ["x", "z", "yaw", "out", "seen", "dim"];
     function pose(thing, i, dt) {
-      const { side } = size, x = edge(i) - size.w / 2, chosen = i === selected ? 1 : 0;
-      const enter = 1 - (1 - smooth((performance.now() - born - i * 22) / 260)) ** 2;
-      thing.x ??= x;
-      const slides = spring(thing, "x", x, dt, 0.1), turns = spring(thing, "out", chosen, dt, 0.002);
+      const { side } = size, enter = 1 - (1 - smooth((performance.now() - born - i * 22) / 260)) ** 2;
+      let moves = enter < 1, p;
+      if (look === "deep") {
+        const goal = away(i) - lean;
+        thing.d ??= goal;
+        if (Math.abs(goal - thing.d) > count / 2) thing.d += Math.sign(goal - thing.d) * count; // Round the back, where none is seen.
+        if (spring(thing, "d", goal, dt, 0.001, pressed ? 34 : 11)) moves = true;
+        p = ring(thing.d);
+      } else {
+        const goal = place(i);
+        if (thing.x === null) Object.assign(thing, goal);
+        for (const key of KEYS) if (spring(thing, key, goal[key], dt, key === "x" || key === "z" ? 0.1 : 0.002)) moves = true;
+        p = thing;
+      }
+      if (spring(thing, "lift", i === near ? 0.13 : 0, dt, 0.002)) moves = true;
+      thing.out = p.out; thing.seen = p.seen;
       thing.sleeve.scale.setScalar(side);
-      thing.sleeve.position.set(thing.x + side * 0.01, (enter - 1) * side * 0.22, thing.out * side * 0.16);
-      thing.sleeve.quaternion.slerpQuaternions(aside, straight, thing.out);
+      thing.sleeve.position.set(p.x, (enter - 1) * side * 0.22, p.z);
+      thing.sleeve.quaternion.setFromEuler(new Euler(0, p.yaw, 0)).multiply(facing.identity().slerp(straight, p.out));
+      thing.sleeve.visible = p.seen > 0.01;
       // Seen square on, the lamp would turn the whole record grey.
-      thing.black.specularIntensity = mix(1, 0.12, thing.out); thing.black.clearcoat = mix(0.25, 0.03, thing.out); thing.black.metalness = mix(0.15, 0, thing.out);
-      thing.up = mix(0.38, 0.53, thing.out);
-      return slides || turns || enter < 1;
+      const plainly = Math.max(p.out, look === "deep" ? 0.35 : 0);
+      thing.black.specularIntensity = mix(1, 0.12, plainly); thing.black.clearcoat = mix(0.25, 0.03, plainly); thing.black.metalness = mix(0.15, 0, plainly);
+      const flying = smooth(thing.way * 4), rank = -Math.round(10 * Math.abs(look === "deep" ? thing.d : i - selected)) * 10;
+      for (const { m, colour } of thing.inks) m.color.copy(colour).multiplyScalar(p.dim);
+      thing.sleeve.traverse((o) => { o.renderOrder = rank + (o.userData.order || 0); o.castShadow = p.seen > 0.5 && o !== thing.ink; for (const m of [o.material].flat()) if (m) m.opacity = p.seen; });
+      thing.disc.traverse((o) => { o.renderOrder = flying ? 1000 + (o.userData.order || 0) : rank + (o.userData.order || 0); o.castShadow = Math.max(p.seen, flying) > 0.5; for (const m of [o.material].flat()) if (m) m.opacity = mix(p.seen, 1, flying); });
+      thing.up = mix(0.38, 0.53, thing.out) + thing.lift;
+      return moves;
     }
     // Where a disc is while it stands in its place.
     function seat(thing, up) {
@@ -574,7 +723,7 @@ function make(records) {
       born ||= now;
       let moving = false, shade = fresh;
       rack.quaternion.copy(tilt);
-      floor.scale.set(size.w, 1, size.side * 1.2);
+      floor.scale.set(size.w * 1.12, 1, size.side * 7); floor.position.z = -size.side * 2.6; floor.renderOrder = -900;
       rack.position.set(0, -(size.h - CAPTION) / 2 + 7, 0);
       const arrived = [];
       things.forEach((thing, i) => {
@@ -586,12 +735,12 @@ function make(records) {
           if (flight.t >= flight.time) { thing.flight = null; thing.way = flight.to; thing.speed.way = 0; arrived.push(flight); }
         }
         else thing.way = i === on ? 1 : 0;
-        disc.visible = i !== on || !!flight;
+        disc.visible = (i !== on || !!flight) && (thing.seen > 0.01 || thing.way > 0);
         if (thing.way > 0) return carry(thing, table, cx, cy);
         seat(thing, thing.up);
         disc.position.copy(home); disc.quaternion.copy(facing); disc.scale.setScalar(size.side);
       });
-      letter(!moving && !busy, cx, cy);
+      letter(!moving && !busy && !lean, cx, cy);
       if (shade || shaded) renderer.shadowMap.needsUpdate = true;
       shaded = shade;
       renderer.render(world, camera);
@@ -650,7 +799,7 @@ function make(records) {
     function open(settled) {
       clearTimeout(leaving);
       born = settled ? -1e4 : 0; sheetOf = -1; fresh = true;
-      things.forEach((thing, i) => Object.assign(thing, { x: null, out: settled && i === selected ? 1 : 0, way: 0, speed: { x: 0, out: 0, way: 0 }, flight: null }));
+      things.forEach((thing, i) => Object.assign(thing, { x: null, d: null, lift: 0, way: 0, speed: { way: 0 }, flight: null }));
       document.body.append(canvas, type);
       wake();
     }
@@ -662,7 +811,8 @@ function make(records) {
       type.remove();
       leaving = setTimeout(() => { canvas.remove(); width = height = 0; renderer.setPixelRatio(1); renderer.setSize(2, 2); }, 180);
     }
-    return { wake, fly, open, shut };
+    const reset = () => things.forEach((thing) => Object.assign(thing, { x: null, d: null, speed: { way: thing.speed.way || 0 } }));
+    return { wake, fly, open, shut, reset };
   }
 }
 
