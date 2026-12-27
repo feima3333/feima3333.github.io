@@ -459,21 +459,42 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   async function rehearse() {
     const first = new Map();
     for (const part of all.children) {
-      if (part === records && !furnished) continue;
       part.traverse((mesh) => {
         if (!mesh.isMesh) return;
         const program = renderer.properties.get(mesh.material).currentProgram;
         if (!first.has(program)) first.set(program, [mesh, finer.get(part)]);
       });
     }
-    camera.setViewOffset(1, 1, 0, 0, 1, 1);
+    // Both faces, with the brass's colours and the burin's direction. A shader must actually colour a pixel.
+    const square = shape({
+      position: [[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3], uv: [[0, 0, 1, 0, 1, 1, 0, 1], 2],
+      color: [new Float32Array(16).fill(1), 4], pen: [[1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], 3],
+    }, [0, 1, 2, 2, 3, 0, 2, 1, 0, 0, 3, 2]);
+    const gl = renderer.getContext();
+    camera.position.z = 5;
+    camera.setViewOffset(128, 128, 0, 0, 128, 128);
     for (const [{ geometry, material }, aside] of first.values()) {
       await rest();
-      if (lost) return;
-      const one = new Mesh(geometry, material); // No children, and no change to the real drawing.
-      one.frustumCulled = false;
-      if (PHONE.matches || !aside || !aside.draw(one, camera, [0, 0, 1, 1], [1, 1])) renderer.render(one, camera);
+      if (lost) break;
+      // The first question about a program would also wait for work from the bookshelf.
+      const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + 2000;
+      gl.flush();
+      if (mark) {
+        do await new Promise((go) => setTimeout(go, 1)); while (!lost && performance.now() < end && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
+        gl.deleteSync(mark);
+      }
+      if (lost) break;
+      // The presence of normals selects a different program, even on the unlit brass.
+      if (geometry.attributes.normal) square.setAttribute("normal", square.attributes.pen);
+      else square.deleteAttribute("normal");
+      const one = new Mesh(square, material), map = material.map;
+      if (!furnished && map && !map.image && !map.file) material.map = got.labels;
+      renderer.clear();
+      if (PHONE.matches || !aside || !aside.draw(one, camera, [0, 0, 128, 128], [128, 128])) renderer.render(one, camera);
+      material.map = map;
+      gl.flush();
     }
+    square.dispose();
   }
   carve(STONE.long); // The shaders depend on what the stone is made of.
   await rest();
