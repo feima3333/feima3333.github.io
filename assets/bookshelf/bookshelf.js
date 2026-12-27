@@ -872,16 +872,18 @@ async function build(container, shelf, layer, still, rest, faded) {
       at(b, 0.85); wait();
       const time = () => { const from = performance.now(); draw(false); wait(); return performance.now() - from; };
       let took = time();
+      if (took > (LEAN ? 10 : 14) && (LEAN || !thrifty)) {
+        // A card waking up can stay slow for several consecutive draws, and the records may be making theirs just then.
+        const first = took;
+        at(b, 0);
+        await new Promise((go) => setTimeout(go, 250));
+        await idle(); if (stop()) return;
+        at(b, 0.85); wait();
+        took = time();
+        if (LEAN) took = Math.min(took, first);
+        else if (took > 14) took = Math.min(took, time());
+      }
       if (!LEAN && !thrifty) {
-        if (took > 14) {
-          // A card waking up can stay slow for several consecutive draws.
-          at(b, 0);
-          await new Promise((go) => setTimeout(go, 250));
-          await idle(); if (stop()) return;
-          at(b, 0.85); wait();
-          took = time();
-          if (took > 14) took = Math.min(took, time());
-        }
         if (took > 14) { thrifty = true; floor = 0.5; draw(false); wait(); took = time(); }
       }
       if (thrifty) allowed = clamp(Math.sqrt(10 / took), floor, 1);
