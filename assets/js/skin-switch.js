@@ -182,6 +182,10 @@
     if (entryIsOurs()) {
       stepping = true; // A double click must not step back twice.
       window.history.back();
+      // In a frame, stepping back may do nothing and say nothing. It is rolled up all the same.
+      window.setTimeout(function () {
+        if (stepping && state === "open") close(false);
+      }, 500);
     } else close(false);
   }
 
