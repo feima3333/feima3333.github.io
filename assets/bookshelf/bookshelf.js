@@ -828,7 +828,7 @@ async function build(container, shelf, layer, still, rest) {
   }
 
   // Gets a book ready while nothing moves, a piece at a time, so that it opens without a pause.
-  let warming = null;
+  let warming = null, primed = false;
   const idle = () => new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 400 }); else requestAnimationFrame(() => setTimeout(go)); }); // Without idle moments, right after a frame: the whole of the next one is left.
   async function warm(b) {
     if (warming === b || b.ready) return;
@@ -857,6 +857,14 @@ async function build(container, shelf, layer, still, rest) {
       draw(false); wait();
       allowed = clamp(Math.sqrt(10 / (performance.now() - from)), COARSE, 1);
       at(b, 0);
+    }
+    if (!primed) { // What lies over the page, as well.
+      await idle(); if (stop()) return;
+      layer.classList.add("is-primed");
+      await new Promise((go) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); setTimeout(go, 500); }); // No frames come in a tab out of sight.
+      layer.classList.remove("is-primed");
+      primed = !document.hidden;
+      if (stop()) return;
     }
     b.ready = true;
     wake(); // Once that is over, the strokes.
