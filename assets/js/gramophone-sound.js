@@ -4,8 +4,6 @@
 // Whoever draws the gramophone says how it is seen: button.sight() gives a function that finds the place of a point of the
 // model, [x, y, z] in centimetres, from the upper left corner of the button; or null while nothing should be drawn.
 const MOUTH = { at: [16.14, 68.76, 11.03], out: [0.3229, 0.439, 0.8385], wide: 29.53 }; // Its middle, which way it faces, and its radius. Measured on the horn of the model.
-// The coloured one on the ledge still has a smaller horn, and says so: button.sight().mouth. This goes when it gets the same.
-export const SMALLER = { at: [12.38, 64.8, 7.85], out: [0.388, 0.31, 0.868], wide: 23.1 };
 
 // In radii of the mouth: how far they go in a second, from one to the next, and how far in all. And how deep they are.
 const PACE = 0.286, APART = 0.464, REACH = 1.45, DEEP = 1.105;
@@ -42,7 +40,7 @@ export function sound(button) {
   // ── The paper ── For every point of it that they reach: which part of the way it is on, and how much it turns to the light.
   let box = null, seen = null, image = null, points = null, parts = null, turns = null, count = 0;
   function look(see) {
-    const { at, out: ahead, wide: r } = see.mouth || MOUTH, out = unit(ahead), side = unit(cross([0, 1, 0], out)), up = cross(out, side);
+    const { at, out: ahead, wide: r } = MOUTH, out = unit(ahead), side = unit(cross([0, 1, 0], out)), up = cross(out, side);
     const m = see(at), from = (way) => { const [x, y] = see(at.map((p, i) => p + way[i] * r)); return [x - m[0], y - m[1]]; };
     return [m, from(side), from(up), from(out)].flat();
   }
@@ -56,7 +54,7 @@ export function sound(button) {
     }
     const high = hypot(seen[4], seen[5]), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), pad = high * 0.12;
     const sharp = min(devicePixelRatio || 1, 2, FINE / high), left = floor(min(...xs) - pad), top = floor(min(...ys) - pad);
-    const w = ceil((min(max(...xs) + pad, room) - left) * sharp), h = ceil((min(max(...ys) + pad, seen[1] + high * 1.35) - top) * sharp);
+    const w = floor((min(max(...xs) + pad, room) - left) * sharp), h = ceil((min(max(...ys) + pad, seen[1] + high * 1.35) - top) * sharp);
     box = { left, top, sharp, from: own.left, at: seen, pad: pad * 0.8 };
     canvas.width = w;
     canvas.height = h;
@@ -77,7 +75,7 @@ export function sound(button) {
     }
     image.data.fill(0);
     count = 0;
-    const deep = 3.4 * DEEP * min(1, high / 43) * sharp, lightX = 0.62 * deep, lightY = 0.78 * deep, // Lower where the horn is small.
+    const deep = 3.4 * DEEP * max(min(1, high / 43), high / 58) * sharp, lightX = 0.62 * deep, lightY = 0.78 * deep, // As steep at any size.
       aimX = cos(FACING), aimY = -sin(FACING);
     for (let j = 0; j < h - 1; j++) for (let k = 0, y = top + (j + 0.5) / sharp - my, low = clear((1.35 - y / high) / 0.75); k < w - 1; k++) {
       const i = j * w + k, far = way[i];
@@ -121,7 +119,7 @@ export function sound(button) {
   async function listen() {
     measured = {};
     try {
-      const all = await (await fetch("assets/audio/loudness.json?v=86")).json();
+      const all = await (await fetch("assets/audio/loudness.json?v=89")).json();
       for (const [name, text] of Object.entries(all)) measured[name] = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     } catch { /* They are all as deep, then. */ }
   }

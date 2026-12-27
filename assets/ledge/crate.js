@@ -1,12 +1,12 @@
 // The box of records beside the gramophone. A click lifts one out in its sleeve; the arrows, a swipe or the wheel leaf
 // through them; a click on the one that is out puts it on the gramophone. ledge.js draws it and says when.
 import { DoubleSide, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../bookshelf/three.js?v=2";
-import { LABELS } from "../sleeves/sleeves.js?v=86";
-import { outline, shape } from "./glb.js?v=86";
+import { LABELS } from "../sleeves/sleeves.js?v=89";
+import { outline, shape } from "./glb.js?v=89";
 
 const RAD = Math.PI / 180;
 // Centimetres: the box, a sleeve, the disc and its label, and the first and the last place in the box.
-const BOX = { wide: 26, high: 11.5, deep: 15.5, thick: 0.9, turn: 14 }, SIDE = 21.5, DISC = 13.97, LABEL = 5.45, FIRST = 5.2, LAST = -5.2;
+const BOX = { wide: 26, high: 11.5, deep: 15.5, thick: 0.9 }, SIDE = 21.5, DISC = 13.97, LABEL = 5.45, FIRST = 5.2, LAST = -5.2;
 const OUT = { grown: 1.9, x: -2.5, y: 16, z: 15 }; // The one that is lifted out: how much larger it looks, and where its lower edge is.
 const HOME = { from: 0.86, time: 750 }; // The empty sleeve goes back into the box as its record comes down: from this part of its way on, in milliseconds.
 const CLIMB = 0.3; // The part of a record's way in which it leaves its sleeve.
@@ -40,7 +40,6 @@ function board([x0, x1], [y0, y1], [z0, z1], looks, wide, high) {
 export function createCrate(place, { got, drawn, over, ink, unit, music, record, calm, wake }) {
   const { list, current } = music, last = list.length - 1;
   const group = new Group(), box = new Group(), slides = new Group(), flies = new Group();
-  box.rotation.y = BOX.turn * RAD;
   group.add(box);
 
   // ── The box ── four boards and a floor, dovetailed
