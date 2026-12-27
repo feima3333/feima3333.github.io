@@ -324,7 +324,7 @@ export function createManuscript(rollUpAsked) {
       .then(() => import("../bookshelf/bookshelf.js?v=98"))
       .then(async (module) => {
         await rest(); // It may have been clicked open by now. A new canvas waits for all that the graphics card still has to do.
-        return module.createBookshelf(place, { rest, faded: () => faded, again: renew });
+        return module.createBookshelf(place, { rest, faded: () => faded, asked: () => !!asked, again: renew });
       })
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
