@@ -205,8 +205,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     const sharp = Math.min(devicePixelRatio || 1, 3), size = [box.w, box.h, sharp].join();
     if (size !== sized) {
       sized = size;
-      renderer.setPixelRatio(sharp);
-      renderer.setSize(box.w, box.h, false);
+      renderer.setDrawingBufferSize(box.w, box.h, sharp);
     }
     far = tall / 2 / Math.tan((FOV / 2) * RAD);
     camera.near = far / 4;
@@ -514,11 +513,17 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       if (away && !(await (coming ||= load()))) return;
       coming = null;
       if (lost || !wanted || renderer.getContext().isContextLost()) return;
+      const resize = !sized;
+      if (!layout()) return;
+      wide = innerWidth;
+      if (resize) {
+        await nextFrame(); // The canvas has its size. Leave the first drawing a frame to itself.
+        if (lost || !wanted || shown || renderer.getContext().isContextLost()) return;
+        if (wide !== innerWidth || tall !== innerHeight) layout();
+      }
       shown = true;
       if (!canvas.isConnected) place.prepend(canvas);
       if (!crate.root.isConnected) place.append(crate.root);
-      layout();
-      wide = innerWidth;
       heed(true);
       step(performance.now(), 0);
       draw();
