@@ -1393,11 +1393,20 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     }
     await rest();
     await soon(begin(paint));
+    // At full size, a picture at a time, so that the page can move in between. The first use of each is what takes the room.
+    const roomy = async () => {
+      resize();
+      for (const to of [null, real, light, shape, ...(row === real ? [] : [row])]) { renderer.setRenderTarget(to); renderer.clear(); renderer.getContext().flush(); await rest(); }
+      renderer.setRenderTarget(null);
+    };
+    // While someone waits for the shaders, that costs no time. What is tried below still covers only a corner.
+    const ample = !LEAN && asked();
+    if (ample) { await roomy(); for (const t of [light, shape, real, row]) t.viewport.set(0, 0, 256, 256); }
     await end(...early);
     await rest();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
     // On a phone all of it is made at its full size, a piece at a time, so that little is left for the moment it is shown.
-    if (LEAN) { resize(); await rest(); } else fit(256, 256);
+    if (LEAN) { resize(); await rest(); } else if (!ample) fit(256, 256);
     // The first drawing with a shader takes long on some cards, even when it has been made. So each has a frame of its own,
     // or, when someone waits for the book, at least a turn of its own.
     {
@@ -1428,13 +1437,14 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     // At full size too before it is shown: a strong card as well needs several frames to make room for these pictures.
     const between = () => { renderer.getContext().flush(); return LEAN || asked() ? rest() : rest.over(finished()); };
     // Someone who waits for the book is spared drawing all of it twice.
-    if (!LEAN && !asked()) { resize(); await between(); }
+    if (!LEAN && !ample && !asked()) { resize(); await between(); }
     for (const part of sketch()) await between();
     pass(row);
     await between();
     draw(false);
     await between();
-    if (!LEAN && asked()) { resize(); await between(); }
+    if (ample) fit(size.x, size.y); // The whole of it again.
+    else if (!LEAN && asked()) await roomy();
     if (LEAN && all[0].rest) { await apart(paint, strokes); half(all[0], false); await rest(); } // It has no place while the manuscript is closed.
   }
 
