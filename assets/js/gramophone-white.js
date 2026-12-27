@@ -2,7 +2,7 @@
 // that can be seen from more than one side. gramophone.js runs it. This only shows what the button says (data-state,
 // data-changing, --label). gramophone-white.css puts a still picture of the same model there from the start; the
 // drawing takes its place once the page is at rest. In the manuscript there is another one.
-import { sound, unseen } from "./gramophone-sound.js?v=95";
+import { sound, unseen } from "./gramophone-sound.js?v=96";
 const YAW = 26.03, PITCH = 24.97; // Degrees: how the engraving is seen, from the left and from above. It has no perspective.
 // Its box is 208 by 296 units. A centimetre of the model is 2.86 of them, and the middle of its foot stands at 81, 263.5.
 const BOX = [208, 296], CM = 2.86, FOOT = [81, 263.5];
@@ -338,9 +338,10 @@ function stand(button) {
   }
 
   // ── From where it is seen ── The eye is in front of the window. Carried to the left it shows its other side, and higher
-  // up it is seen less from above. As the page goes down, it turns towards the reader.
+  // up it is seen less from above. As the page goes down, it turns towards the reader, by as much on a page with little to
+  // scroll. There a single notch of the wheel is a large part of the way, so it follows more slowly.
   const eye = { yaw: YAW, pitch: PITCH }, goal = { yaw: YAW, pitch: PITCH };
-  let size = null;
+  let size = null, left = 0, far = 0, read = 0, reached = 0;
   // Where the points of the model are seen, from the corner of the button. The sound asks for it (gramophone-sound.js). In
   // the manuscript it is the ledge that answers, once it is there.
   button.sight = () => {
@@ -350,10 +351,10 @@ function stand(button) {
   };
   sound(button);
   function look() {
-    const box = button.getBoundingClientRect(), far = root.scrollHeight - innerHeight;
-    const left = Math.max(0, innerWidth - box.right - 40) / innerWidth, up = Math.max(0, innerHeight - box.bottom - 40) / innerHeight;
-    const read = far > 80 ? Math.max(0, Math.min(1, scrollY / far)) * Math.min(1, far / 500) : 0;
-    goal.yaw = YAW - 15 * read * (1 - left) - 42 * left;
+    const box = button.getBoundingClientRect(), up = Math.max(0, innerHeight - box.bottom - 40) / innerHeight;
+    left = Math.max(0, innerWidth - box.right - 40) / innerWidth;
+    far = root.scrollHeight - innerHeight;
+    read = far > 0 ? Math.max(0, Math.min(1, scrollY / far)) * Math.min(1, far / 60) : 0;
     goal.pitch = PITCH - 13 * up;
     if (!size || size.width !== button.clientWidth || size.ratio !== devicePixelRatio) dirty = true;
     size = { width: button.clientWidth, height: button.clientHeight, ratio: devicePixelRatio };
@@ -381,7 +382,7 @@ function stand(button) {
   function tick(now) {
     frame = 0;
     if (!here()) return;
-    const passed = Math.min(50, now - last) / 1000;
+    const passed = Math.max(0, Math.min(50, now - last)) / 1000;
     last = now;
     if (moved) { moved = false; look(); }
     let more = dirty;
@@ -397,6 +398,10 @@ function stand(button) {
       more = true;
     }
     if (moves.breath.at) sighs += passed; else sighs = 0;
+    const short = 1 - far / 500;
+    reached = short <= 0 || Math.abs(read - reached) < 0.001 ? read : reached + (read - reached) * (1 - Math.exp(-4 * passed / short));
+    goal.yaw = YAW - 15 * reached * (1 - left) - 42 * left;
+    if (reached !== read) more = true;
     for (const key of ["yaw", "pitch"]) {
       const gap = goal[key] - eye[key];
       if (!gap) continue;
