@@ -2,7 +2,7 @@
 // that can be seen from more than one side. gramophone.js runs it. This only shows what the button says (data-state,
 // data-changing, --label). gramophone-white.css puts a still picture of the same model there from the start; the
 // drawing takes its place once the page is at rest. In the manuscript there is another one.
-import { sound, unseen } from "./gramophone-sound.js?v=99";
+import { sound, unseen } from "./gramophone-sound.js?v=100";
 const YAW = 26.03, PITCH = 24.97; // Degrees: how the engraving is seen, from the left and from above. It has no perspective.
 // Its box is 208 by 296 units. A centimetre of the model is 2.86 of them, and the middle of its foot stands at 81, 263.5.
 const BOX = [208, 296], CM = 2.86, FOOT = [81, 263.5];
