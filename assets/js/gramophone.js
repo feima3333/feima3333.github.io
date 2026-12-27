@@ -243,12 +243,17 @@
   ["pointerenter", "focus"].forEach(function (type) {
     button.addEventListener(type, () => prepare(true), { once: true });
   });
-  // A finger comes without warning, and making them would hold up the first record. So on a touch screen they are made
-  // once the page has loaded, while it is left alone.
+  // But making them can hold up the page for half a second, under the pointer or before the first record. So they are
+  // made once the page has loaded, while it is left alone. A finger comes without warning. With a mouse the manuscript
+  // is drawn beforehand on the homepage (skin-switch.js), and this waits for that.
   const saver = navigator.connection && navigator.connection.saveData;
   const small = navigator.deviceMemory && navigator.deviceMemory < 4;
-  if (!saver && !small && window.matchMedia("(any-pointer: coarse)").matches)
-    window.addEventListener("load", () => prepare(false));
+  if (!saver && !small)
+    window.addEventListener("load", function () {
+      if (window.matchMedia("(any-pointer: coarse)").matches || !document.querySelector("[data-skin-toggle]")) return prepare(false);
+      window.setTimeout(() => prepare(false), 12000);
+      new PerformanceObserver((list) => list.getEntriesByName("rehearsal over").length && prepare(false)).observe({ type: "mark", buffered: true });
+    });
   function seat(box, disc) {
     if (sleeves) return;
     const stage = box.querySelector(".records__sleeves");
