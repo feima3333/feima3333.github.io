@@ -237,7 +237,7 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=78");
+  const drawer = () => import("../sleeves/sleeves.js?v=79");
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
     button.addEventListener(type, () => drawer().then((m) => m.prepare(records)).catch(() => {}), { once: true });
@@ -286,13 +286,14 @@
     button.style.setProperty("--label", label);
     window.clearTimeout(changing);
     changing = window.setTimeout(land, 4000);
-    // Each choice has a player of its own: on an iPhone a used one can end a new record at once.
+    // Each choice takes another player: on an iPhone the one in use can end a new record at once.
     const old = audio;
     create();
     if (!old) return;
     old.pause();
     old.removeAttribute("src");
     old.load();
+    spare.push(old);
   }
   function land() {
     if (!("changing" in button.dataset)) return;
@@ -496,14 +497,27 @@
   let begun = 0; // When this record was first heard.
   let sought = false; // Whether someone has moved to another place in it.
   let tries = 0;
+  // An iPhone or an iPad lets a player sound only once it was loaded or started inside a tap, and the end of a drag is
+  // not a tap. So every tap here gets three ready, and a record that was dragged to the front takes one of them.
+  let spare = [];
+  document.addEventListener("click", function (event) {
+    if ([button, shelf, ui && ui.player].some((part) => part && part.contains(event.target))) spare = [fresh(), fresh(), fresh()];
+  }, true);
   function create() {
     begun = 0;
     sought = false;
     tries = 0;
-    audio = new Audio();
-    audio.preload = "none";
+    audio = spare.shift() || fresh();
     audio.src = track.src;
-    const mine = audio;
+    // From now on the site's own pages are swapped in place, so the music goes on.
+    import("./page-turn.js?v=79").then(function () {
+      turning = true;
+    }, function () {});
+  }
+  function fresh() {
+    const mine = new Audio();
+    mine.preload = "none";
+    mine.load();
     const on = (type, act) => mine.addEventListener(type, () => mine === audio && act());
     on("playing", function () {
       if (changing) return;
@@ -548,10 +562,7 @@
     });
     on("durationchange", progress);
     on("error", fail);
-    // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=78").then(function () {
-      turning = true;
-    }, function () {});
+    return mine;
   }
 
   function fail() {
