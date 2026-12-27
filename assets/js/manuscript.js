@@ -237,7 +237,7 @@ function pace() {
 // told when it really sets off.
 // A long frame holds the movement up instead of skipping a part of it.
 function play(length, step, done, begin, moves = () => {}, fresh = false) {
-  let at = -1, frame = 0, ended = false, since = 0, last = 0, even = pace();
+  let at = -1, frame = 0, ended = false, since = 0, last = 0, before = 0, even = pace();
   function end() {
     if (ended) return;
     ended = true;
@@ -249,7 +249,10 @@ function play(length, step, done, begin, moves = () => {}, fresh = false) {
     return even(now) >= frames || now - since > (fresh ? 2500 : 700);
   }
   function tick(now) {
-    const passed = Math.min(now - last, 50);
+    // On a screen that is slow all the time it follows the clock, or the roll would take twice as long. Longer frames
+    // than these are not its pace but something being made.
+    const gap = now - last, passed = Math.min(gap, before > 50 && gap <= before * 1.25 ? 120 : 50);
+    before = gap;
     if (at < 0) {
       if (steady(now, fresh ? 6 : 3)) {
         begin();
