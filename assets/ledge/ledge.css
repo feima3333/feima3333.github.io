@@ -27,17 +27,17 @@
   inset: auto 0 var(--below);
   height: 0;
 }
-/* The stone itself. Its ends keep their shape at any width. */
+/* The stone itself. The clear ends and the cuts in the picture are 48 and 254 pixels of its 2464. */
 .ms-ledge__front::before {
   content: "";
   position: absolute;
-  inset: calc(var(--u) * -0.7) -24px calc(var(--u) * -0.8);
+  inset: calc(var(--u) * -0.7) -2.03% calc(var(--u) * -0.8);
   border: solid transparent;
   border-width: 0 calc(var(--u) * 1.2);
-  border-image: url("still-stone.webp?v=99") 0 254 fill / 0 calc(var(--u) * 1.2) stretch;
+  border-image: url("still-stone.webp?v=99") 0 254 fill / 0 10.31% stretch;
 }
 .ms-coffee {
-  bottom: calc(var(--below) - var(--u) * 0.09);
+  bottom: calc(var(--below) - var(--u) * 0.086);
   left: calc(var(--cup) - var(--u) * 1.295 * 0.559);
   width: calc(var(--u) * 1.295);
   pointer-events: none;
@@ -51,9 +51,12 @@
   transition: opacity 1.2s ease-out;
 }
 .ms-ledge > .ms-ledge__pen {
-  left: calc(var(--cup) + var(--u) * 0.55);
-  bottom: calc(var(--below) - var(--u) * 0.1);
+  left: calc(var(--cup) + var(--u) * 0.545);
+  bottom: calc(var(--below) - var(--u) * 0.094);
   width: calc(var(--u) * 1.8);
+  /* The sheet was drawn a little more edge on than the stone. */
+  transform-origin: bottom;
+  transform: scaleY(1.075);
 }
 @media (max-width: 576px) {
   .ms-ledge > .ms-ledge__pen {
@@ -63,7 +66,7 @@
 @media (max-width: 520px) {
   .ms-ledge > .ms-ledge__pen {
     display: block;
-    bottom: calc(var(--below) + var(--u) * 0.02);
+    bottom: calc(var(--below) - var(--u) * 0.01);
     left: calc(46.25% - var(--u) * 0.84);
     width: calc(var(--u) * 1.4);
   }
