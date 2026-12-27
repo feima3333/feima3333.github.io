@@ -432,11 +432,11 @@ function stand(button) {
   });
   calm.addEventListener("change", () => { button.classList.toggle("is-modelled", here()); dirty = true; wake(); });
 
-  // ── When it starts ── after the page, while nothing on it moves, a piece at a time
+  // ── When it starts ── after the page, while nothing on it moves, a piece at a time, and not before the homepage shows
   let stirred = performance.now();
   for (const type of ["pointerdown", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
   const pause = async () => {
-    do await new Promise((go) => setTimeout(go, 40)); while (performance.now() - stirred < 400 || document.hidden || document.body.className || calm.matches || button.hidden);
+    do await new Promise((go) => setTimeout(go, 40)); while (performance.now() - stirred < 400 || document.hidden || document.body.className || calm.matches || button.hidden || button.closest("#manuscript"));
     await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else go(); });
   };
   const near = (name) => fetch(new URL(`../gramophone/${name}${new URL(import.meta.url).search}`, import.meta.url)).then((answer) => { if (!answer.ok) throw new Error(name); return answer; });
