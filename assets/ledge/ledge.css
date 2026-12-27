@@ -34,7 +34,7 @@
   inset: calc(var(--u) * -0.7) -2.03% calc(var(--u) * -0.8);
   border: solid transparent;
   border-width: 0 calc(var(--u) * 1.2);
-  border-image: url("still-stone.webp?v=100") 0 254 fill / 0 10.31% stretch;
+  border-image: url("still-stone.webp?v=101") 0 254 fill / 0 10.31% stretch;
 }
 .ms-coffee {
   bottom: calc(var(--below) - var(--u) * 0.086);
