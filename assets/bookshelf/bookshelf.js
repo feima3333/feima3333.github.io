@@ -624,7 +624,7 @@ async function build(container, shelf, layer, still, rest) {
         // It turns only as far as the cover has: ahead of it, the cover would come through the paper.
         const c = clamp(t * 1.55 - 0.55 * (1 - s)), a = PI * open * c * c * (3 - 2 * c);
         const rest = open * (0.75 * Math.exp(-s * 11) - 0.055 * (1 - Math.exp(-s * 11)));
-        const angle = a + rest * Math.cos(PI * t);
+        const angle = a + rest * Math.cos(a); // Where it has not turned yet it lies on the page below, or that would show through.
         for (const j of [i, i + SEG + 1]) p.setXYZ(j, x, p.getY(j), Math.max(z, T / 2 - 0.004));
         x += Math.cos(angle) * ds; z += Math.sin(angle) * ds;
       }

@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild, flatten } from "./gramophone-colour.js?v=72";
+import { gild, flatten } from "./gramophone-colour.js?v=74";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=72"><img src="assets/bookshelf/shelf.webp?v=72" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=74"><img src="assets/bookshelf/shelf.webp?v=74" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -303,7 +303,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=72"))
+      .then(() => import("../bookshelf/bookshelf.js?v=74"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
@@ -365,19 +365,20 @@ export function createManuscript(rollUpAsked) {
   const gramophone = $("[data-gramophone]"), corner = $(".ms-music", sheet);
   function carry(home) {
     if (!gramophone) return;
-    gramophone.dispatchEvent(new Event("carry"));
+    const pair = $(".page .footer__pair"), moves = gramophone.parentNode !== (home ? pair : corner);
+    if (moves) gramophone.dispatchEvent(new Event("carry")); // Its list closes.
     if (home) {
-      const pair = $(".page .footer__pair"), picture = document.createElement("span");
+      const picture = document.createElement("span");
       picture.className = "gramophone";
       picture.dataset.state = gramophone.dataset.state;
       picture.setAttribute("aria-hidden", "true");
       picture.style.cssText = `--label: ${gramophone.style.getPropertyValue("--label") || "var(--accent)"}`;
       picture.append($("svg", gramophone).cloneNode(true));
       // Moving it when it is there already would lose the keyboard's place.
-      if (gramophone.parentNode !== pair) pair.prepend(gramophone);
+      if (moves) pair.prepend(gramophone);
       corner.replaceChildren(picture);
     } else corner.replaceChildren(gramophone);
-    window.dispatchEvent(new Event("resize")); // It takes its place there.
+    if (moves) window.dispatchEvent(new Event("resize")); // It takes its place there.
   }
   // In walnut and brass here, a line drawing on the homepage.
   const colours = gramophone && gild($("svg", gramophone));
@@ -396,7 +397,7 @@ export function createManuscript(rollUpAsked) {
     else delete root.dataset.theme;
   }
   addEventListener("pageshow", (event) => {
-    if (event.persisted && !sheet.hidden) light(true);
+    if (event.persisted && isOpen) light(true);
   });
 
   // While the roll moves, the sheet is a fixed layer over the homepage, cut off at the roll: a window
@@ -493,6 +494,7 @@ export function createManuscript(rollUpAsked) {
       const twin = $(".page .skin-seal").cloneNode(true);
       twin.className = "skin-seal is-near";
       twin.removeAttribute("data-skin-toggle");
+      twin.inert = true;
       twin.style.cssText = "position: fixed; z-index: 70; top: -20px; left: 40%; color: #00000003; pointer-events: none";
       // The reader is on the seal, or has opened it: everything is there again, and drawn as it is needed.
       bare = () => {
@@ -562,7 +564,7 @@ export function createManuscript(rollUpAsked) {
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) loadShelf();
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=72", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=74", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
@@ -604,6 +606,7 @@ export function createManuscript(rollUpAsked) {
     },
     show() {
       wanted = false;
+      bare();
       lower();
       sheet.hidden = false;
       light(true);
