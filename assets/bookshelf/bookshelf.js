@@ -594,11 +594,14 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     const taken = all.find((o) => o.p > 0) || settling, others = all.filter((o) => o !== taken);
     pencil.uniforms.away.value = taken ? WAY.away(taken.p) : 0;
     const { has, part, fade } = pencil.uniforms;
-    const sudden = setsOff && kept !== lift; // Taken before the strokes were there: it sets off first.
+    // While the shelf turns out of its picture's angle, the strokes that were kept fade as they are: drawing them anew for
+    // every frame is what makes a phone stumble.
+    const turning = !!pictureView && kept !== null;
+    const sudden = setsOff && kept !== lift && !turning; // Taken before the strokes were there: it sets off first.
     setsOff = false;
     if (thrifty && taken && !sudden && (LEAN || taken.p < 1)) {
       // While the book is up the shelf hardly shows, so there it can wait until nothing moves.
-      if (show && kept !== lift && (!LEAN || taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
+      if (show && kept !== lift && !turning && ((!LEAN && kept === null) || taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
       // Clicked before idle, or moved since then: never blend in the wrong silhouette.
       if (!LEAN && show && taken.p < 0.08 && (!paired || keptHover !== taken.hover)) {
         half(taken, true);
@@ -881,7 +884,10 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       aim = CALM ? 0 : clamp(line - offset * left / screen.h, Math.min(0, line), Math.max(0, line));
       const shift = line * screen.h - aim * h;
       if (left) camera.setViewOffset(w, h, (w - screen.w) / 2, (h - screen.h) / 2 + shift, screen.w, screen.h);
-      else { camera.aspect = printCamera.aspect; camera.clearViewOffset(); pictureView = null; }
+      else {
+        camera.aspect = printCamera.aspect; camera.clearViewOffset(); pictureView = null;
+        if (kept !== null) kept = NaN; // They were drawn at the other angle, even where the lift is the same.
+      }
     }
     lift = aim * view.h * ((camera.position.z - wall.position.z) / 6);
     furniture.position.y = furniture.userData.y + lift;
@@ -936,12 +942,12 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     if (current || closing) return;
     current = b; b.over = false; b.goal = 1; setsOff = primed = true; begun = performance.now(); late = 0;
     if (pictureView?.start === Infinity) pictureView.start = begun;
-    wake(); // Count the work of taking the book in its first frame.
     fill(b.data); bar();
     later = touched;
     settling = null; clearTimeout(settled);
     if (!later) attend();
     warm(b);
+    wake();
   }
   function attend() {
     later = false;
