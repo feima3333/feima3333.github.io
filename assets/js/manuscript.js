@@ -240,9 +240,9 @@ function pace() {
 // Runs step(ms) every frame. The function it returns jumps to the end, and its cancel() stops where it is.
 // It starts once the first drawing is over and the screen keeps up again, which begin() is told. When all of it
 // is new to the browser (fresh), it waits a little longer, and once more with the first picture in place. moves() is
-// told when it really sets off.
+// told when it really sets off. While held() is true it does not begin, but nobody waits for that for long.
 // A long frame holds the movement up instead of skipping a part of it.
-function play(length, step, done, begin, moves = () => {}, fresh = false) {
+function play(length, step, done, begin, moves = () => {}, fresh = false, held = () => false) {
   let at = -1, frame = 0, ended = false, since = 0, last = 0, before = 0, even = pace();
   function end() {
     if (ended) return;
@@ -252,7 +252,7 @@ function play(length, step, done, begin, moves = () => {}, fresh = false) {
   }
   function steady(now, frames) {
     since ||= now;
-    return even(now) >= frames || now - since > (fresh ? 2500 : 700);
+    return (even(now) >= frames && !held()) || now - since > (fresh ? 2500 : 700);
   }
   function tick(now) {
     // On a screen that is slow all the time it follows the clock, or the roll would take twice as long. Longer frames
@@ -401,14 +401,15 @@ export function createManuscript(rollUpAsked) {
   // The ledge with the cup and the gramophone is 3D too (assets/ledge/), and is made the same way, but only while the
   // reader leaves the page alone and is not waiting for the book. Until then the shelf has the time to itself.
   // A finger moves the page whatever goes on here, and is at the ledge in two flicks: there it is made on the way.
-  // Some have a pointer as well as a finger: the last one counts.
-  let ledge = null, stirred = 0, finger = TOUCH;
+  // Some have a pointer as well as a finger: the last one counts. On the homepage nobody waits for it, so there it is
+  // made only while the page is left alone.
+  let ledge = null, standing = null, early = false, stirred = 0, finger = TOUCH;
   for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, (event) => {
     stirred = performance.now();
     if (type !== "scroll") finger = type === "touchmove" || event.pointerType === "touch";
   }, { passive: true, capture: true });
   const lull = async () => {
-    do await rest(); while (asked || (!finger && performance.now() - stirred < 500));
+    do await rest(); while (asked || (!(finger && isOpen) && performance.now() - stirred < 500));
   };
   // On the way down the ledge comes first. Someone who asks for the book does not wait for it, and nobody does for long:
   // its files may hang.
@@ -422,7 +423,8 @@ export function createManuscript(rollUpAsked) {
     if (TOUCH && !ledge) bring(); // The roll takes three seconds to come down.
     ledge ||= lull()
       .then(() => import("../ledge/ledge.js?v=102"))
-      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: relay }))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: relay, keep: () => early }))
+      .then((made) => (standing = made))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
         return null;
@@ -435,8 +437,10 @@ export function createManuscript(rollUpAsked) {
   function relay() {
     const now = performance.now();
     relaid = relaid.filter((time) => now - time < 60000);
-    ledge = null;
-    if (relaid.push(now) <= 3 && isOpen) loadLedge().then((made) => isOpen && made?.show());
+    ledge = standing = null;
+    if (relaid.push(now) > 3) return;
+    if (isOpen) loadLedge().then((made) => isOpen && made?.show());
+    else if (early) loadLedge();
   }
 
   // There is one gramophone to press. It moves with the reader, so the music never breaks. Its line drawing is seen on
@@ -652,6 +656,15 @@ export function createManuscript(rollUpAsked) {
       drop();
       performance.mark("rehearsal over");
     },
+    // The seal comes into view under a finger, which gives no other warning. So the ledge is made now, unseen, or its
+    // pictures would be there first when the sheet is unrolled: on a tablet they are in the first view of it.
+    ahead() {
+      if (!TOUCH || calm.matches || early) return;
+      early = true;
+      // The homepage has its own files first.
+      const loaded = document.readyState === "complete" ? null : new Promise((go) => addEventListener("load", go, { once: true }));
+      Promise.resolve(loaded).then(lull).then(loadLedge);
+    },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
       wanted = touching;
@@ -679,6 +692,8 @@ export function createManuscript(rollUpAsked) {
       loadLedge();
       loadShelf();
       sketch();
+      let held = TOUCH && !!standing?.stands;
+      if (held) standing.show(true).catch(() => {}).then(() => { held = false; });
       const first = fresh;
       fresh = false;
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
@@ -691,7 +706,7 @@ export function createManuscript(rollUpAsked) {
         faint(false);
         if (first) peep();
         begin();
-      }, moves, first);
+      }, moves, first, () => held);
       const { cancel } = end;
       end.cancel = () => {
         cancel();
@@ -742,6 +757,7 @@ export function createManuscript(rollUpAsked) {
       carry(true);
     },
     hide() {
+      standing?.hide(); // It may have been called off before the roll set off.
       lower();
       sheet.hidden = true;
     },

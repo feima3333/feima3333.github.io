@@ -47,10 +47,10 @@ export async function createLedge(place, given) {
     throw error;
   }
   hold.end = null;
-  return { show: () => made?.show(), hide: () => made?.hide() };
+  return { show: (early) => made?.show(early), hide: () => made?.hide(), get stands() { return !!made?.stands; } };
 }
 
-async function make(place, { cup, music, disc, button, rest, busy, again = () => {} }, hold) {
+async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false }, hold) {
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
@@ -446,7 +446,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   button.addEventListener("pointerleave", hint, { signal });
 
   // ── When it draws ── only while it can be seen and something has changed
-  let shown = false, seen = false, frame = 0, last = 0, was = NaN;
+  let shown = false, rolling = false, seen = false, frame = 0, last = 0, was = NaN;
   function tick(now) {
     frame = 0;
     if (!shown || !seen) return;
@@ -457,7 +457,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     }
     const moving = step(now, Math.min(now - last, 50) / 1000), place = calm.matches ? 0 : scrollY;
     // Only the first scroll sets it off, and only once the pictures have gone.
-    if (!opening && !start && place !== was) start = Math.max(after, now);
+    if (!opening && !start && !rolling && place !== was) start = Math.max(after, now);
     if (start && opening < 1) {
       if (now < start) frame ||= requestAnimationFrame(tick);
       else {
@@ -608,10 +608,20 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   await pause();
 
   return {
-    // The manuscript lies open.
-    async show() {
+    // All of it is here, and can be shown at once.
+    get stands() { return !lost && !away; },
+    // The manuscript lies open; or early, it is about to be unrolled. Then the pictures are never seen, and it has its
+    // own angle from the start.
+    async show(early = false) {
       wanted = true;
       clearTimeout(leaving);
+      if (shown && rolling && !early) {
+        rolling = false;
+        was = scrollY; // It has gone from the homepage's to the manuscript's.
+        dirty = true;
+        wake();
+        return;
+      }
       if (away && !(await (coming ||= load()))) return;
       coming = null;
       if (!sized) await ready(); // Sizing the canvas would wait for what the card still has to do.
@@ -630,25 +640,27 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
         if (wide !== innerWidth || height !== innerHeight) layout();
       }
       shown = true;
+      rolling = early;
       if (!canvas.isConnected) place.prepend(canvas);
       if (!crate.root.isConnected) place.append(crate.root);
       if (!pen.root.isConnected) canvas.after(pen.root); // Under the lists that open over the ledge.
       heed(true);
       step(performance.now(), 0);
-      opening = resize && !calm.matches ? 0 : 1;
+      opening = resize && !early && !calm.matches ? 0 : 1;
       was = scrollY;
       start = 0;
       draw();
+      place.classList.toggle("is-early", early);
       place.classList.add("is-live"); // It comes up over the pictures (ledge.css).
       after = performance.now() + 400;
       button.sight = sight;
       wake();
     },
     hide() {
-      shown = wanted = false;
+      shown = wanted = rolling = false;
       button.sight = plain;
       clearTimeout(leaving);
-      leaving = setTimeout(leave, 20000);
+      if (!keep()) leaving = setTimeout(leave, 20000);
       crate.close();
       crate.settle();
     },

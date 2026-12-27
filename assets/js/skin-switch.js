@@ -350,14 +350,17 @@
     } catch (_) {}
   });
 
-  // A phone has no hover, so fetch the files while the seal is coming into view.
+  // A phone has no hover, so fetch the files while the seal is coming into view, and make the ledge once all is quiet.
   const saver = navigator.connection && navigator.connection.saveData;
+  const small = navigator.deviceMemory && navigator.deviceMemory < 4;
   if (!saver && window.matchMedia("(hover: none)").matches && "IntersectionObserver" in window) {
     const near = new IntersectionObserver(
       function (entries) {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         near.disconnect();
-        warm();
+        load().then(function (ready) {
+          if (!small) ready.ahead();
+        }).catch(function () {});
       },
       { rootMargin: "60% 0px" },
     );
@@ -365,7 +368,6 @@
   }
 
   // With a mouse there is time to draw it once beforehand, unseen, while the homepage is left alone.
-  const small = navigator.deviceMemory && navigator.deviceMemory < 4;
   if (!saver && !small && hover.matches && !calm.matches && !urlIsOpen()) {
     window.setTimeout(function () {
       load().then(function (manuscript) {

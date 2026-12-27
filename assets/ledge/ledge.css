@@ -306,6 +306,10 @@
   opacity: 1;
   transition: opacity 0.4s ease-out;
 }
+/* It was there before the sheet was seen. */
+.is-early > .ms-ledge__view {
+  transition: none;
+}
 .is-live > img,
 .is-live .ms-coffee img,
 .is-live > .ms-ledge__front::before {
