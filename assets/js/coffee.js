@@ -1,7 +1,7 @@
 // The cup of coffee in the manuscript: live steam (veil.js) over a picture, or over the 3D cup of
 // assets/ledge/, which then puts this box where its rim is.
 // This file says where the steam stands on the picture and when it moves.
-import { veil } from "./veil.js?v=100";
+import { veil } from "./veil.js?v=101";
 
 const TOUCH = matchMedia("(hover: none)").matches; // On a phone each picture of the steam is made with less work.
 
@@ -10,7 +10,7 @@ export function coffee(busy = () => false) {
   const cup = document.createElement("div");
   cup.className = "ms-coffee";
   cup.setAttribute("aria-hidden", "true");
-  cup.innerHTML = '<img src="assets/ledge/still-cup.webp?v=100" width="411" height="329" draggable="false" alt=""><canvas></canvas>';
+  cup.innerHTML = '<img src="assets/ledge/still-cup.webp?v=101" width="411" height="329" draggable="false" alt=""><canvas></canvas>';
   const canvas = cup.querySelector("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   let steam = null, time = 0, on = false, seen = false, frame = 0, last = 0;
 
