@@ -15,6 +15,9 @@ export function mount(root) {
   let scale = null;
   let shown = null; // What is on screen. Its k eases from one run to the next, and everything else is read off at that k.
 
+  // Two labels have two places each, so that the handle at rest does not stand on them. side is the place they are in.
+  const labels = { t0: { side: true, alpha: 1, wait: 0 }, t0Band: { side: false, alpha: 1, wait: 0 } };
+
   const runs = () => DATA[task];
   const seen = (key) => view === "both" || view === key;
   const lead = () => (view === "t0" ? "t0" : "stop"); // The headline and the handle follow early stopping, unless only t0 is shown.
@@ -118,16 +121,13 @@ export function mount(root) {
     out += text(0, LOW.y - 20, "fine-tuning epochs", "axis");
     const hx = kx(now.k), hy = ty(now[lead()]);
     out += `<path class="pencil" d="M${hx} ${hy + 9}V${LOW.y + LOW.h}"/>`;
-    // Some labels have two places. Halfway between two runs one fades out here and in there, instead of jumping.
-    const spacing = list[1].k - list[0].k, fade = (k) => Math.min(1, Math.abs(now.k - k) / (spacing / 2));
-    const dim = task === "pixels" ? { t0: fade(8.5), t0Band: fade(12.5) } : { t0: fade(17.5), t0Band: 1 };
     const places = task === "pixels"
-      ? { stop: [9.2, 63], t0: now.k < 8.5 ? [9.4, 11] : [2, 11], stopBand: [3, 54.5], t0Band: now.k > 12.5 ? [7.4, 34] : [18, 34.5, "end"] }
-      : { stop: [1, 60], t0: now.k < 17.5 ? [21, 13] : [3, 32], stopBand: [40, 54.5, "end"], t0Band: [40, 45, "end"] };
+      ? { stop: [9.2, 63], t0: labels.t0.side ? [9.4, 11] : [2, 11], stopBand: [3, 54.5], t0Band: labels.t0Band.side ? [7.4, 34] : [18, 34.5, "end"] }
+      : { stop: [1, 60], t0: labels.t0.side ? [21, 13] : [3, 32], stopBand: [40, 54.5, "end"], t0Band: [40, 45, "end"] };
     const put = ([k, t, anchor], body, kind, alpha = 1) => `<g opacity="${alpha}">${text(kx(k), ty(t) + 5, body, "name hot " + kind, anchor)}</g>`;
     const zero = 't<tspan dy="4" style="font-size:12px">0</tspan>';
     if (seen("stop")) out += put(places.stop, "early stopping", "") + put(places.stopBand, "from scratch", "");
-    if (seen("t0")) out += put(places.t0, "halfway, " + zero, "is-half", dim.t0) + put(places.t0Band, "from scratch", "is-half", dim.t0Band);
+    if (seen("t0")) out += put(places.t0, "halfway, " + zero, "is-half", labels.t0.alpha) + put(places.t0Band, "from scratch", "is-half", labels.t0Band.alpha);
     for (const [key, kind] of [["t0", "is-half"], ["stop", ""]]) {
       if (!seen(key)) continue;
       out += `<path class="tuned ${kind}" d="${line(list.map((r) => [kx(r.k), ty(r[key])]))}"/>`;
@@ -176,6 +176,7 @@ export function mount(root) {
       cancelAnimationFrame(frame);
       frame = 0;
       shown = stateAt(runs()[index].k);
+      settleLabels(Infinity);
       draw();
     } else if (!frame) {
       clock = 0;
@@ -183,16 +184,36 @@ export function mount(root) {
     }
   }
 
-  // One loop runs until the drawing has reached the chosen run. A new choice only moves the goal: a fast drag makes
-  // one on nearly every frame, and an animation that began again each time would never get anywhere.
+  // A label changes places by fading out in one and in at the other, and only once the handle has kept to one side for
+  // a moment, so a drag back and forth leaves it alone. Tells whether both labels have come to rest.
+  function settleLabels(passed) {
+    const k = runs()[index].k, wanted = { t0: k < (task === "pixels" ? 9 : 18), t0Band: task === "pixels" && k > 12 };
+    for (const key in labels) {
+      const label = labels[key];
+      label.wait = label.wanted === wanted[key] ? label.wait + passed : 0;
+      label.wanted = wanted[key];
+      if (passed === Infinity) Object.assign(label, { side: label.wanted, alpha: 1 });
+      else if (label.side === label.wanted || label.wait < 150) label.alpha = Math.min(1, label.alpha + passed / 120);
+      else {
+        label.alpha = Math.max(0, label.alpha - passed / 120);
+        if (!label.alpha) label.side = label.wanted;
+      }
+    }
+    return Object.values(labels).every((label) => label.side === label.wanted && label.alpha === 1);
+  }
+
+  // One loop runs until the drawing has reached the chosen run and its labels are at rest. A new choice only moves
+  // the goal: a fast drag makes one on nearly every frame, and an animation that began again each time would never
+  // get anywhere.
   function chase(time) {
     const list = runs(), goal = list[index].k, gap = goal - shown.k;
     const passed = clock ? Math.min(50, Math.max(0, time - clock)) : 16;
     clock = time;
     const near = still.matches || Math.abs(gap) < list[list.length - 1].k / 2000;
     shown = stateAt(near ? goal : shown.k + gap * (1 - Math.exp(-passed / 40)));
+    const rested = settleLabels(still.matches ? Infinity : passed);
     draw();
-    frame = near ? 0 : requestAnimationFrame(chase);
+    frame = near && rested ? 0 : requestAnimationFrame(chase);
   }
 
   function choose(i) {
