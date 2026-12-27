@@ -4,6 +4,7 @@
 .ms-ledge {
   --u: calc(70px + (min(1184px, 100vw - 96px) - 342px) * 0.0428);
   --axis: 135px; /* The middle of the portrait and the signature. The gramophone stands as far from the other end. */
+  --cup: var(--axis); /* The middle of the cup, from the left end. */
   --below: calc(var(--u) * 0.8);
   position: relative;
   z-index: 1; /* The open list of records may reach over what follows. */
@@ -33,11 +34,11 @@
   inset: calc(var(--u) * -0.7) -24px calc(var(--u) * -0.8);
   border: solid transparent;
   border-width: 0 calc(var(--u) * 1.2);
-  border-image: url("still-stone.webp?v=98") 0 254 fill / 0 calc(var(--u) * 1.2) stretch;
+  border-image: url("still-stone.webp?v=99") 0 254 fill / 0 calc(var(--u) * 1.2) stretch;
 }
 .ms-coffee {
   bottom: calc(var(--below) - var(--u) * 0.09);
-  left: calc(var(--axis) - var(--u) * 1.295 * 0.559);
+  left: calc(var(--cup) - var(--u) * 1.295 * 0.559);
   width: calc(var(--u) * 1.295);
   pointer-events: none;
 }
@@ -48,6 +49,35 @@
 .ms-coffee .is-steaming {
   opacity: 1;
   transition: opacity 1.2s ease-out;
+}
+.ms-ledge > .ms-ledge__pen {
+  left: calc(var(--cup) + var(--u) * 0.55);
+  bottom: calc(var(--below) - var(--u) * 0.1);
+  width: calc(var(--u) * 1.8);
+}
+@media (max-width: 576px) {
+  .ms-ledge > .ms-ledge__pen {
+    display: none; /* The pen lies there without the sheet, once it is 3D. */
+  }
+}
+@media (max-width: 520px) {
+  .ms-ledge > .ms-ledge__pen {
+    display: block;
+    bottom: calc(var(--below) + var(--u) * 0.02);
+    left: calc(46.25% - var(--u) * 0.84);
+    width: calc(var(--u) * 1.4);
+  }
+}
+@media (max-width: 346px) {
+  .ms-ledge > .ms-ledge__pen {
+    left: calc(46.25% - var(--u) * 0.77);
+    width: calc(var(--u) * 1.24);
+  }
+}
+@media (max-width: 327px) {
+  .ms-ledge > .ms-ledge__pen {
+    display: none;
+  }
 }
 .ms-ledge > .ms-ledge__gramophone {
   right: calc(var(--axis) - var(--u) * 1.2);
@@ -85,6 +115,22 @@
   right: calc(100% + 20px);
   bottom: calc(var(--u) * 0.66);
   max-height: none;
+}
+
+/* The button over the pen. It follows the 3D (pen.js). */
+.ms-pen {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#manuscript .ms-pen:focus-visible {
+  outline: 1px solid var(--ink-3);
+  outline-offset: 2px;
+  border-radius: 1px;
 }
 
 /* The box of records, where there is room for it. */
@@ -221,6 +267,12 @@
   .ms-ledge {
     --u: calc(70px + (100vw - 48px - 342px) * 0.0428);
     --axis: min(25.7%, 104px); /* Wider than a phone, the two make way for the box. */
+  }
+}
+@media (max-width: 520px) {
+  .ms-ledge {
+    --axis: 22%; /* And on a phone for the pen and its sheet. */
+    --cup: 14.5%; /* Close to its end, which leaves air about the sheet. */
   }
 }
 @media (prefers-reduced-motion: reduce) {

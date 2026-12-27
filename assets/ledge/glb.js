@@ -20,19 +20,43 @@ export function shape(parts, index) {
 // clear parts of one, so there it is done the plain way.
 const ASIDE = "createImageBitmap" in window && !/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 // wanted() is asked again just before, as taking it apart needs a while.
-export async function hand(renderer, map, wanted) {
+export async function hand(renderer, map, wanted, rest) {
   const { file } = map, bitmap = file && (await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => null));
   if (file && !bitmap) {
     map.image = await unpack(file);
     map.file = null;
   }
-  if (wanted()) {
+  try {
+    if (!wanted()) return;
     if (bitmap) map.image = bitmap;
+    const { width, height } = map.image, rows = Math.floor(1024 * 1024 / width);
+    if (!rest || height <= rows || Math.max(width, height) > renderer.capabilities.maxTextureSize) return renderer.initTexture(map);
+
+    // Let three.js reserve all the levels in the usual colours, but fill the first one a strip at a time.
+    map.source.dataReady = map.mipmapsAutoUpdate = false;
     renderer.initTexture(map);
+    map.source.dataReady = map.mipmapsAutoUpdate = true;
+    const gl = renderer.getContext(), { state } = renderer, { __webglTexture } = renderer.properties.get(map);
+    for (let y = 0; y < height; y += rows) {
+      if (y) await rest();
+      if (!wanted()) return;
+      state.bindTexture(gl.TEXTURE_2D, __webglTexture);
+      // Another picture may have gone over since the last strip.
+      state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, map.flipY);
+      state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, map.premultiplyAlpha);
+      state.pixelStorei(gl.UNPACK_ALIGNMENT, map.unpackAlignment);
+      state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, Math.min(rows, height - y), gl.RGBA, gl.UNSIGNED_BYTE, map.image);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      if (y + rows >= height) gl.generateMipmap(gl.TEXTURE_2D);
+      state.unbindTexture();
+      gl.flush(); // Otherwise the driver can still take them all at once.
+    }
+  } finally {
+    if (bitmap && map.image === bitmap) map.image = null;
+    bitmap?.close();
   }
-  if (!bitmap) return;
-  map.image = null; // It is on the graphics card, and is taken from the file again when it has to go there again.
-  bitmap.close();
 }
 
 // source: a file, or where it is. Handed over as a file, a picture is taken apart aside; an <img> would be done on the spot.
@@ -111,7 +135,7 @@ export async function read(url) {
       if (node.mesh !== undefined) {
         const { attributes, indices, material } = meshes[node.mesh].primitives[0], form = {};
         form.position = [numbers(attributes.POSITION), 3];
-        form.uv = [numbers(attributes.TEXCOORD_0), 2];
+        if (attributes.TEXCOORD_0 !== undefined) form.uv = [numbers(attributes.TEXCOORD_0), 2];
         if (attributes.NORMAL !== undefined) form.normal = [numbers(attributes.NORMAL), 3];
         if (attributes.COLOR_0 !== undefined) form.color = [numbers(attributes.COLOR_0), WIDTHS[accessors[attributes.COLOR_0].type]];
         group.add(new Mesh(shape(form, numbers(indices)), new MeshBasicMaterial({ ...look(material), vertexColors: !!form.color })));
@@ -207,24 +231,37 @@ export function fine(renderer, samples = 4) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
     return good;
   }
+  function size(w, h) {
+    if (target.width !== 2 * w || target.height !== 2 * h) { target.setSize(2 * w, 2 * h); fresh = true; }
+  }
+  function check() {
+    if (fresh && !poor && !whole()) {
+      poor = true;
+      renderer.setRenderTarget(null);
+      target.dispose();
+    }
+    fresh = false;
+    return !poor;
+  }
   return {
     sheet,
+    // Both ahead of the first draw, which would wait for them: the buffers, and once the card has had time, the check.
+    reserve(w, h) {
+      if (poor) return;
+      size(w, h);
+      renderer.initRenderTarget(target);
+    },
+    check,
     // part: left, top, width and height, in pixels of the canvas, which has a size of [wide, high] before its sharpness.
     // False where it cannot: then it has to be drawn the plain way.
     draw(scene, camera, [left, top, w, h], [wide, high]) {
       if (poor) return false;
       const { view } = camera, sharp = renderer.getPixelRatio(), k = 1 / sharp, W = Math.round(wide * sharp), H = Math.round(high * sharp);
-      if (target.width !== 2 * w || target.height !== 2 * h) { target.setSize(2 * w, 2 * h); fresh = true; }
+      size(w, h);
       eye.copy(camera);
       eye.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX + (left / W) * wide, view.offsetY + (top / H) * high, (w / W) * wide, (h / H) * high);
       renderer.setRenderTarget(target);
-      if (fresh && !whole()) {
-        poor = true;
-        renderer.setRenderTarget(null);
-        target.dispose();
-        return false;
-      }
-      fresh = false;
+      if (!check()) return false;
       renderer.clear();
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);
