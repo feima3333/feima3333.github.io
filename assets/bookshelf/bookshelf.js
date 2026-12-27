@@ -1228,14 +1228,12 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   listen(window, "pointermove", (e) => {
     if (e.pointerType === "mouse") { wantX = (e.clientX / screen.w) * 2 - 1; wantY = (e.clientY / screen.h) * 2 - 1; }
     const b = current || closing || e.pointerType !== "mouse" || !shelf.contains(e.target) ? null : pick(e);
-    if (!LEAN && thrifty && current?.p === 1) {
-      // The reading pose has no tilt. Pointer movement alone needs no new picture.
-      tiltX = wantX; tiltY = wantY;
-      return;
-    }
     if (b) warm(b);
-    all.forEach((o) => { o.over = o === b; });
+    let moved = false;
+    all.forEach((o) => { if (o.over !== (o === b)) { o.over = o === b; moved = true; } });
     shelf.style.cursor = b ? "pointer" : "";
+    // Only a book on its way tilts with the pointer. On the shelf and while it is read, a new picture would be the same one.
+    if (current ? current.p === 1 : !closing) { tiltX = wantX; tiltY = wantY; if (!moved) return; }
     wake();
   });
   for (const area of [canvas, shelf]) listen(area, "pointerup", (e) => {
@@ -1278,6 +1276,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
 
   // ── loop: runs only while something moves ────────────────────────────────
   let raf = 0, last = 0, shown = false, raced = false, ready = 0, slow = 0, quick = 0;
+  let empty = false; // The shelf is off the screen, and the picture has been drawn without it.
   function step(dt) {
     let busy = false;
     all.forEach((b) => { if (b.step(dt)) busy = true; });
@@ -1290,9 +1289,12 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     follow();
     all.forEach((b) => { if (b.root.visible) pose(b); });
     placeLinks(); letter();
-    pencil.uniforms.slide.value = (screen.h - shelf.getBoundingClientRect().top);
+    // The shadow under the shelf reaches a seventh of its height beyond its block of the page.
+    const box = shelf.getBoundingClientRect(), beyond = box.height * 0.3, gone = !current && !closing && !settling && (box.bottom < -beyond || box.top > screen.h + beyond);
+    pencil.uniforms.slide.value = screen.h - box.top;
     if (!busy || (!LEAN && current?.p === 1)) fine = 1; // At rest it is as fine as it can be.
-    draw();
+    if (!gone || !empty) draw();
+    empty = gone;
     clearTimeout(ready);
     if (thrifty && current && !busy) ready = setTimeout(() => {
       if (!current || raf) return;
@@ -1316,7 +1318,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     last = now;
     // Hover already draws at full cost. A sustained run can disprove a busy startup.
     if (!LEAN && thrifty && !current && !closing) {
-      quick = past > 0 && past <= 0.017 ? quick + 1 : 0;
+      quick = past > 0 && past <= 0.017 && !empty ? quick + 1 : 0;
       if (quick >= 10) { thrifty = false; allowed = 1; }
     }
     if (thrifty && raced) {
@@ -1354,7 +1356,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     }
     renderer.getDrawingBufferSize(size);
     fit(size.x, size.y);
-    kept = null;
+    kept = null; empty = false;
     for (const o of [type, ...links]) put(o, ""); // Laid again once the page is at rest, or when the book is open.
     pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
     camera.aspect = screen.w / screen.h;
