@@ -297,9 +297,11 @@ function make(records) {
   let worked = 0, since = 0, soon = false, opened = 0, stirred = performance.now();
   for (const type of ["pointerdown", "pointermove", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
   // No piece is made while something moves: a record in the air, a finger on them, the card that has just opened.
-  // Ahead of time it also waits until the page is left alone (its body has a class while the manuscript unrolls).
+  // Ahead of time it also waits until the page is left alone (its body has a class while the manuscript unrolls). With a
+  // mouse it waits for the plain homepage: the manuscript has drawings of its own to make and to move.
+  const fingers = matchMedia("(any-pointer: coarse)").matches;
   const still = () => shown ? !busy && !air.size && !pressed && performance.now() - opened > 700
-    : soon || (performance.now() - stirred > 1200 && !document.body.className && !document.hidden);
+    : soon || (performance.now() - stirred > 1200 && !document.body.className && !document.hidden && (fingers || document.body.dataset.skin !== "manuscript"));
   const breath = async () => {
     worked += performance.now() - since;
     if (worked > PATIENCE) throw new Error("This machine would be slow with them.");
