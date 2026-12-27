@@ -5,7 +5,7 @@
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
 import { createCrate } from "./crate.js?v=97";
-import { createPen, ROOM as SHEET } from "./pen.js?v=97";
+import { createPen, ROOMS } from "./pen.js?v=97";
 import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=97";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
@@ -31,6 +31,7 @@ const STONE = { long: 1130, deep: 160, under: 50, front: 41.16, high: 251.16, en
 
 // busy() says when something else needs the screen to itself.
 export async function createLedge(place, { cup, music, disc, button, rest, busy }) {
+  const UPRIGHT = PHONE.matches; // There the sheet stands on end, and the pen lies along it.
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
@@ -63,7 +64,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     stone: paint(at("stone.webp"), true), wall: paint(at("wall.webp"), true), ends: paint(at("ends.webp"), true),
     in: paint(at("cup-in.webp")), out: paint(at("cup-out.webp")), dish: paint(at("cup-dish.webp")), spoon: paint(at("cup-spoon.webp")),
     shade: paint(at("gramophone-shadow.webp"), true),
-    labels: paint(at("crate-labels.webp"), true), cup: read(at("cup.glb")), pen: read(at("pen.glb")), gramophone: read(at(PHONE.matches ? "gramophone-small.glb" : "gramophone.glb")),
+    labels: paint(at("crate-labels.webp"), true), cup: read(at("cup.glb")), pen: read(at(UPRIGHT ? "pen-upright.glb" : "pen.glb")), gramophone: read(at(PHONE.matches ? "gramophone-small.glb" : "gramophone.glb")),
   };
   // What only the box of records wears. It is fetched where there is a box.
   const own = { wood: later(at("crate-wood.webp"), true), sleeves: later(at("crate-sleeves.webp"), true), crateShade: later(at("crate-shadow.webp"), true) };
@@ -131,7 +132,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   coffee.add(got.cup.whole);
 
   await rest();
-  const pen = createPen({ got, drawn, over, calm, wake: () => wake() });
+  const pen = createPen({ got, upright: UPRIGHT, drawn, over, calm, wake: () => wake() });
   writing.add(pen.group);
   writing.position.z = 4;
 
@@ -220,9 +221,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     }
     // The pen lies to the right of the cup, on its sheet where there is room for that.
     const free = (axes[1] - axes[0]) / scale - ASIDE.dish - (roomy ? ASIDE.music + ASIDE.half : ASIDE.base);
-    const sheet = !PHONE.matches && free >= 2 * (SHEET.sheet + SHEET.air), half = sheet ? SHEET.sheet : SHEET.pen;
-    const smaller = Math.min(PHONE.matches ? 0.86 : 1, free / 2 / (half + SHEET.air / 2));
-    axes.push(axes[0] + (ASIDE.dish + (sheet ? half + SHEET.air : free / 2)) * scale);
+    const { sheet: whole, pen: alone, air } = ROOMS[UPRIGHT ? "upright" : "across"];
+    const sheet = UPRIGHT || free >= 2 * (whole + air), half = sheet ? whole : alone;
+    const smaller = Math.min(PHONE.matches ? 0.9 : 1, free / 2 / (half + air / 2));
+    axes.push(axes[0] + (ASIDE.dish + (sheet && !UPRIGHT ? half + air : free / 2)) * scale);
     pen.fit(sheet, smaller, scale);
     crate.root.hidden = !roomy;
     if (!roomy) { crate.close(); crate.settle(); }
@@ -285,7 +287,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
         shade.visible = true;
       } else if (one === writing) {
         const sharp = renderer.getPixelRatio(), k = scale * sharp, [x, y] = seen(writing, 0, 0, 0);
-        if (!closer.draw(scene, camera, [Math.floor(x * sharp - 90 * k), Math.floor(y * sharp - 62 * k), Math.ceil(180 * k), Math.ceil(110 * k)], [box.w, box.h])) renderer.render(scene, camera);
+        if (!closer.draw(scene, camera, [Math.floor(x * sharp - 90 * k), Math.floor(y * sharp - 72 * k), Math.ceil(180 * k), Math.ceil(120 * k)], [box.w, box.h])) renderer.render(scene, camera);
       } else renderer.render(scene, camera);
       // What the page puts over the drawing follows it: the steam over the rim, and where a record lands.
       const place = (...to) => { const [x, y] = seen(...to); return [x - ROOM.side, y + box.top]; };

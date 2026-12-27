@@ -7,10 +7,12 @@ const SIZE = 0.66, MIDDLE = 30; // Units to a millimetre: a little larger than l
 const TRAVEL = 9, SHUT = 8.6; // Millimetres: how far the nib and the button go, and when the nose closes behind the nib.
 // The way of the button in thousandths of a second. It is pressed past the click both times, and springs back.
 const PRESS = 110, BACK = 170, PAST = 1.6;
-// Units, from the middle of the sheet or of the pen: how far they reach to either side, and the air they need.
-export const ROOM = { sheet: 73, pen: 46, air: 12 };
+// Units, from the middle of the sheet or of the pen: how far they reach to either side, and the air they need. The sheet
+// lies across, or on end where there is little room to the sides (pen-upright.glb).
+export const ROOMS = { across: { sheet: 73, pen: 46, air: 12 }, upright: { sheet: 42, pen: 42, air: 8 } };
+const OFF = { across: 0, upright: 12 }; // How far the middle of the two together is from that of the sheet.
 
-export function createPen({ got, drawn, over, calm, wake }) {
+export function createPen({ got, upright, drawn, over, calm, wake }) {
   const group = new Group(), { pen, body, nib, button, shutter, note, penShade, noteShade } = got.pen.parts, line = burin();
   group.add(got.pen.whole);
   group.scale.setScalar(SIZE);
@@ -68,12 +70,12 @@ export function createPen({ got, drawn, over, calm, wake }) {
     fit(sheet, size, scale) {
       note.visible = noteShade.visible = sheet;
       group.scale.setScalar(SIZE * size);
-      group.position.x = sheet ? 0 : -MIDDLE * size;
+      group.position.x = (sheet ? -OFF[upright ? "upright" : "across"] : -MIDDLE) * size;
       line.width.value = scale * size * 0.55;
     },
     // Where the button of the page lies. spot() turns a place on the ledge into one on the page.
     touch(spot) {
-      const ends = [[-7, 0, 0], [70, 0, 0], [140, 0, 0]].map((at) => spot(pen, ...at)), xs = ends.map(([x]) => x), ys = ends.map(([, y]) => y);
+      const ends = [[-7, 0, 0], [140, 0, 0]].map((at) => spot(pen, ...at)), xs = ends.map(([x]) => x), ys = ends.map(([, y]) => y);
       const left = Math.min(...xs) - 4, high = Math.max(40, Math.max(...ys) - Math.min(...ys) + 16), middle = (Math.min(...ys) + Math.max(...ys)) / 2;
       root.style.cssText = `left: ${left}px; top: ${middle - high / 2}px; width: ${Math.max(...xs) + 4 - left}px; height: ${high}px`;
     },
