@@ -2,8 +2,8 @@
    for good where it cannot be or motion is reduced, this still picture of it stands there, with the needle up or down. */
 .page .gramophone.gramophone { --still: url("../gramophone/still.webp"); opacity: 1; background: none; }
 :root[data-theme="dark"] .page .gramophone.gramophone { --still: url("../gramophone/still-dark.webp"); }
-/* The engraving keeps its place, because a record flies to its turntable. Only the sound is seen of it. */
-.page .gramophone__art > :not(.g-sound) { visibility: hidden; }
+/* The engraving keeps its place, because a record flies to its turntable. */
+.page .gramophone__art > * { visibility: hidden; }
 .page .gramophone::before,
 .gramophone__model {
   position: absolute;
@@ -21,3 +21,12 @@
 .page .gramophone.is-modelled::before { visibility: hidden; }
 .gramophone__model { visibility: hidden; }
 .page .gramophone.is-modelled .gramophone__model { visibility: visible; }
+/* The sound that leaves the horn (gramophone-sound.js). */
+.gramophone__sound {
+  position: absolute;
+  max-width: none;
+  color: #4a4238;
+  pointer-events: none;
+}
+:root[data-theme="dark"] .page .gramophone__sound { color: #cfc5b2; }
+#manuscript .gramophone__sound { color: #4b3320; }

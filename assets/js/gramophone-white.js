@@ -2,6 +2,7 @@
 // that can be seen from more than one side. gramophone.js runs it. This only shows what the button says (data-state,
 // data-changing, --label). gramophone-white.css puts a still picture of the same model there from the start; the
 // drawing takes its place once the page is at rest. In the manuscript there is another one.
+import { sound, unseen } from "./gramophone-sound.js?v=84";
 const YAW = 26.03, PITCH = 24.97; // Degrees: how the engraving is seen, from the left and from above. It has no perspective.
 // Its box is 184 by 269 units. A centimetre of the model is 2.86 of them, and the middle of its foot stands at 81, 236.5.
 const BOX = [184, 269], CM = 2.86, FOOT = [81, 236.5];
@@ -340,6 +341,13 @@ function stand(button) {
   // up it is seen less from above. As the page goes down, it turns towards the reader.
   const eye = { yaw: YAW, pitch: PITCH }, goal = { yaw: YAW, pitch: PITCH };
   let size = null;
+  // Where the points of the model are seen, from the corner of the button. The sound asks for it (gramophone-sound.js), and
+  // in the manuscript another one answers.
+  button.sight = () => {
+    const [a, b, , , d, , g, h] = seenFrom(eye.yaw, eye.pitch), { clientWidth: w, clientHeight: t } = button, one = Math.min(w / BOX[0], t / BOX[1]);
+    return ([x, y, z]) => [w / 2 + (FOOT[0] - BOX[0] / 2 + CM * (a * x + g * z)) * one, t / 2 + (FOOT[1] - BOX[1] / 2 - CM * (b * x + d * y + h * z)) * one];
+  };
+  sound(button);
   function look() {
     const box = button.getBoundingClientRect(), far = root.scrollHeight - innerHeight;
     const left = Math.max(0, innerWidth - box.right - 40) / innerWidth, up = Math.max(0, innerHeight - box.bottom - 40) / innerHeight;
@@ -358,21 +366,16 @@ function stand(button) {
   }
   function show() {
     const at = (name) => moves[name].at;
-    // The sound leaves from the right edge of the horn, which is about 98 units from the middle at the most, and 58 cm up.
-    const aside = 98 * (Math.cos(eye.yaw * RAD) - Math.cos(YAW * RAD)), down = 58 * CM * (Math.cos(PITCH * RAD) - Math.cos(eye.pitch * RAD));
-    button.querySelector(".g-sound")?.setAttribute("transform", `translate(${aside.toFixed(1)} ${down.toFixed(1)})`);
     drawing.draw({
       ...eye, ...size, tints, turned, swing: at("swing"), lift: at("lift"), wind: at("wind") + at("hint"),
       breath: at("breath") * 0.006 * (1 - Math.cos(sighs * 2 * Math.PI / 1.5)), bare: "changing" in button.dataset,
     });
   }
-  // Out of sight: off the screen, or under the player, which covers it on a phone.
   let checked = 0, away = false;
   function gone(now) {
     if (now - checked < 250) return away;
     checked = now;
-    const own = button.getBoundingClientRect(), top = canvas.getBoundingClientRect().top, over = document.querySelector(".player.is-shown")?.getBoundingClientRect();
-    return (away = own.bottom < 0 || top > innerHeight || (!!over && over.left <= own.left && over.right >= own.right && over.top <= top && over.bottom >= own.bottom));
+    return (away = unseen(button.getBoundingClientRect()));
   }
   function tick(now) {
     frame = 0;
