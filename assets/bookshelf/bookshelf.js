@@ -149,6 +149,9 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   camera.position.z = 6;
+  // Lay the type out once in the reading view, even while the shelf has the picture's perspective.
+  const printCamera = camera.clone();
+  printCamera.updateMatrixWorld();
   // Has the shaders of something made beside the page. Without `to` they are for the screen.
   const begin = (what, to = null, where = null) => {
     const materials = [];
@@ -850,7 +853,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     readPose = { z: zr - T / 2 * rs, x: view.tall ? w / 2 - (PW + PILE + 0.012) * rs : 0, y: h * bar * 0.5, s: rs };
     all.forEach((b) => b.turn());
   }
-  let readPose, lift = 0;
+  let readPose, lift = 0, pictureView = null, scrolled = -Infinity;
   // With every book on the shelf the drawing lies on the page and scrolls with it, by itself; each frame
   // only brings it back under the screen. It is held to the screen while a book is out.
   function anchor() {
@@ -864,7 +867,23 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   // Moves the furniture with the page, so that the wall behind it scrolls exactly with the text.
   function follow() {
     const box = shelf.getBoundingClientRect();
-    lift = (0.5 - (box.top + box.height / 2) / screen.h) * view.h * ((6 - wall.position.z) / 6);
+    const line = 0.5 - (box.top + box.height / 2) / screen.h;
+    let aim = line;
+    // The pictures were drawn in the middle of a 900 or 844 px view. Frame that view here,
+    // then give back just its initial offset while the page continues to move underneath.
+    if (pictureView) {
+      const { offset, start } = pictureView;
+      // With reduced motion keep the picture's perspective until the book obscures the shelf.
+      const left = CALM ? (current?.p >= 0.5 ? 0 : 1) : 1 - ease(performance.now() - start, 0, 900);
+      const h = mix(screen.h, narrow.matches ? 844 : 900, left), w = h * screen.w / screen.h;
+      camera.position.z = 6 * (h / screen.h);
+      // Keep the sightline between the picture and the window, even across a jump past the centre.
+      aim = CALM ? 0 : clamp(line - offset * left / screen.h, Math.min(0, line), Math.max(0, line));
+      const shift = line * screen.h - aim * h;
+      if (left) camera.setViewOffset(w, h, (w - screen.w) / 2, (h - screen.h) / 2 + shift, screen.w, screen.h);
+      else { camera.aspect = printCamera.aspect; camera.clearViewOffset(); pictureView = null; }
+    }
+    lift = aim * view.h * ((camera.position.z - wall.position.z) / 6);
     furniture.position.y = furniture.userData.y + lift;
     key.position.y = 2.9 + lift; key.target.position.y = lift;
   }
@@ -916,12 +935,13 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   function take(b, touched = false) {
     if (current || closing) return;
     current = b; b.over = false; b.goal = 1; setsOff = primed = true; begun = performance.now(); late = 0;
+    if (pictureView?.start === Infinity) pictureView.start = begun;
+    wake(); // Count the work of taking the book in its first frame.
     fill(b.data); bar();
     later = touched;
     settling = null; clearTimeout(settled);
     if (!later) attend();
     warm(b);
-    wake();
   }
   function attend() {
     later = false;
@@ -1165,7 +1185,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   function onPage(b, x, y) {
     const bent = b.leaves[b.last + 1].userData.g.attributes.position, at = clamp(x / PAGE[0]) * SEG, i = Math.min(SEG - 1, Math.floor(at));
     corner.set(mix(bent.getX(i), bent.getX(i + 1), at - i), (0.5 - y / PAGE[1]) * PH, mix(bent.getZ(i), bent.getZ(i + 1), at - i));
-    b.root.localToWorld(corner).project(camera);
+    b.root.localToWorld(corner).project(printCamera);
     return [((corner.x + 1) / 2) * screen.w, ((1 - corner.y) / 2) * screen.h];
   }
   // Lays the real links over the printed ones.
@@ -1287,6 +1307,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     if (!readPose) return false;
     anchor();
     follow();
+    if (!CALM && pictureView && pictureView.start !== Infinity) busy = true;
     all.forEach((b) => { if (b.root.visible) pose(b); });
     placeLinks(); letter();
     // The shadow under the shelf reaches a seventh of its height beyond its block of the page.
@@ -1359,7 +1380,8 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     kept = null; empty = false;
     for (const o of [type, ...links]) put(o, ""); // Laid again once the page is at rest, or when the book is open.
     pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
-    camera.aspect = screen.w / screen.h;
+    printCamera.aspect = camera.aspect = screen.w / screen.h;
+    printCamera.updateProjectionMatrix();
     camera.updateProjectionMatrix();
     layout(); wake();
   }
@@ -1370,7 +1392,13 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   const sizes = new ResizeObserver(again);
   sizes.observe(shelf);
   stops.signal.addEventListener("abort", () => sizes.disconnect());
-  listen(window, "scroll", () => { if (later) attend(); wake(); }, { passive: true, capture: true });
+  listen(window, "scroll", () => {
+    scrolled = performance.now();
+    if (pictureView) kept = null; // A centred view can scroll without a change in lift.
+    if (pictureView?.start === Infinity) pictureView.start = scrolled;
+    if (later) attend();
+    wake();
+  }, { passive: true, capture: true });
 
   // Pictures and shaders go to the graphics card in pieces, before the first drawing asks for all of them.
   {
@@ -1443,6 +1471,10 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     show(open) {
       const picture = container.querySelector(".bookshelf__still"), held = document.activeElement === picture;
       shown = true; resize();
+      const box = shelf.getBoundingClientRect(), now = performance.now();
+      pictureView = CALM || (box.bottom > 0 && box.top < screen.h)
+        ? { offset: screen.h / 2 - (box.top + box.height / 2), start: now - scrolled < 60 ? now : Infinity } : null;
+      if (!pictureView && camera.view?.enabled) { camera.position.z = 6; camera.clearViewOffset(); }
       if (open) all[0].hover = 1; // As it stands in the picture.
       step(0.001); // Drawn once before it is seen.
       layer.classList.add("is-shown");
