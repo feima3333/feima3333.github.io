@@ -299,7 +299,8 @@ export function createManuscript(rollUpAsked) {
   const roll = createRoll(images[1]); // Without a canvas nothing has been put in the page yet.
   // The steam waits while a book is off the shelf.
   const reading = () => !!document.querySelector(".bookshelf--layer.is-away");
-  const mug = coffee(reading);
+  const TOUCH = matchMedia("(hover: none)").matches, mug = coffee(reading);
+  let opening = null; // This time that the manuscript lies open.
   const table = $(".ms-ledge", sheet), corner = $(".ms-music", sheet);
   corner.before(mug.cup);
   images.push($(".ms-face", sheet), ...$$("img", table));
@@ -355,7 +356,7 @@ export function createManuscript(rollUpAsked) {
   }
   function draw() {
     const asking = loadShelf();
-    asking.then((books) => {
+    return asking.then((books) => {
       if (asking !== shelf || !isOpen || place.classList.contains("is-drawn")) return;
       const { top, bottom } = place.getBoundingClientRect(), seen = bottom > 0 && top < innerHeight;
       if (!books?.show(!!asked && seen)) return giveUp();
@@ -696,9 +697,16 @@ export function createManuscript(rollUpAsked) {
       stays = false;
       note.hidden = true;
       quiet = performance.now() + 600;
-      setTimeout(() => mug.steam(isOpen), 600);
-      loadLedge().then((made) => isOpen && made?.show());
-      draw();
+      const opened = (opening = {}), rise = () => isOpen && opened === opening && mug.steam(true);
+      const drawn = [loadLedge().then((made) => isOpen && made?.show()), draw()];
+      if (!TOUCH) setTimeout(rise, 600);
+      else {
+        // On a phone the steam and the making of the two drawings hold each other up: the page stumbles, and the shelf takes
+        // twice as long. So there it rises once both stand, or cannot be had. A reader who never lets go of the page keeps the
+        // ledge waiting, but not the steam.
+        Promise.allSettled(drawn).then(() => setTimeout(rise, 600));
+        setTimeout(rise, 12000);
+      }
     },
     pack() {
       isOpen = false;
