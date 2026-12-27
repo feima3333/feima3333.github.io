@@ -37,6 +37,9 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   const steam = cup.querySelector("canvas");
   await rest();
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  // Ask while the card has nothing to finish, or the first picture may have to wait for every shader.
+  renderer.capabilities.getMaxAnisotropy();
+  renderer.extensions.has("KHR_parallel_shader_compile");
   renderer.setClearColor(0, 0);
   renderer.autoClear = false;
   // The graphics card may drop it at any time. The pictures then stay, or come back.
@@ -203,11 +206,11 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   }
 
   // ── Where things are ──
-  let u = 0, box = null, tall = 0, far = 0, axes = [], dirty = true, sized = "";
+  let u = 0, box = null, height = 0, axes = [], dirty = true, sized = "";
   function layout() {
     const wide = place.clientWidth;
     if (!wide) return false;
-    tall = innerHeight;
+    height = innerHeight;
     u = music.getBoundingClientRect().width / 1.85;
     const front = place.querySelector(".ms-ledge__front").offsetTop;
     box = { w: wide + 2 * ROOM.side, h: Math.round((ROOM.above + ROOM.below) * u), top: Math.round(front - ROOM.above * u), front };
@@ -217,9 +220,6 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       sized = size;
       renderer.setDrawingBufferSize(box.w, box.h, sharp);
     }
-    far = tall / 2 / Math.tan((FOV / 2) * RAD);
-    camera.near = far / 4;
-    camera.far = far * 3;
     const scale = u / 100;
     all.scale.setScalar(scale);
     nib.width.value = scale;
@@ -254,9 +254,18 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     };
     return busy() ? null : see;
   }
+  // The pictures fit a window 8.65 measures of --u tall, with the front edge 85.5% of the way down it.
+  let after = 0, start = 0, opening = 1, from = 0;
   function draw() {
     const scale = u / 100;
-    const top = calm.matches ? tall * LINE - ROOM.above * u : place.getBoundingClientRect().top + box.top;
+    const picture = calm.matches ? 1 : 1 - ease(opening), tall = height + (8.65 * u - height) * picture;
+    const far = tall / 2 / Math.tan((FOV / 2) * RAD);
+    camera.near = far / 4;
+    camera.far = far * 3;
+    const here = place.getBoundingClientRect().top + box.top, line = (here + ROOM.above * u) / height;
+    // Give back the difference alone: the scroll itself goes with the reader from the first step.
+    if (calm.matches || (!opening && (!start || start === after))) from = line;
+    const top = picture ? (line + (0.855 - from) * picture) * tall - ROOM.above * u : here;
     // The lens stays with the window and the ledge rides past it: that alone turns it. It is square to the thing it
     // looks at, or round things at the side would look crooked from the middle.
     const aim = (x) => {
@@ -411,6 +420,15 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       return;
     }
     const moving = step(now, Math.min(now - last, 50) / 1000), place = calm.matches ? 0 : scrollY;
+    // Only the first scroll sets it off, and only once the pictures have gone.
+    if (!opening && !start && place !== was) start = Math.max(after, now);
+    if (start && opening < 1) {
+      if (now < start) frame ||= requestAnimationFrame(tick);
+      else {
+        opening = Math.min(1, (now - start) / 900);
+        dirty = true;
+      }
+    }
     last = now;
     if (moving || dirty || place !== was) {
       dirty = false;
@@ -425,7 +443,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     frame = requestAnimationFrame(tick);
   }
   addEventListener("scroll", wake, { passive: true });
-  calm.addEventListener("change", () => { dirty = true; wake(); });
+  calm.addEventListener("change", () => { opening = 1; dirty = true; wake(); });
   new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; if (!seen) crate.close(); wake(); }, { rootMargin: "80px" }).observe(place);
   // The bars of a phone come and go while it scrolls. Only a new width is a new layout there.
   let wide = 0;
@@ -569,7 +587,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
         for (const one of finer.values()) if (used(one)) one.check();
         await nextFrame(); // Leave the first drawing a frame to itself.
         if (gone()) return;
-        if (wide !== innerWidth || tall !== innerHeight) layout();
+        if (wide !== innerWidth || height !== innerHeight) layout();
       }
       shown = true;
       if (!canvas.isConnected) place.prepend(canvas);
@@ -577,8 +595,12 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       if (!pen.root.isConnected) canvas.after(pen.root); // Under the lists that open over the ledge.
       heed(true);
       step(performance.now(), 0);
+      opening = resize && !calm.matches ? 0 : 1;
+      was = scrollY;
+      start = 0;
       draw();
       place.classList.add("is-live"); // It comes up over the pictures (ledge.css).
+      after = performance.now() + 400;
       button.sight = sight;
       wake();
     },
