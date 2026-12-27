@@ -1129,7 +1129,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
     if (scrolls && !magnified()) e.preventDefault();
   }, true);
   // Focus shows only to someone who is using the keyboard.
-  listen(window, "keydown", () => { for (const o of [layer, shelf]) o.classList.add("by-key"); }, true);
+  listen(window, "keydown", (event) => { if (event.key !== "Escape") for (const o of [layer, shelf]) o.classList.add("by-key"); }, true);
   listen(window, "pointerdown", () => { for (const o of [layer, shelf]) o.classList.remove("by-key"); }, true);
   // The page stays where it is while a book is open. After a pinch, one finger moves the enlarged view.
   const magnified = () => (window.visualViewport?.scale ?? 1) > 1.01;

@@ -238,7 +238,8 @@
   const hover = window.matchMedia("(hover: hover)");
   function near(event) {
     if (event.pointerType === "touch" || (event.type === "focus" && !hover.matches)) return warm();
-    const touching = event.type !== "focus";
+    // A mouse button that goes down on the seal gives it the focus as well.
+    const touching = event.type !== "focus" || !seal.matches(":focus-visible");
     window.clearTimeout(leftTimer);
     load().then((ready) => state === "standard" && ready.near(touching)).catch(function () {});
   }

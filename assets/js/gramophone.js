@@ -79,9 +79,11 @@
     button.style.bottom = spot ? keep(spot.bottom, high - button.offsetHeight) : "";
   }
 
-  // The keyboard's place is marked only when it was reached by keyboard.
+  // The keyboard's place is marked only when it was reached by keyboard, not when Escape has closed the list.
   let keyed = false;
-  document.addEventListener("keydown", () => (keyed = true), true);
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Tab") keyed = true;
+  }, true);
   document.addEventListener("pointerdown", function () {
     keyed = false;
     button.classList.remove("is-keyed");
