@@ -22,6 +22,7 @@ export async function createPen({ got, drawn, over, calm, rest, wake }) {
   pencil.fillStyle = "#fff";
   pencil.fillRect(0, 0, 1, 1);
   const plain = new CanvasTexture(white), paint = drawn(plain, { vertexColors: true });
+  got.pen.maps.push(plain); // It goes to the graphics card with the others, before the first drawing.
   for (const part of [body, nib, button, shutter]) {
     const mesh = part.children[0];
     mesh.material = paint;
