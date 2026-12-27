@@ -294,7 +294,7 @@ export function createManuscript(rollUpAsked) {
   // The bookshelf is heavy, so it loads once the manuscript lies open. It draws over the page
   // and has to go before the roll moves. Until then, or if it takes too long, its picture stands there.
   const place = $(".ms-shelf", sheet);
-  let shelf = null, isOpen = false, quiet = 0, asked = 0;
+  let shelf = null, faded = false, isOpen = false, quiet = 0, asked = 0;
   // It is made a piece at a time, in idle moments, and never between the click and the moment
   // the page has come to rest. Someone who has asked for the book is not kept waiting.
   const rest = async () => {
@@ -304,7 +304,7 @@ export function createManuscript(rollUpAsked) {
   function loadShelf() {
     shelf ||= rest()
       .then(() => import("../bookshelf/bookshelf.js?v=76"))
-      .then((module) => module.createBookshelf(place, { rest }))
+      .then((module) => module.createBookshelf(place, { rest, faded: () => faded }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
         return null;
@@ -496,12 +496,16 @@ export function createManuscript(rollUpAsked) {
       twin.removeAttribute("data-skin-toggle");
       twin.inert = true;
       twin.style.cssText = "position: fixed; z-index: 70; top: -20px; left: 40%; color: #00000003; pointer-events: none";
+      // The fade under an open book.
+      const foot = document.createElement("div");
+      foot.className = "bookshelf bookshelf--layer is-shown is-primed";
       // The reader is on the seal, or has opened it: everything is there again, and drawn as it is needed.
       bare = () => {
         bare = () => {};
         over = true;
         without("");
         twin.remove();
+        foot.remove();
         show("");
       };
       const steps = [
@@ -536,6 +540,7 @@ export function createManuscript(rollUpAsked) {
           $(".skin-seal__mark", twin).style.visibility = "hidden";
           $(".skin-seal__label", twin).style.cssText = `transition: none; opacity: ${opacity}; will-change: opacity, transform; transform: translate(${x}, -50%)`;
         }]),
+        ["foot", () => document.body.append(foot)],
       ];
       for (const [name, act] of steps) {
         do await new Promise((go) => setTimeout(go, 80));
@@ -547,7 +552,10 @@ export function createManuscript(rollUpAsked) {
         act();
         await drawn();
         performance.measure(`rehearsed ${name}`, { start: from });
-        if (act === steps.at(-1)[1]) fresh = false;
+        if (act === steps.at(-1)[1]) {
+          fresh = false;
+          faded = true;
+        }
       }
       for (const type of stirs) removeEventListener(type, stir, { capture: true });
       removeEventListener("resize", drop);

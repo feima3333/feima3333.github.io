@@ -22,9 +22,10 @@ const BOOKS = [{
 // container: a block element with a height, and in it .bookshelf__still, a picture of the shelf that links to the paper.
 // The picture stands there from the start; the drawing takes its place, unless it cannot be made here.
 // rest() resolves when there is time for the next piece of work, so the shelf can be made while something else moves.
+// faded() says whether the fade at the foot of the screen has been drawn before on this page.
 // Resolves to { show, hide, destroy }, or to null where the picture stays. show(true) also takes down the first book,
 // and show() says whether there is a drawing to see.
-export async function createBookshelf(container, { rest = () => Promise.resolve() } = {}) {
+export async function createBookshelf(container, { rest = () => Promise.resolve(), faded = () => false } = {}) {
   const shelf = document.createElement("div"), layer = document.createElement("div");
   const still = () => {
     layer.remove(); shelf.remove();
@@ -43,7 +44,7 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   pause.over = async (promise) => { worked += performance.now() - since; const value = await promise; since = performance.now(); return value; };
   container.append(shelf);
   try {
-    return await build(container, shelf, layer, still, pause);
+    return await build(container, shelf, layer, still, pause, faded);
   } catch (error) {
     console.info("The bookshelf stays a picture.", error);
     still();
@@ -51,7 +52,7 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   }
 }
 
-async function build(container, shelf, layer, still, rest) {
+async function build(container, shelf, layer, still, rest, faded) {
   shelf.className = "bookshelf__shelf";
   // What the keyboard reaches: one button for each book. The mouse picks in the drawing itself.
   const spines = BOOKS.map((b) => {
@@ -793,7 +794,7 @@ async function build(container, shelf, layer, still, rest) {
   let later = false;
   function take(b, touched = false) {
     if (current || closing) return;
-    current = b; b.over = false; b.goal = 1; setsOff = true; begun = performance.now(); late = 0;
+    current = b; b.over = false; b.goal = 1; setsOff = primed = true; begun = performance.now(); late = 0;
     fill(b.data); bar();
     later = touched;
     settling = null; clearTimeout(settled);
@@ -828,7 +829,7 @@ async function build(container, shelf, layer, still, rest) {
   }
 
   // Gets a book ready while nothing moves, a piece at a time, so that it opens without a pause.
-  let warming = null, primed = false;
+  let warming = null;
   const idle = () => new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 400 }); else requestAnimationFrame(() => setTimeout(go)); }); // Without idle moments, right after a frame: the whole of the next one is left.
   async function warm(b) {
     if (warming === b || b.ready) return;
@@ -858,16 +859,25 @@ async function build(container, shelf, layer, still, rest) {
       allowed = clamp(Math.sqrt(10 / (performance.now() - from)), COARSE, 1);
       at(b, 0);
     }
-    if (!primed) { // What lies over the page, as well.
-      await idle(); if (stop()) return;
-      layer.classList.add("is-primed");
-      await new Promise((go) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); setTimeout(go, 500); }); // No frames come in a tab out of sight.
-      layer.classList.remove("is-primed");
-      primed = !document.hidden;
-      if (stop()) return;
-    }
     b.ready = true;
     wake(); // Once that is over, the strokes.
+  }
+  // The fade at the foot of the screen, which comes with an open book, is a new kind of drawing to the browser. Making it
+  // can hold up a frame or two, so that waits until the reader has let go of everything for a while.
+  let primed = false, priming = false, stirred = 0;
+  for (const type of ["pointermove", "pointerdown", "wheel", "scroll", "keydown"]) listen(window, type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  async function prime() {
+    if (priming) return;
+    priming = true;
+    while (shown && !primed && !faded()) {
+      await new Promise((go) => setTimeout(go, 200));
+      if (!shown || current || closing || document.hidden || !all[0].ready || performance.now() - stirred < 1200) continue;
+      layer.classList.add("is-primed");
+      await new Promise((go) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); setTimeout(go, 500); });
+      layer.classList.remove("is-primed");
+      primed = true;
+    }
+    priming = false;
   }
   const ray = new THREE.Raycaster(), aim = new THREE.Vector2(), from = V(0, 0, 0), way = V(0, 0, 0);
   const HULL = [["x", -0.03, W], ["y", -H / 2, H / 2], ["z", -T / 2 - BOARD, T / 2 + BOARD]];
@@ -1141,6 +1151,7 @@ async function build(container, shelf, layer, still, rest) {
       if (held) spines[0].focus({ preventScroll: true });
       if (open) take(all[0], LEAN && !held);
       else if (all.length === 1) warm(all[0]);
+      prime();
       return true;
     },
     hide() { if (current) current.goal = 0; current = closing = warming = settling = null; clearTimeout(settled); placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
