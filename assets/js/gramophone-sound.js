@@ -68,8 +68,8 @@ export function sound(button) {
     lines = (button.words?.() || []).map((one) => [one.left - own.left, one.top - own.top, one.right - own.left, one.bottom - own.top])
       .filter(([l, t, r, b]) => r > left - CLEAR[1] && b > top - CLEAR[1] && l < left + w / sharp + CLEAR[1] && t < top + h / sharp + CLEAR[1]);
   }
-  // How much the text leaves of them at a point: from 0 to 1.
-  function free(x, y) {
+  // How much these lines leave of them at a point: from 0 to 1.
+  function free(lines, x, y) {
     let near = CLEAR[1];
     for (const [l, t, r, b] of lines) near = min(near, hypot(max(l - x, 0, x - r), max(t - y, 0, y - b)));
     const k = clear((near - CLEAR[0]) / (CLEAR[1] - CLEAR[0]));
@@ -88,10 +88,10 @@ export function sound(button) {
     count = 0;
     const deep = 3.4 * DEEP * max(min(1, high / 43), high / 58) * sharp, lightX = 0.62 * deep, lightY = 0.78 * deep, // As steep at any size.
       aimX = cos(FACING), aimY = -sin(FACING);
-    for (let j = 0; j < h - 1; j++) for (let k = 0, y = top + (j + 0.5) / sharp - my, low = clear((1.35 - y / high) / 0.75); k < w - 1; k++) {
+    for (let j = 0; j < h - 1; j++) for (let k = 0, y = top + (j + 0.5) / sharp - my, low = clear((1.35 - y / high) / 0.75), by = lines.filter(([, t, , b]) => y + my > t - CLEAR[1] && y + my < b + CLEAR[1]); k < w - 1; k++) {
       const i = j * w + k, far = way[i];
       if (far <= 0 || far >= REACH) continue;
-      const x = left + (k + 0.5) / sharp - mx, face = FACE[floor(((x * aimX + y * aimY) / sqrt(x * x + y * y) + 1) * 128)] * low * (lines.length ? free(x + mx, y + my) : 1);
+      const x = left + (k + 0.5) / sharp - mx, face = FACE[floor(((x * aimX + y * aimY) / sqrt(x * x + y * y) + 1) * 128)] * low * (by.length ? free(by, x + mx, y + my) : 1);
       if (face < 0.004) continue;
       points[count] = i * 4;
       parts[count] = far / REACH * PARTS;
