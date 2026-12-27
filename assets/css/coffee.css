@@ -17,6 +17,18 @@
   width: 100%;
   height: auto;
 }
+.ms-coffee canvas {
+  opacity: 0;
+}
+.ms-coffee .is-steaming {
+  opacity: 1;
+  transition: opacity 1.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-coffee .is-steaming {
+    transition: none;
+  }
+}
 .ms-music::before {
   content: "";
   position: absolute;

@@ -16,7 +16,8 @@ function gust(t) {
 
 // A continuous surface parameterized by age and position across the source.
 // Each little patch scatters light. Folds brighten naturally in projection.
-function sheet(d, n, time, depth) {
+// Lays down the part of the sheet between two heights, as fractions of all its rows.
+function sheet(d, n, time, depth, from=0, to=1) {
   const t = time + 120.1;
   const w = n*2, cols = round(n*.82), rows = round(n*1.54);
   const mass = 1.57*n*n/(rows*cols);
@@ -32,7 +33,7 @@ function sheet(d, n, time, depth) {
         *ease((a-3.1)/4.24)*(1-ease((a-7.4)/3.6))
     });
   }
-  for (let j=0; j<rows; j++) {
+  for (let j=round(from*rows), end=round(to*rows); j<end; j++) {
     const age = 9.7*(j+.5)/rows, born = t-age;
     const h = age*.162, lift = ease((age-.85)/4.22), air = ease((age-1.2)/5.4);
     const swell = gust(.41*born), roll = gust(.66*born+51);
@@ -105,15 +106,18 @@ function soften(a,b,w,r) {
 
 function field(n,depth,crisp) {
   const w = n*2, temp = new Float32Array(w*w);
-  let left = new Float32Array(w*w), right = new Float32Array(w*w), stamp;
+  // Moments of the steam, each a twentieth of a second after the one before: two to blend, one in the making.
+  const moments = [0,1,2].map(()=>({at:NaN, done:0, d:new Float32Array(w*w)}));
   const tile = document.createElement('canvas');
   tile.width = tile.height = w;
   const ctx = tile.getContext('2d'), image = ctx.createImageData(w,w), px = image.data;
   // A miniature gets a tighter lens, or its curl fills in.
   const r = crisp ? 1 : max(1,round(n*.018)), offset = round(n*.026);
-  function sample(d,t) {
-    d.fill(0);
-    sheet(d,n,t,depth);
+  // A moment of the steam costs too much for one frame, so it is made in four parts of about equal weight.
+  const PARTS = 4;
+  function part(d,t,i) {
+    if (!i) d.fill(0);
+    if (i<3) return sheet(d,n,t,depth,i/3,(i+1)/3);
     for (let i=0; i<2; i++) {
       soften(d,temp,w,i ? 1 : r);
       soften(temp,d,w,i ? 1 : r);
@@ -125,15 +129,35 @@ function field(n,depth,crisp) {
     }
   }
   // Blend optical depth before lighting.
-  const phase = 2/3;
-  return t => {
-    const tick = 20*t+phase, index = floor(tick), f = tick-index;
-    if (stamp!==index) {
-      if (index===stamp+1) [left,right] = [right,left];
-      else sample(left,(index-phase)/20);
-      sample(right,(index+1-phase)/20);
-      stamp = index;
+  const phase = 2/3, index = t => floor(20*t+phase);
+  // The moment with this number, if need be in place of one that is over.
+  function moment(at, now) {
+    let m = moments.find(m=>m.at===at);
+    if (!m) {
+      m = moments.find(m=>!(m.at>=now && m.at<now+3));
+      m.at = at;
+      m.done = 0;
     }
+    return m;
+  }
+  const add = m => part(m.d,(m.at-phase)/20,m.done++);
+  // Does one part of what the pictures from t on will need. False when there was nothing left to do.
+  function work(t) {
+    const now = index(t);
+    for (let at=now; at<now+3; at++) {
+      const m = moment(at,now);
+      if (m.done<PARTS) {add(m); return true;}
+    }
+    return false;
+  }
+  const ready = t => [0,1].every(i=>moment(index(t)+i,index(t)).done===PARTS);
+  function draw(t) {
+    const now = index(t), f = 20*t+phase-now;
+    const [left,right] = [0,1].map(i=>{
+      const m = moment(now+i,now);
+      while (m.done<PARTS) add(m);
+      return m.d;
+    });
     for (let i=0; i<temp.length; i++) temp[i] = left[i]*(1-f)+right[i]*f;
     for (let j=0; j<w; j++) {
       const y = 1.79-j/n, up = ease((y-.19)/.25);
@@ -160,17 +184,20 @@ function field(n,depth,crisp) {
     }
     ctx.putImageData(image,0,0);
     return tile;
-  };
+  }
+  return {draw, work, ready};
 }
 
 /**
  * V3 steam at its chosen pace: about nine seconds from the cup to nothing.
  * Put the canvas in a positioned wrapper with the cup image's dimensions.
  * surface = [cx, cy, rx, ry] of the liquid, in source pixels of the image.
+ * wait: draw nothing until render() is called. work(t) then does a part of the coming pictures, for frames
+ * with time to spare, and ready(t) says when render(t) has only the drawing left to do.
  * The canvas rises 37% of the image's width above the wrapper, so don't clip it.
  */
 export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
-  play=true}={}) {
+  play=true, wait=false}={}) {
   const [cx,cy,rx,ry] = surface, [iw,ih] = size, D = 2*rx;
   if (!(min(rx,ry,iw,ih)>0)) throw new RangeError('Invalid veil or dimensions');
   const views = [target].flat().map(canvas => {
@@ -180,9 +207,9 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
     });
     return {canvas, ctx:canvas.getContext('2d'), seen:!window.IntersectionObserver};
   });
-  if (!views.some(v=>v.ctx)) return {play(){},pause(){},render(){},stop(){}};
+  if (!views.some(v=>v.ctx)) return {play(){},pause(){},render(){},work:()=>false,ready:()=>true,stop(){}};
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let seconds=0, last=null, frame=0, stopped=false, draw, resolution, dpr;
+  let seconds=0, last=null, frame=0, stopped=false, steam, resolution, dpr;
   let playing = play;
   function resize() {
     dpr = window.devicePixelRatio || 1;
@@ -196,7 +223,7 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
     }
     const crisp = largest<85;
     if (crisp!==resolution) {
-      draw = field(92,ry/D,crisp);
+      steam = field(92,ry/D,crisp);
       resolution = crisp;
     }
   }
@@ -204,7 +231,8 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
     if (stopped) return;
     if (dpr!==(window.devicePixelRatio||1)) resize();
     seconds = t;
-    const tile = draw(t);
+    wait = false;
+    const tile = steam.draw(t);
     for (const {canvas,ctx,seen,width} of views) {
       if (!(all||seen) || !width || !ctx) continue;
       ctx.globalCompositeOperation='copy';
@@ -232,7 +260,7 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
   function layout() {
     if (stopped) return;
     resize();
-    render();
+    if (!wait) render();
     sync();
   }
   const io = window.IntersectionObserver && new IntersectionObserver(entries=>{
@@ -245,7 +273,8 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
   calm.addEventListener('change',sync);
   window.addEventListener('resize',layout);
   layout();
-  return {play() {playing=true; sync();}, pause() {playing=false; sync();}, render, stop() {
+  return {play() {playing=true; sync();}, pause() {playing=false; sync();}, render,
+    work: (t=seconds) => steam.work(t), ready: (t=seconds) => steam.ready(t), stop() {
     stopped=true;
     sync();
     io?.disconnect();
