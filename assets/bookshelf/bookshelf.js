@@ -933,7 +933,12 @@ async function build(container, shelf, layer, watch, rest, faded) {
     await idle(); if (stop()) return;
     lay(b);
     await idle(); if (stop()) return;
-    // One unseen drawing of the open book makes its shaders.
+    // The shaders of its pages are made beside the page, and one unseen drawing of the open book finishes them.
+    dress("real"); renderer.setRenderTarget(real);
+    const made = rest.over(renderer.compileAsync(b.root, camera, scene)).then(() => true, () => false);
+    renderer.setRenderTarget(null);
+    if (!(await made) || stop()) return;
+    await idle(); if (stop()) return;
     at(b, 0.85); draw(false); at(b, 0);
     { // How long the open book takes tells how finely it can be drawn while it moves.
       await idle(); if (stop()) return;

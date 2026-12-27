@@ -208,6 +208,7 @@ export function fine(renderer, samples = 4) {
     return good;
   }
   return {
+    sheet,
     // part: left, top, width and height, in pixels of the canvas, which has a size of [wide, high] before its sharpness.
     // False where it cannot: then it has to be drawn the plain way.
     draw(scene, camera, [left, top, w, h], [wide, high]) {

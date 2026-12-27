@@ -442,7 +442,8 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     place.classList.remove("is-live"); // The pictures stand there again when it is opened.
   }
   await load();
-  if (!lost) await renderer.compileAsync(scene, camera);
+  carve(STONE.long); // The shaders depend on what the stone is made of.
+  if (!lost) await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(close.sheet, camera)]);
   await rest();
   if (lost) throw new Error("the graphics card dropped it");
 
