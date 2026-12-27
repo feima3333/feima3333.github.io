@@ -17,13 +17,17 @@
   width: 100%;
   height: auto;
 }
-/* The foot of the steam stands on the coffee. */
 .ms-coffee canvas {
-  position: absolute;
-  bottom: 64%;
-  left: 15%;
-  width: 81%;
-  aspect-ratio: 64 / 54;
+  opacity: 0;
+}
+.ms-coffee .is-steaming {
+  opacity: 1;
+  transition: opacity 1.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-coffee .is-steaming {
+    transition: none;
+  }
 }
 .ms-music::before {
   content: "";
