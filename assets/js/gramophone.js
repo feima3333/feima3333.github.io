@@ -15,6 +15,10 @@
     ["marche-miniature", "Marche Miniature", "Tchaikovsky", "Boston Symphony, 1917", 124],
     ["scherzo", "Scherzo", "Tchaikovsky", "Jascha Heifetz, 1919", 180],
     ["cello-prelude", "Prelude in C", "Bach", "Pablo Casals, 1915", 217],
+    // Blues and jazz go by the player, so the last name is the one on the sleeve.
+    ["st-louis-blues", "St. Louis Blues", "W. C. Handy", "Bessie Smith & Louis Armstrong, 1925", 190, "Bessie Smith"],
+    ["tin-roof-blues", "Tin Roof Blues", "Roppolo et al.", "New Orleans Rhythm Kings, 1923", 171, "Rhythm Kings"],
+    ["35th-street-blues", "35th Street Blues", "Charles Levy", "Jelly Roll Morton, 1924", 151, "Jelly Roll Morton"],
   ].map(function (r) {
     return {
       src: "assets/audio/" + r[0] + ".mp3",
@@ -22,6 +26,7 @@
       composer: r[2],
       by: r[3].replace(", ", ",\u00a0"),
       length: r[4],
+      front: r[5] || r[2],
     };
   });
   const SOURCES = "assets/audio/SOURCES.txt";
@@ -232,7 +237,7 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=76");
+  const drawer = () => import("../sleeves/sleeves.js?v=77");
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
     button.addEventListener(type, () => drawer().then((m) => m.prepare(records)).catch(() => {}), { once: true });
@@ -544,7 +549,7 @@
     on("durationchange", progress);
     on("error", fail);
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=76").then(function () {
+    import("./page-turn.js?v=77").then(function () {
       turning = true;
     }, function () {});
   }

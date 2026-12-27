@@ -3,11 +3,13 @@ SOUND SOURCES
 
 THE GRAMOPHONE
 --------------
-Seven acoustic recordings made between 1915 and 1923. They are in the public
-domain in the United States. The transfers come from the Library of Congress
-National Jukebox (https://www.loc.gov/collections/national-jukebox/) through
-the Internet Archive. They were converted to mono, set to one loudness and
-trimmed at the ends, with 0.6 seconds of silence added at the start.
+Ten acoustic recordings made between 1915 and 1925. They are in the public
+domain in the United States, and so is the music. The transfers of the first
+seven come from the Library of Congress National Jukebox
+(https://www.loc.gov/collections/national-jukebox/) through the Internet
+Archive. Those of the three blues were given to the Internet Archive under CC0.
+All were converted to mono, set to one loudness and trimmed at the ends, with
+0.6 seconds of silence added at the start.
 
 the-swan.mp3
   Saint-Saëns, The Swan. Hans Kindler, cello; Rosario Bourdon, piano.
@@ -45,6 +47,23 @@ cello-prelude.mp3
   Bach, Cello Suite No. 3 in C major, BWV 1009: Prelude. Pablo Casals, cello.
   Columbia matrix 37257, recorded 23 April 1915.
   https://archive.org/details/loc-jukebox-751264-suite-in-c-major-prelude
+
+st-louis-blues.mp3
+  W. C. Handy, The St. Louis Blues (1914). Bessie Smith, voice;
+  Louis Armstrong, cornet; Fred Longshaw, harmonium.
+  Columbia 14064-D, recorded 14 January 1925.
+  https://archive.org/details/JV-1426-1925-QmbmBn5Ba1cfLVumJWCYAqTypcHu2Wmx9Tr7RMSfRNBRC8.mp3
+
+tin-roof-blues.mp3
+  Leon Roppolo, Paul Mares, George Brunies, Ben Pollack and Mel Stitzel,
+  Tin Roof Blues (1923). New Orleans Rhythm Kings.
+  Gennett 5105, recorded 13 March 1923.
+  https://archive.org/details/JV-484-1923-QmWNLGrGyHkF2RkPiZTAMRegYUnniJWcRncxiEUY469TFv.mp3
+
+35th-street-blues.mp3
+  Charles Levy, 35th Street Blues (1923). Jelly Roll Morton, piano.
+  Paramount 12216, recorded about April 1924.
+  https://archive.org/details/JV-990-1924-QmYR25rje8aC4drtoc2Xak5qGnEckD2Pvfg4qzGgA6jARB.mp3
 
 
 THE WAR HORN
