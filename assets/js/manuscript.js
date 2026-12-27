@@ -308,7 +308,9 @@ export function createManuscript(rollUpAsked) {
     do await new Promise((go) => { if (asked) setTimeout(go); else if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else requestAnimationFrame(() => setTimeout(go)); }); // Right after a frame, the whole of the next one is left.
     while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]"));
   };
+  let renewed = null; // When new ones were begun after the first.
   function loadShelf() {
+    if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
     shelf ||= rest()
       .then(() => import("../bookshelf/bookshelf.js?v=87"))
       .then((module) => module.createBookshelf(place, { rest, faded: () => faded, again: renew }))
@@ -350,13 +352,12 @@ export function createManuscript(rollUpAsked) {
   }
   // The graphics card dropped the shelf and is back. Three new ones in a minute are enough; after that the picture stays
   // until the manuscript is opened another time.
-  let renewed = [], owed = false;
+  let owed = false;
   function renew() {
     const now = performance.now();
     renewed = renewed.filter((time) => now - time < 60000);
     owed = renewed.length >= 3;
     if (owed) return;
-    renewed.push(now);
     shelf = null;
     stays = false;
     note.hidden = true;
