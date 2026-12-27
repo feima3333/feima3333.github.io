@@ -1,7 +1,7 @@
 /* The gramophone's records, standing in their paper sleeves. Loaded when the list is first opened. */
-export const LABELS = ["#8c2f24", "#3c5a48", "#41678a", "#b0832f", "#6a3f62", "#b5562f", "#4a463f"];
-const PAPERS = ["#d8c6a0", "#cdb88f", "#dccbaa", "#d1bd97", "#c8b38c", "#d6c39c", "#cfbd9a"];
-const INKS = ["#52190f", "#1f3226", "#20364b", "#5c4115", "#3b2137", "#642c15", "#2c2a24"]; // the labels' colours, darker, for lettering
+export const LABELS = ["#944030", "#4f6550", "#537189", "#b4893a", "#774e66", "#b8623a", "#5b5448", "#404a63", "#5f817a", "#785132"];
+const PAPERS = ["#caae7a", "#c6aa77", "#ccb181", "#c9ad77", "#c3a879", "#cbae7a", "#c4ab7c", "#c9ac75", "#c9ae7b", "#cbb07d"];
+const INKS = ["#52190f", "#1f3226", "#20364b", "#5c4115", "#3b2137", "#642c15", "#2c2a24", "#1b2440", "#21403f", "#3d2413"]; // the labels' colours, darker, for lettering
 const CAPTION = 50; // pixels under the sleeves for the title
 const HOLE = 0.175, R = 0.47, THICK = 0.026; // of a sleeve with a side of 1: the hole, the disc, the paper
 const TILT = 0.1, ASIDE = 1.06, FAR = 1000; // how they stand, in radians, and how far away the eye is, in pixels
@@ -52,7 +52,7 @@ function make(records) {
     stand.style.setProperty("--label", LABELS[i % LABELS.length]);
     stand.style.setProperty("--paper", PAPERS[i % PAPERS.length]);
     stand.innerHTML = '<i class="sleeves__back"></i><i class="sleeves__disc"></i><i class="sleeves__fold"></i><i class="sleeves__paper"></i>';
-    stand.lastChild.append(paperFront(i, 320, "rgb(25,19,10)"), document.createElement("b"), printed(record, i));
+    stand.lastChild.append(paperFront(i, 320, "rgb(27,20,8)"), document.createElement("b"), printed(record, i));
     plain.append(stand);
     return stand;
   });
@@ -318,12 +318,13 @@ function make(records) {
     g.lineWidth = 7; g.strokeRect(26, 26, w - 52, w - 52);
     g.lineWidth = 2; g.strokeRect(40, 40, w - 80, w - 80);
     g.lineWidth = 3; g.beginPath(); g.arc(w / 2, w / 2, w * (HOLE + 0.022), 0, 7); g.stroke();
+    age(g, w, rnd);
     if (lamp) { g.globalCompositeOperation = "lighter"; g.fillStyle = lamp; g.fillRect(0, 0, w, w); }
-    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(w / 2, w / 2, w * HOLE, 0, 7); g.fill();
+    g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.beginPath(); g.arc(w / 2, w / 2, w * HOLE, 0, 7); g.fill();
     return c;
   }
   // What is printed on a sleeve, as lines on a square of 640. The drawing uses it, and so does the page.
-  function lettering({ title, composer }) {
+  function lettering({ title, front }) {
     const g = (lettering.pen ||= document.createElement("canvas").getContext("2d")), FACE = '"EB Garamond", Georgia, serif';
     const line = (text, more, px, y, width) => {
       g.font = `${more} ${px}px ${FACE}`;
@@ -335,7 +336,7 @@ function make(records) {
     // A long title takes two lines, as even as they can be.
     if (long) cut = words.map((_, k) => [k, Math.max(...[words.slice(0, k), words.slice(k)].map((part) => g.measureText(part.join(" ")).width))]).slice(1).sort((a, b) => a[1] - b[1])[0]?.[0] ?? 1;
     const rows = long && words.length > 1 ? [line(words.slice(0, cut).join(" "), "600", 70, 510, 490), line(words.slice(cut).join(" "), "600", 70, 576, 490)] : [line(title, "600", 80, 556, 490)];
-    return [line(composer, "italic 500", 72, 132, 500), ...rows];
+    return [line(front, "italic 500", 72, 132, 500), ...rows];
   }
   function printed(record, i) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -440,6 +441,7 @@ function make(records) {
     const things = [];
     for (const [i, record] of records.entries()) {
       const sleeve = new Group(), disc = new Group(), paper = new MeshStandardMaterial({ color: PAPERS[i % PAPERS.length], roughness: 0.95 });
+      paper.color.multiply({ r: 0.74, g: 0.68, b: 0.6 }); // The fold has browned with the edges.
       // The pivot is the near fold, at the left; the disc stands between the sheets.
       add(sleeve, sleeveGeo, [new MeshStandardMaterial({ map: tex(paperFront(i, 640)), roughness: 0.92 }), paper], 0, 0, -THICK / 2);
       add(sleeve, backGeo, new MeshStandardMaterial({ color: 0x6a5a45, roughness: 1, side: DoubleSide }), 0.5, 0.5, -THICK / 2 - 0.001);
@@ -662,4 +664,26 @@ function make(records) {
     }
     return { wake, fly, open, shut };
   }
+}
+
+// Paper browns from its edges inwards. Every sleeve has done so a little differently: how deep on each side, which corner
+// is the darkest, how many specks. It is the same at every visit, and the words are printed over it.
+function age(g, w, rnd) {
+  const between = (a, b) => a + (b - a) * rnd(), BROWN = "104,62,18";
+  const fade = (shade, much) => { for (const [at, k] of [[0, 1], [0.35, 0.4], [1, 0]]) shade.addColorStop(at, `rgba(${BROWN},${much * k})`); g.fillStyle = shade; };
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  for (let side = 0; side < 4; side++) { // from the top, clockwise
+    g.save(); g.translate(w / 2, w / 2); g.rotate((side * Math.PI) / 2); g.translate(-w / 2, -w / 2);
+    const deep = between(80, 160);
+    fade(g.createLinearGradient(0, 0, 0, deep), between(0.27, 0.42)); g.fillRect(0, 0, w, deep);
+    g.restore();
+  }
+  const x = rnd() < 0.5 ? 0 : w, y = rnd() < 0.5 ? 0 : w, wide = between(200, 340);
+  fade(g.createRadialGradient(x, y, 0, x, y, wide), between(0.14, 0.26)); g.fillRect(x && w - wide, y && w - wide, wide, wide);
+  for (let n = between(30, 64); n > 0; n--) {
+    g.fillStyle = `rgba(128,70,20,${between(0.1, 0.34)})`;
+    g.beginPath(); g.ellipse(between(0, w), between(0, w), 0.8 + rnd() ** 3 * 3.6, 0.8 + rnd() ** 3 * 3.6, between(0, 3), 0, 7); g.fill();
+  }
+  g.restore();
 }
