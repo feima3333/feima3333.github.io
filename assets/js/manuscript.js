@@ -409,7 +409,10 @@ export function createManuscript(rollUpAsked) {
     if (type !== "scroll") finger = type === "touchmove" || event.pointerType === "touch";
   }, { passive: true, capture: true });
   const lull = async () => {
-    do await rest(); while (asked || (!(finger && isOpen) && performance.now() - stirred < 500));
+    // Under a finger it goes on behind the roll, but not while the first picture of the opening is made.
+    const rolls = () => finger && $("body.archive-entering");
+    do await (finger && !isOpen ? new Promise((go) => requestAnimationFrame(() => setTimeout(go))) : rest());
+    while (asked || $("[data-skin-toggle][aria-busy]") || (!(finger && (isOpen || rolls())) && performance.now() - stirred < 500));
   };
   // On the way down the ledge comes first. Someone who asks for the book does not wait for it, and nobody does for long:
   // its files may hang.
@@ -505,7 +508,9 @@ export function createManuscript(rollUpAsked) {
     roll.measure();
     roll.box.hidden = false;
   }
+  let revealed = 0;
   function reveal(line) {
+    revealed = line;
     const rest = Math.round(clamp(innerHeight - line, 0, innerHeight));
     sheet.style.transform = `translateY(${-rest}px)`;
     page.style.transform = `translateY(${rest - from}px)`;
@@ -694,6 +699,11 @@ export function createManuscript(rollUpAsked) {
       sketch();
       let held = TOUCH && !!standing?.stands;
       if (held) standing.show(true).catch(() => {}).then(() => { held = false; });
+      // Made behind the roll, it takes its place before the roll has come past it, or else once the sheet lies open.
+      let rolls = true;
+      if (TOUCH && !held) loadLedge().then((made) => {
+        if (rolls && $("body.archive-entering") && revealed < table.getBoundingClientRect().top - 40) return made?.show(true);
+      }).catch(() => {});
       const first = fresh;
       fresh = false;
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
@@ -702,13 +712,14 @@ export function createManuscript(rollUpAsked) {
         const f = ramp(t, DROP + HOLD, DROP + HOLD + FALL), fall = smooth(f) * 0.55 + f * f * 0.45;
         const r = pass(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
         roll.seal(r, ramp(t, DROP + 150, DROP + 800));
-      }, done, () => {
+      }, () => { rolls = false; done(); }, () => {
         faint(false);
         if (first) peep();
         begin();
       }, moves, first, () => held);
       const { cancel } = end;
       end.cancel = () => {
+        rolls = false;
         cancel();
         fresh = first;
       };
