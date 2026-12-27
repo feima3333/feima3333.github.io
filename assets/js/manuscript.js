@@ -2,6 +2,7 @@
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
 import { gild, flatten } from "./gramophone-colour.js?v=74";
+import { coffee } from "./coffee.js?v=74";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -284,7 +285,9 @@ export function createManuscript(rollUpAsked) {
   const sheet = write($(".page"));
   const page = $(".ms-page", sheet);
   const images = ["vellum", "back", "garland-warm", "wax"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
-  images.push($(".ms-face", sheet));
+  const mug = coffee();
+  $(".ms-music", sheet).before(mug.cup);
+  images.push($(".ms-face", sheet), $("img", mug.cup));
   const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
   const roll = createRoll(images[1]);
   const dim = document.createElement("div"); // The homepage darkens a little under the roll.
@@ -615,10 +618,12 @@ export function createManuscript(rollUpAsked) {
       stays = false;
       note.hidden = true;
       quiet = performance.now() + 600;
+      setTimeout(() => mug.steam(isOpen), 600);
       draw();
     },
     pack() {
       isOpen = false;
+      mug.steam(false);
       ask(false);
       if (shelf) shelf.then((books) => books && books.hide());
       light(false);

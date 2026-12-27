@@ -17,3 +17,10 @@ wax.webp
 
 vellum.webp, back.webp
   Made for this site.
+
+coffee.webp
+  Made for this site: a cup modelled in Blender, then drawn over in pencil strokes
+  that follow its light.
+
+gramophone-shadow.svg
+  Made for this site.

@@ -1,0 +1,75 @@
+/* The cup of coffee in the manuscript (coffee.js), and the shadow the gramophone casts from the same lamp. */
+.ms-ask {
+  position: relative;
+}
+/* At the left, under the signature, on one line with the gramophone at the right. The sum leads back from the
+   text to the left column: its width and the gap are those of .ms-hero. */
+.ms-coffee {
+  position: absolute;
+  bottom: -14px;
+  left: calc(244px - clamp(280px, 27vw, 350px) - clamp(36px, 6vw, 92px));
+  width: 138px;
+  pointer-events: none;
+  user-select: none;
+}
+.ms-coffee img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* The foot of the steam stands on the coffee. */
+.ms-coffee canvas {
+  position: absolute;
+  bottom: 64%;
+  left: 15%;
+  width: 81%;
+  aspect-ratio: 64 / 54;
+}
+.ms-music::before {
+  content: "";
+  position: absolute;
+  top: 74%;
+  left: calc(50% - 116px);
+  width: 126px;
+  height: 61px;
+  background: url("../img/manuscript/gramophone-shadow.svg") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+@media (max-width: 1100px) {
+  .ms-coffee {
+    left: calc(212px - clamp(280px, 27vw, 350px) - clamp(36px, 6vw, 92px));
+    width: 118px;
+  }
+}
+/* From here down the gramophone has a line of its own under the text, and the cup stands at the other end of it. */
+@media (max-width: 880px) {
+  .ms-coffee {
+    left: 8px;
+    width: 116px;
+  }
+  .ms-music::before {
+    left: calc(50% - 96px);
+    width: 104px;
+    height: 50px;
+  }
+}
+/* The open list of records lies over the cup here, all but its rim. */
+@media (min-width: 641px) and (max-width: 880px) {
+  .ms-ask:has(.records--card) .ms-coffee {
+    visibility: hidden;
+  }
+}
+@media (max-width: 640px) {
+  .ms-coffee {
+    left: calc(50% - 146px);
+    width: 112px;
+  }
+  .ms-music {
+    left: 70px;
+  }
+  .ms-music::before {
+    left: calc(50% - 81px);
+    width: 88px;
+    height: 43px;
+  }
+}
