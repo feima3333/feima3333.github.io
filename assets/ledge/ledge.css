@@ -93,7 +93,7 @@
   bottom: calc(var(--below) + var(--u) * 0.1);
   width: calc(var(--u) * 1.8);
 }
-@media (max-width: 640px) {
+@media (max-width: 520px) {
   .ms-ledge > .ms-ledge__crate {
     display: none;
   }
@@ -222,7 +222,7 @@
 @media (max-width: 640px) {
   .ms-ledge {
     --u: calc(70px + (100vw - 48px - 342px) * 0.0428);
-    --axis: 25.7%;
+    --axis: min(25.7%, 104px); /* Wider than a phone, the two make way for the box. */
   }
 }
 @media (prefers-reduced-motion: reduce) {

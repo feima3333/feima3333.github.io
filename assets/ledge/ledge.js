@@ -12,8 +12,8 @@ const FOV = 28; // The bookshelf's lens, so that both turn alike.
 const REST = 20, LINE = 0.78; // One looks down on it by 20 degrees where it stands 78% of the way down the window.
 const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: pixels, and --u above and below its front edge.
 const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
-const ASIDE = { music: 138, half: 42, dish: 60, room: 120 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
-const SMALL = matchMedia("(max-width: 640px)").matches; // A phone gets the gramophone with its drawings at half the size.
+const ASIDE = { music: 138, half: 42, dish: 60, room: 95 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
+const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
 const at = (name) => new URL(`${name}?v=86`, import.meta.url).href;
 
 // Lengths from here on are in units, of which --u has 100. A gramophone 40 cm wide is 114.5 of them.
@@ -59,7 +59,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     stone: paint(at("stone.webp"), true), wall: paint(at("wall.webp"), true), ends: paint(at("ends.webp"), true),
     in: paint(at("cup-in.webp")), out: paint(at("cup-out.webp")), dish: paint(at("cup-dish.webp")), spoon: paint(at("cup-spoon.webp")),
     shade: paint(at("gramophone-shadow.webp"), true),
-    wood: paint(at("crate-wood.webp"), true), sleeves: paint(at("crate-sleeves.webp"), true), crateShade: paint(at("crate-shadow.webp"), true), cup: read(at("cup.glb")), gramophone: read(at(SMALL ? "gramophone-small.glb" : "gramophone.glb")),
+    wood: paint(at("crate-wood.webp"), true), sleeves: paint(at("crate-sleeves.webp"), true), crateShade: paint(at("crate-shadow.webp"), true), cup: read(at("cup.glb")), gramophone: read(at(PHONE.matches ? "gramophone-small.glb" : "gramophone.glb")),
   };
   const got = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])));
 
@@ -163,7 +163,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     carve(wide / scale);
     axes = [[cup, MIDDLE.cup], [music, MIDDLE.music]].map(([box, x]) => box.offsetLeft + box.offsetWidth * x - wide / 2);
     axes.push(axes[1] - ASIDE.music * scale);
-    roomy = (axes[2] - axes[0]) / scale - ASIDE.half - ASIDE.dish >= ASIDE.room;
+    roomy = !PHONE.matches && (axes[2] - axes[0]) / scale - ASIDE.half - ASIDE.dish >= ASIDE.room;
     crate.root.hidden = !roomy;
     if (!roomy) crate.close();
     return (dirty = true);
