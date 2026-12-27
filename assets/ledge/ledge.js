@@ -265,7 +265,9 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     const here = place.getBoundingClientRect().top + box.top, line = (here + ROOM.above * u) / height;
     // Give back the difference alone: the scroll itself goes with the reader from the first step.
     if (calm.matches || (!opening && (!start || start === after))) from = line;
-    const top = picture ? (line + (0.855 - from) * picture) * tall - ROOM.above * u : here;
+    // It never turns past either of the two: after a long jump it would be seen from below.
+    const between = Math.min(Math.max(line + (0.855 - from) * picture, Math.min(line, 0.855)), Math.max(line, 0.855));
+    const top = picture ? between * tall - ROOM.above * u : here;
     // The lens stays with the window and the ledge rides past it: that alone turns it. It is square to the thing it
     // looks at, or round things at the side would look crooked from the middle.
     const aim = (x) => {
