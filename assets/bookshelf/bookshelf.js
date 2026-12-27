@@ -173,10 +173,12 @@ async function build(container, shelf, layer, watch, rest, faded) {
   wall.receiveShadow = true;
   scene.add(wall);
   // ── drawn surfaces ───────────────────────────────────────────────────────
-  function sheet(w, h, draw) {
+  // aside: drawn by the processor. The large pages are, on a computer: the graphics card takes much longer to fetch a
+  // picture of its own from a canvas than to be handed one, and everything on the page waits for that.
+  function sheet(w, h, draw, aside = false) {
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
-    draw(c.getContext("2d"), w, h);
+    draw(c.getContext("2d", { willReadFrequently: aside && !LEAN }), w, h);
     return c;
   }
   function tex(c, colour = true) {
@@ -203,7 +205,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
         d.data[k] = c[0]; d.data[k + 1] = c[1]; d.data[k + 2] = c[2]; d.data[k + 3] = c[3] ?? 255;
       }
     }
-    return sheet(d.width, d.height, (g) => g.putImageData(d, 0, 0));
+    return sheet(d.width, d.height, (g) => g.putImageData(d, 0, 0), true);
   }
   const grain = tex(await pixels(512, 512, (x, y) => { const n = 255 * clamp(0.75 * Math.abs(noise(x / 5, y / 5) - 0.5) * 2 + 0.35 * noise(x / 2, y / 2)); return [n, n, n]; }), false);
   grain.wrapS = grain.wrapT = THREE.MirroredRepeatWrapping;
@@ -316,10 +318,16 @@ async function build(container, shelf, layer, watch, rest, faded) {
     return [250 * n, 239.1 * n, 216 * n];
   });
   await rest();
-  const blank = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => {
-    const [w, h] = PAGE, kept = seed;
-    g.scale(DENSE, DENSE);
-    g.drawImage(felt, 0, 0, w, h);
+  // A piece at a time.
+  const blank = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => g.scale(DENSE, DENSE), true);
+  {
+    const g = blank.getContext("2d"), [w, h] = PAGE, BAND = h / 4, kept = seed;
+    for (let y = 0; y < h; y += BAND) {
+      g.save(); g.beginPath(); g.rect(0, y, w, BAND); g.clip();
+      g.drawImage(felt, 0, 0, w, h);
+      g.restore();
+      await rest();
+    }
     for (let i = 0; i < 1100; i++) {
       const x = rnd() * w, y = rnd() * h, a = rnd() * 2 * PI, l = 4 + rnd() * rnd() * 30, bow = (rnd() - 0.5) * l;
       g.strokeStyle = `rgba(76,38,0,${0.867 * (0.05 + 0.13 * rnd())})`; g.lineWidth = 0.6 + rnd() * 0.7;
@@ -327,17 +335,19 @@ async function build(container, shelf, layer, watch, rest, faded) {
       g.quadraticCurveTo(x + (Math.cos(a) * l) / 2 - Math.sin(a) * bow, y + (Math.sin(a) * l) / 2 + Math.cos(a) * bow, x + Math.cos(a) * l, y + Math.sin(a) * l);
       g.stroke();
     }
+    seed = kept;
+    await rest();
+    // From one line to another, and over no more of the page than that.
     const shadow = (x0, y0, x1, y1, ...stops) => {
       const f = g.createLinearGradient(x0, y0, x1, y1);
       for (const [at, a] of stops) f.addColorStop(at, `rgba(55,27,0,${0.851 * a})`);
-      g.fillStyle = f; g.fillRect(0, 0, w, h);
+      g.fillStyle = f; g.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) || w, Math.abs(y1 - y0) || h);
     };
     shadow(0, 0, w * 0.34, 0, [0, 0.62], [0.08, 0.4], [0.22, 0.2], [0.5, 0.07], [1, 0]);
     shadow(w, 0, w * 0.86, 0, [0, 0.2], [0.25, 0.09], [1, 0]);
     shadow(0, 0, 0, h * 0.09, [0, 0.15], [1, 0]);
     shadow(0, h, 0, h * 0.9, [0, 0.18], [1, 0]);
-    seed = kept;
-  });
+  }
   await rest();
   // The edges of the pages underneath, each a little further out than the one above.
   const PILE = 0.021, pile = tex(sheet(64, 16, (g, w, h) => {
@@ -370,7 +380,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
         spots.push([x - 24, y - 82, width + 48, 124]);
         x += width + 74;
       }
-    });
+    }, true);
     return { page, spots, type };
   }
   // The left page is the same paper turned upside down, so that the two do not mirror each other.
@@ -644,10 +654,11 @@ async function build(container, shelf, layer, watch, rest, faded) {
     // The leaves are made when the book is about to be taken, and released when another one is.
     bind() {
       if (this.leaves.length) return;
-      const { page, spots, type } = paperPage(this.data);
+      const { page, spots, type } = this.printed || paperPage(this.data);
+      this.printed = null;
       this.spots = spots; this.type = type;
       this.tall = view.tall;
-      this.facing = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => drawFacing(g, this.tall));
+      this.facing = sheet(PAGE[0] * DENSE, PAGE[1] * DENSE, (g) => drawFacing(g, this.tall), true);
       // The bare pages share one picture, which the back of a leaf shows the other way round, with the gutter on its side.
       const front = tex(page), back = mirrored(tex(this.facing)), bare = unprinted;
       [[bare, bare], [bare, bare], [bare, back], [front, bare], [bare, bare]].forEach(([a, b]) => {
@@ -684,7 +695,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
       this.bare(false); this.print = null;
       this.papers.forEach((m) => { if (m.map !== unprinted) m.map.dispose(); m.dispose(); });
       this.leaves.forEach((leaf) => { leaf.userData.g.dispose(); this.root.remove(leaf); });
-      this.leaves = [];
+      this.leaves = []; this.printed = null;
       this.ready = false;
     }
     bend(leaf, k, open) {
@@ -916,6 +927,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
   async function prepare(b, stop) {
     await idle(); if (stop()) return;
     all.forEach((o) => { if (o !== b) o.release(); });
+    if (!b.leaves.length) { b.printed ||= paperPage(b.data); await idle(); if (stop()) return; }
     b.bind();
     for (const map of new Set(b.papers.map((m) => m.map))) { await idle(); if (stop()) return; renderer.initTexture(map); }
     await idle(); if (stop()) return;
