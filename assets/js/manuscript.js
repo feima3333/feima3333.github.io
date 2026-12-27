@@ -371,12 +371,17 @@ export function createManuscript(rollUpAsked) {
     scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
   });
 
-  // The ledge with the cup and the gramophone is 3D too (assets/ledge/), and is made the same way, before the shelf.
-  let ledge = null;
+  // The ledge with the cup and the gramophone is 3D too (assets/ledge/), and is made the same way, but only while the
+  // reader leaves the page alone and is not waiting for the book. Until then the shelf has the time to itself.
+  let ledge = null, stirred = 0;
+  for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  const lull = async () => {
+    do await rest(); while (asked || performance.now() - stirred < 500);
+  };
   function loadLedge() {
-    ledge ||= rest()
+    ledge ||= lull()
       .then(() => import("../ledge/ledge.js?v=83"))
-      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest, busy: reading }))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading }))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
         return null;

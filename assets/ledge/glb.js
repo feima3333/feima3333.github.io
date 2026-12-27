@@ -16,6 +16,17 @@ export function shape(parts, index) {
   return made;
 }
 
+// Where the browser can take a picture apart aside, the page is not held up by it. Older Safaris cannot be trusted with the
+// clear parts of one, so there it is done the plain way.
+const ASIDE = "createImageBitmap" in window && !/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+export async function hand(renderer, map) {
+  const image = map.image, bitmap = ASIDE && (await createImageBitmap(image, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => null));
+  if (bitmap) map.image = bitmap;
+  renderer.initTexture(map);
+  map.image = image;
+  if (bitmap) bitmap.close();
+}
+
 // A picture as a texture. Its first row is at v = 0, as in a .glb, unless it is turned over.
 export async function paint(source, turned = false) {
   const image = new Image();
@@ -24,7 +35,8 @@ export async function paint(source, turned = false) {
   const map = new CanvasTexture(image);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
-  map.flipY = turned;
+  map.flipY = false;
+  if (turned) { map.repeat.set(1, -1); map.offset.set(0, 1); }
   return map;
 }
 
