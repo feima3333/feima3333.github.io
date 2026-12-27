@@ -1,10 +1,11 @@
-// The stone ledge under the introduction, with the cup of coffee and the gramophone on it, in 3D. Its angle follows the
+// The stone ledge under the introduction, with the cup of coffee, the pen and the gramophone on it, in 3D. Its angle follows the
 // scroll, like the bookshelf's. ledge.css says where everything stands; the pictures there keep its place until this is
 // ready, or for good where it cannot run.
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
 import { createCrate } from "./crate.js?v=97";
+import { createPen, ROOM as SHEET } from "./pen.js?v=97";
 import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=97";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
@@ -12,7 +13,7 @@ const FOV = 28; // The bookshelf's lens, so that both turn alike.
 const REST = 20, LINE = 0.78; // One looks down on it by 20 degrees where it stands 78% of the way down the window.
 const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: pixels, and --u above and below its front edge.
 const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
-const ASIDE = { music: 138, half: 42, dish: 60, room: 95 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
+const ASIDE = { music: 138, base: 78, half: 42, dish: 60, room: 95 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
 const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
 const at = (name) => new URL(`${name}?v=97`, import.meta.url).href;
 
@@ -42,9 +43,9 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   let lost = false, drop = () => {};
   canvas.addEventListener("webglcontextlost", () => { lost = true; drop(); });
   const scene = new Scene(), camera = new PerspectiveCamera(FOV), all = new Group();
-  const stone = new Group(), coffee = new Group(), gramophone = new Group(), records = new Group();
+  const stone = new Group(), coffee = new Group(), gramophone = new Group(), records = new Group(), writing = new Group();
   scene.add(all);
-  all.add(stone, coffee, gramophone, records);
+  all.add(stone, coffee, writing, gramophone, records);
 
   // Pictures shown smaller than they were drawn go soft; this keeps the pencil a little crisper.
   function drawn(map, more) {
@@ -62,7 +63,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     stone: paint(at("stone.webp"), true), wall: paint(at("wall.webp"), true), ends: paint(at("ends.webp"), true),
     in: paint(at("cup-in.webp")), out: paint(at("cup-out.webp")), dish: paint(at("cup-dish.webp")), spoon: paint(at("cup-spoon.webp")),
     shade: paint(at("gramophone-shadow.webp"), true),
-    labels: paint(at("crate-labels.webp"), true), cup: read(at("cup.glb")), gramophone: read(at(PHONE.matches ? "gramophone-small.glb" : "gramophone.glb")),
+    labels: paint(at("crate-labels.webp"), true), cup: read(at("cup.glb")), pen: read(at("pen.glb")), gramophone: read(at(PHONE.matches ? "gramophone-small.glb" : "gramophone.glb")),
   };
   // What only the box of records wears. It is fetched where there is a box.
   const own = { wood: later(at("crate-wood.webp"), true), sleeves: later(at("crate-sleeves.webp"), true), crateShade: later(at("crate-shadow.webp"), true) };
@@ -129,6 +130,11 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   lean(["dish", "bowl"], 3, 0, 0.1);
   coffee.add(got.cup.whole);
 
+  await rest();
+  const pen = createPen({ got, drawn, over, calm, wake: () => wake() });
+  writing.add(pen.group);
+  writing.position.z = 4;
+
   // The gramophone, in centimetres. Its shadow was drawn for this turn of it.
   await rest();
   const { record, platter, sheen, arm, armShade, lift, crank } = got.gramophone.parts, nib = burin();
@@ -160,7 +166,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   let roomy = false;
 
   // The gramophone is drawn finer than the rest. On a phone the lines are fine enough, and there is less to spare.
-  const close = fine(renderer, devicePixelRatio > 2 ? 2 : 4);
+  const close = fine(renderer, devicePixelRatio > 2 ? 2 : 4), closer = fine(renderer, devicePixelRatio > 2 ? 2 : 4); // The second is for the pen.
   // The light on the brass goes a little with the music, from the throat of the horn to the petals.
   const hum = { value: [0, 0, 0, 0] };
   const brass = got.gramophone.parts.horn.children[0].material;
@@ -212,6 +218,12 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       roomy = false;
       fitted ||= fit().catch(() => {});
     }
+    // The pen lies to the right of the cup, on its sheet where there is room for that.
+    const free = (axes[1] - axes[0]) / scale - ASIDE.dish - (roomy ? ASIDE.music + ASIDE.half : ASIDE.base);
+    const sheet = !PHONE.matches && free >= 2 * (SHEET.sheet + SHEET.air), half = sheet ? SHEET.sheet : SHEET.pen;
+    const smaller = Math.min(PHONE.matches ? 0.86 : 1, free / 2 / (half + SHEET.air / 2));
+    axes.push(axes[0] + (ASIDE.dish + (sheet ? half + SHEET.air : free / 2)) * scale);
+    pen.fit(sheet, smaller, scale);
     crate.root.hidden = !roomy;
     if (!roomy) { crate.close(); crate.settle(); }
     return (dirty = true);
@@ -243,7 +255,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     all.position.set(0, tall / 2 - top - ROOM.above * u, 0).sub(point.set(0, 0, STONE.lip).applyEuler(all.rotation).multiplyScalar(scale));
     const WITH = new Map([[crate.slides, records], [crate.flies, gramophone]]);
     const show = (one) => { for (const o of all.children) o.visible = (WITH.get(o) || o) === one; };
-    [coffee, gramophone, records].forEach((one, i) => { one.position.x = axes[i] / scale; });
+    [coffee, gramophone, records, writing].forEach((one, i) => { one.position.x = axes[i] / scale; });
     if (roomy) crate.pose(all, record, [axes[2], axes[1]], far);
     // Where a point of a thing is seen on the canvas.
     const seen = (thing, x, y, z) => {
@@ -255,7 +267,8 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     show(stone);
     aim(0);
     renderer.render(scene, camera);
-    [coffee, gramophone, records].forEach((one, i) => {
+    [coffee, writing, gramophone, records].forEach((one) => {
+      const i = [coffee, gramophone, records, writing].indexOf(one);
       if (one === records && !roomy) return;
       show(one);
       renderer.clearDepth();
@@ -270,11 +283,15 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
         const drawn = close.draw(scene, camera, [Math.floor(x * sharp - 112 * k), Math.floor(y * sharp - 330 * k), Math.ceil(250 * k), Math.ceil(380 * k)], [box.w, box.h]);
         if (!drawn) renderer.render(scene, camera);
         shade.visible = true;
+      } else if (one === writing) {
+        const sharp = renderer.getPixelRatio(), k = scale * sharp, [x, y] = seen(writing, 0, 0, 0);
+        if (!closer.draw(scene, camera, [Math.floor(x * sharp - 90 * k), Math.floor(y * sharp - 62 * k), Math.ceil(180 * k), Math.ceil(110 * k)], [box.w, box.h])) renderer.render(scene, camera);
       } else renderer.render(scene, camera);
       // What the page puts over the drawing follows it: the steam over the rim, and where a record lands.
       const place = (...to) => { const [x, y] = seen(...to); return [x - ROOM.side, y + box.top]; };
       const spot = (...to) => place(one === coffee ? mug : got.gramophone.whole, ...to);
       if (one === records) crate.touch(Object.assign(place, { scale }));
+      else if (one === writing) pen.touch(place);
       else if (one === coffee) {
         const [x, y] = spot(0, 6.3, 0);
         steam.style.translate = `${x - (cup.offsetLeft + cup.offsetWidth * MIDDLE.cup)}px ${y - (cup.offsetTop + cup.offsetHeight * RIM)}px`;
@@ -352,6 +369,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     armShade.scale.x = armShade.scale.z = Math.max(0.0001, (moves.swing.at / OVER) * Math.min(1, (UP - moves.lift.at) / (UP - DOWN)));
     crank.rotation.x = (moves.wind.at + moves.hint.at) * RAD;
     if (crate.step(now, passed)) moving = true;
+    if (pen.step(now)) moving = true;
     // Only now: a record may just have landed. The light on the grooves does not turn with them.
     record.visible = sheen.visible = !("changing" in button.dataset);
     return moving;
@@ -410,12 +428,13 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     button.sight = plain;
     canvas.remove();
     crate.root.remove();
+    pen.root.remove();
     place.classList.remove("is-live");
     steam.style.translate = disc.style.cssText = "";
   };
 
   // The drawings take much of the memory of the graphics card, so they leave it a while after the reader has gone.
-  const maps = () => [...["stone", "wall", "ends", "in", "out", "dish", "spoon", "shade", "labels"].map((name) => got[name]), ...got.gramophone.maps, ...(furnished ? Object.values(own) : [])];
+  const maps = () => [...["stone", "wall", "ends", "in", "out", "dish", "spoon", "shade", "labels"].map((name) => got[name]), ...got.gramophone.maps, ...got.pen.maps, ...(furnished ? Object.values(own) : [])];
   let away = false, wanted = false, leaving = 0, coming = null, turn = 0;
   // True once they are all there; not if it has left again meanwhile.
   async function load() {
@@ -437,13 +456,14 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     coming = null;
     for (const map of maps()) map.dispose();
     close.leave();
+    closer.leave();
     renderer.setSize(1, 1, false);
     sized = "";
     place.classList.remove("is-live"); // The pictures stand there again when it is opened.
   }
   await load();
   carve(STONE.long); // The shaders depend on what the stone is made of.
-  if (!lost) await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(close.sheet, camera)]);
+  if (!lost) await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(close.sheet, camera), renderer.compileAsync(closer.sheet, camera)]);
   await rest();
   if (lost) throw new Error("the graphics card dropped it");
 
@@ -458,6 +478,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       shown = true;
       if (!canvas.isConnected) place.prepend(canvas);
       if (!crate.root.isConnected) place.append(crate.root);
+      if (!pen.root.isConnected) canvas.after(pen.root); // Under the lists that open over the ledge.
       layout();
       wide = innerWidth;
       heed(true);

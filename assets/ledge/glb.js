@@ -111,7 +111,7 @@ export async function read(url) {
       if (node.mesh !== undefined) {
         const { attributes, indices, material } = meshes[node.mesh].primitives[0], form = {};
         form.position = [numbers(attributes.POSITION), 3];
-        form.uv = [numbers(attributes.TEXCOORD_0), 2];
+        if (attributes.TEXCOORD_0 !== undefined) form.uv = [numbers(attributes.TEXCOORD_0), 2];
         if (attributes.NORMAL !== undefined) form.normal = [numbers(attributes.NORMAL), 3];
         if (attributes.COLOR_0 !== undefined) form.color = [numbers(attributes.COLOR_0), WIDTHS[accessors[attributes.COLOR_0].type]];
         group.add(new Mesh(shape(form, numbers(indices)), new MeshBasicMaterial({ ...look(material), vertexColors: !!form.color })));

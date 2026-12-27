@@ -87,6 +87,22 @@
   max-height: none;
 }
 
+/* The button over the pen. It follows the 3D (pen.js). */
+.ms-pen {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#manuscript .ms-pen:focus-visible {
+  outline: 1px solid var(--ink-3);
+  outline-offset: 2px;
+  border-radius: 1px;
+}
+
 /* The box of records, where there is room for it. */
 .ms-ledge > .ms-ledge__crate {
   right: calc(var(--axis) + var(--u) * 0.98);
