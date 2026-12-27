@@ -401,6 +401,23 @@ export function createManuscript(rollUpAsked) {
     window.dispatchEvent(new Event("resize")); // It takes its place there.
   }
   carry(true);
+  // Music that plays goes on while the picture of the ledge stands there, before the 3D: the needle is on the record in
+  // it, and its horn sounds (gramophone-sound.js). The numbers are the view of the picture, in centimetres to --u from
+  // the lower left corner of the button, fitted to the 3D around the horn.
+  if (gramophone) {
+    const sight = gramophone.sight, still = $(".ms-ledge__gramophone", table);
+    gramophone.sight = () => {
+      if (!corner.contains(gramophone)) return sight?.();
+      const u = corner.clientWidth / 1.85, high = corner.clientHeight;
+      return reading() ? null : ([x, y, z]) => [(0.0251 * x + 0.0001 * y + 0.0128 * z + 0.791) * u, high - (0.0033 * x + 0.0272 * y - 0.0067 * z + 0.244) * u];
+    };
+    const attend = () => {
+      const src = `assets/ledge/still-gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}.webp?v=86`;
+      if (still.getAttribute("src") !== src) still.src = src;
+    };
+    new MutationObserver(attend).observe(gramophone, { attributes: true, attributeFilter: ["data-state"] });
+    attend();
+  }
 
   // The manuscript has one colouring. The saved theme comes back with the homepage.
   function light(only) {

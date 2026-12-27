@@ -79,10 +79,10 @@ export function sound(button) {
   const playing = () => button.dataset.state === "playing" && !("changing" in button.dataset);
   function tick(time) {
     frame = 0;
-    const passed = min(50, time - last) / 1000;
+    const passed = max(0, min(50, time - last)) / 1000; // A frame can bear a time from before it was asked for.
     last = time;
     if (playing()) on = min(1, on + passed / 0.5); else on = max(0, on - passed / 0.9);
-    if (!on) return void (canvas.remove(), now = -0.4);
+    if (!on && !playing()) return void (canvas.remove(), now = -0.4);
     if (time - checked > 250) {
       checked = time;
       const own = button.getBoundingClientRect();
