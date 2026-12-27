@@ -33,7 +33,7 @@
   inset: calc(var(--u) * -0.7) -24px calc(var(--u) * -0.8);
   border: solid transparent;
   border-width: 0 calc(var(--u) * 1.2);
-  border-image: url("still-stone.webp?v=91") 0 254 fill / 0 calc(var(--u) * 1.2) stretch;
+  border-image: url("still-stone.webp?v=92") 0 254 fill / 0 calc(var(--u) * 1.2) stretch;
 }
 .ms-coffee {
   bottom: calc(var(--below) - var(--u) * 0.09);
@@ -92,6 +92,8 @@
   right: calc(var(--axis) + var(--u) * 0.98);
   bottom: calc(var(--below) + var(--u) * 0.1);
   width: calc(var(--u) * 1.8);
+  pointer-events: auto; /* As long as it is a picture, it opens the list of the gramophone (manuscript.js). */
+  cursor: pointer;
 }
 @media (max-width: 520px) {
   .ms-ledge > .ms-ledge__crate {

@@ -1,7 +1,7 @@
 // The box of records beside the gramophone. A click lifts one out in its sleeve; the arrows, a swipe or the wheel leaf
 // through them; a click on the one that is out puts it on the gramophone. ledge.js draws it and says when.
 import { DoubleSide, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../bookshelf/three.js?v=2";
-import { outline, shape } from "./glb.js?v=91";
+import { outline, shape } from "./glb.js?v=92";
 
 const RAD = Math.PI / 180;
 // Centimetres: the box, a sleeve, the disc and its label, and the first and the last place in the box.
@@ -140,6 +140,9 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     root.classList.toggle("is-open", on);
     pick.hidden = !on;
     if (on || focus) (on ? pick : lid).focus({ preventScroll: true });
+    // The name under the sleeve may lie below the window.
+    const under = on ? line.getBoundingClientRect().bottom + 16 - innerHeight : 0;
+    if (under > 0) scrollBy({ top: under, behavior: calm.matches ? "instant" : "smooth" });
     wake();
   }
   lid.addEventListener("click", (event) => { if (!swiped || !event.detail) turn(!open, !event.detail); });
@@ -331,6 +334,11 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
 
   return {
     group, slides, flies, root, step, pose, touch, close: () => turn(false),
-    settle() { for (const thing of sleeves) { thing.flight = null; thing.flying?.removeFromParent(); } },
+    // There is nothing to see of it any more. A record on its way has arrived.
+    settle() {
+      const coming = sleeves.some((thing) => thing.flight?.to);
+      for (const thing of sleeves) { thing.flight = null; thing.flying?.removeFromParent(); }
+      if (coming) music.landed();
+    },
   };
 }
