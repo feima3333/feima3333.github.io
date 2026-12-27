@@ -22,9 +22,10 @@ const BOOKS = [{
 // container: a block element with a height, and in it .bookshelf__still, a picture of the shelf that links to the paper.
 // The picture stands there from the start; the drawing takes its place, unless it cannot be made here.
 // rest() resolves when there is time for the next piece of work, so the shelf can be made while something else moves.
+// faded() says whether the fade at the foot of the screen has been drawn before on this page.
 // Resolves to { show, hide, destroy }, or to null where the picture stays. show(true) also takes down the first book,
 // and show() says whether there is a drawing to see.
-export async function createBookshelf(container, { rest = () => Promise.resolve() } = {}) {
+export async function createBookshelf(container, { rest = () => Promise.resolve(), faded = () => false } = {}) {
   const shelf = document.createElement("div"), layer = document.createElement("div");
   const still = () => {
     layer.remove(); shelf.remove();
@@ -43,7 +44,7 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   pause.over = async (promise) => { worked += performance.now() - since; const value = await promise; since = performance.now(); return value; };
   container.append(shelf);
   try {
-    return await build(container, shelf, layer, still, pause);
+    return await build(container, shelf, layer, still, pause, faded);
   } catch (error) {
     console.info("The bookshelf stays a picture.", error);
     still();
@@ -51,7 +52,7 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   }
 }
 
-async function build(container, shelf, layer, still, rest) {
+async function build(container, shelf, layer, still, rest, faded) {
   shelf.className = "bookshelf__shelf";
   // What the keyboard reaches: one button for each book. The mouse picks in the drawing itself.
   const spines = BOOKS.map((b) => {
@@ -365,9 +366,11 @@ async function build(container, shelf, layer, still, rest) {
   // nothing else.
   const strokes = new THREE.WebGLRenderTarget(4, 4, { samples: 0, depthBuffer: false }), before = strokes.clone();
   let setsOff = false;
-  let kept = null, paired = false; // where the page was when they were drawn, and whether both were
+  let kept = null, paired = false, keptHover = 0; // where the page was when they were drawn, and whether both were
   // The moving book is drawn into this much of its picture, less where the phone cannot keep up.
   const COARSE = 0.7;
+  // A computer with a weak graphics card works the way a phone does. prepare() finds out.
+  let thrifty = LEAN, floor = COARSE;
   let fine = 1, allowed = 1, pace = 1, late = 0, begun = 0, lately = [];
   const shapeMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     vertexShader: "varying vec3 n;varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;d=-p.z;gl_Position=projectionMatrix*p;}",
@@ -450,8 +453,11 @@ async function build(container, shelf, layer, still, rest) {
     renderer.setRenderTarget(null);
     kept = lift;
   }
+  // While open, prepare the unleaned shadow for landing.
+  const shelfHover = (b) => b.p === 1 ? 0 : b.hover;
   function half(b, there) {
-    const { p } = b, { part, strokes: s, before: t } = pencil.uniforms;
+    const { p, hover } = b, { part, strokes: s, before: t } = pencil.uniforms;
+    if (there && !LEAN) b.hover = keptHover = shelfHover(b);
     at(b, 0);
     part.value = 1;
     s.value = t.value = null; // They cannot be read while they are written.
@@ -461,11 +467,16 @@ async function build(container, shelf, layer, still, rest) {
     renderer.setRenderTarget(null);
     s.value = strokes.texture; t.value = before.texture;
     b.root.visible = wall.visible = true;
+    b.hover = hover;
     at(b, p);
   }
   // The same in two frames, while nobody waits for it: with the book on the shelf, or lying open.
   async function keepSoon(b) {
-    if (paired && kept === lift) return;
+    if (paired && kept === lift) {
+      // The empty shelf still fits. Only the book's shadow changes when it leans out.
+      if (!LEAN && keptHover !== shelfHover(b)) half(b, true);
+      return;
+    }
     const from = lift, held = current;
     kept = null;
     half(b, true);
@@ -479,9 +490,14 @@ async function build(container, shelf, layer, still, rest) {
     const { has, part, fade } = pencil.uniforms;
     const sudden = setsOff && kept !== lift; // Taken before the strokes were there: it sets off first.
     setsOff = false;
-    if (LEAN && taken && !sudden) {
+    if (thrifty && taken && !sudden && (LEAN || taken.p < 1)) {
       // While the book is up the shelf hardly shows, so there it can wait until nothing moves.
-      if (show && kept !== lift && (taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
+      if (show && kept !== lift && (!LEAN || taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
+      // Clicked before idle, or moved since then: never blend in the wrong silhouette.
+      if (!LEAN && show && taken.p < 0.08 && (!paired || keptHover !== taken.hover)) {
+        half(taken, true);
+        paired = true;
+      }
       part.value = 2; fade.value = paired ? ease(taken.p, 0, 0.08) : 1;
     } else {
       sketched();
@@ -640,7 +656,8 @@ async function build(container, shelf, layer, still, rest) {
       const h0 = this.hover;
       // Taken, it goes on from where it leaned out under the mouse.
       if (!this.goal) this.hover += ((this.over ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 9));
-      if (!this.goal && Math.abs(this.hover - h0) < 1e-4) this.hover = this.over ? 1 : 0;
+      // A zero-time snapshot during an early return must not finish the lean.
+      if (!this.goal && (dt || LEAN || !thrifty) && Math.abs(this.hover - h0) < 1e-4) this.hover = this.over ? 1 : 0;
       let busy = this.p !== before || this.hover !== h0;
       const open = WAY.open(this.p);
       this.front.rotation.y = -PI * open * 0.996;
@@ -793,7 +810,7 @@ async function build(container, shelf, layer, still, rest) {
   let later = false;
   function take(b, touched = false) {
     if (current || closing) return;
-    current = b; b.over = false; b.goal = 1; setsOff = true; begun = performance.now(); late = 0;
+    current = b; b.over = false; b.goal = 1; setsOff = primed = true; begun = performance.now(); late = 0;
     fill(b.data); bar();
     later = touched;
     settling = null; clearTimeout(settled);
@@ -849,17 +866,48 @@ async function build(container, shelf, layer, still, rest) {
     await idle(); if (stop()) return;
     // One unseen drawing of the open book makes its shaders.
     at(b, 0.85); draw(false); at(b, 0);
-    if (LEAN) { // How long the open book takes tells how finely it can be drawn while it moves.
+    { // How long the open book takes tells how finely it can be drawn while it moves.
       await idle(); if (stop()) return;
       const gl = renderer.getContext(), wait = () => gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
       at(b, 0.85); wait();
-      const from = performance.now();
-      draw(false); wait();
-      allowed = clamp(Math.sqrt(10 / (performance.now() - from)), COARSE, 1);
+      const time = () => { const from = performance.now(); draw(false); wait(); return performance.now() - from; };
+      let took = time();
+      if (took > (LEAN ? 10 : 14) && (LEAN || !thrifty)) {
+        // A card waking up can stay slow for several consecutive draws, and the records may be making theirs just then.
+        const first = took;
+        at(b, 0);
+        await new Promise((go) => setTimeout(go, 250));
+        await idle(); if (stop()) return;
+        at(b, 0.85); wait();
+        took = time();
+        if (LEAN) took = Math.min(took, first);
+        else if (took > 14) took = Math.min(took, time());
+      }
+      if (!LEAN && !thrifty) {
+        if (took > 14) { thrifty = true; floor = 0.5; draw(false); wait(); took = time(); }
+      }
+      if (thrifty) allowed = clamp(Math.sqrt(10 / took), floor, 1);
       at(b, 0);
     }
     b.ready = true;
     wake(); // Once that is over, the strokes.
+  }
+  // The fade at the foot of the screen, which comes with an open book, is a new kind of drawing to the browser. Making it
+  // can hold up a frame or two, so that waits until the reader has let go of everything for a while.
+  let primed = false, priming = false, stirred = 0;
+  for (const type of ["pointermove", "pointerdown", "wheel", "scroll", "keydown"]) listen(window, type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  async function prime() {
+    if (priming) return;
+    priming = true;
+    while (shown && !primed && !faded()) {
+      await new Promise((go) => setTimeout(go, 200));
+      if (!shown || current || closing || document.hidden || !all[0].ready || performance.now() - stirred < 1200) continue;
+      layer.classList.add("is-primed");
+      await new Promise((go) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); setTimeout(go, 500); });
+      layer.classList.remove("is-primed");
+      primed = true;
+    }
+    priming = false;
   }
   const ray = new THREE.Raycaster(), aim = new THREE.Vector2(), from = V(0, 0, 0), way = V(0, 0, 0);
   const HULL = [["x", -0.03, W], ["y", -H / 2, H / 2], ["z", -T / 2 - BOARD, T / 2 + BOARD]];
@@ -966,6 +1014,11 @@ async function build(container, shelf, layer, still, rest) {
   listen(window, "pointermove", (e) => {
     if (e.pointerType === "mouse") { wantX = (e.clientX / screen.w) * 2 - 1; wantY = (e.clientY / screen.h) * 2 - 1; }
     const b = current || closing || e.pointerType !== "mouse" || !shelf.contains(e.target) ? null : pick(e);
+    if (!LEAN && thrifty && current?.p === 1) {
+      // The reading pose has no tilt. Pointer movement alone needs no new picture.
+      tiltX = wantX; tiltY = wantY;
+      return;
+    }
     if (b) warm(b);
     all.forEach((o) => { o.over = o === b; });
     shelf.style.cursor = b ? "pointer" : "";
@@ -1010,7 +1063,7 @@ async function build(container, shelf, layer, still, rest) {
   back.onclick = putBack;
 
   // ── loop: runs only while something moves ────────────────────────────────
-  let raf = 0, last = 0, shown = false, raced = false, ready = 0, slow = 0;
+  let raf = 0, last = 0, shown = false, raced = false, ready = 0, slow = 0, quick = 0;
   function step(dt) {
     let busy = false;
     all.forEach((b) => { if (b.step(dt)) busy = true; });
@@ -1024,10 +1077,10 @@ async function build(container, shelf, layer, still, rest) {
     all.forEach((b) => { if (b.root.visible) pose(b); });
     placeLinks(); letter();
     pencil.uniforms.slide.value = (screen.h - shelf.getBoundingClientRect().top);
-    if (!busy) fine = 1; // At rest it is as fine as it can be.
+    if (!busy || (!LEAN && current?.p === 1)) fine = 1; // At rest it is as fine as it can be.
     draw();
     clearTimeout(ready);
-    if (LEAN && current && !busy) ready = setTimeout(() => {
+    if (thrifty && current && !busy) ready = setTimeout(() => {
       if (!current || raf) return;
       if (later) { attend(); anchor(); }
       keepSoon(current); // Turned while it was open, the phone needs its strokes again too.
@@ -1037,7 +1090,7 @@ async function build(container, shelf, layer, still, rest) {
       const { top, bottom } = shelf.getBoundingClientRect(), [b] = all;
       if (!shown || raf || current || closing || !b.ready || bottom < 0 || top > screen.h) return;
       if (!type.dataset.at) lay(b);
-      if (LEAN) keepSoon(b);
+      if (thrifty) keepSoon(b);
     }, 180);
     return busy;
   }
@@ -1047,20 +1100,25 @@ async function build(container, shelf, layer, still, rest) {
     slow = past > LATE ? slow + 1 : 0;
     const dt = clamp(past, 0.001, slow > 2 ? 0.1 : LATE);
     last = now;
-    if (LEAN && raced) {
+    // Hover already draws at full cost. A sustained run can disprove a busy startup.
+    if (!LEAN && thrifty && !current && !closing) {
+      quick = past > 0 && past <= 0.017 ? quick + 1 : 0;
+      if (quick >= 10) { thrifty = false; allowed = 1; }
+    }
+    if (thrifty && raced) {
       // Measured against the screen's own pace, which a phone saving power halves. After a late frame the next one comes
       // early, so the pace is taken from three together. The first frames after a tap are late on any phone.
       lately = [...lately.slice(-2), dt];
       if (lately.length === 3) pace = Math.min(pace, Math.max((lately[0] + lately[1] + lately[2]) / 3, 1 / 60));
       if (now - begun > 300) late = dt > pace * 1.5 ? late + 1 : Math.max(0, late - 0.25);
-      if (late >= 3) { allowed = Math.max(COARSE, allowed * 0.85); late = 0; }
+      if (late >= 3) { allowed = Math.max(floor, allowed * 0.85); late = 0; }
     } else lately = [];
     // Coarser by little steps, so that nobody sees it change.
     fine = current || closing ? (raced ? Math.max(allowed, fine - 0.02) : allowed) : 1;
     raced = !!(current || closing);
     if (shown && step(dt) && !raf) raf = requestAnimationFrame(frameLoop); // Landing can have woken it already.
   }
-  function wake() { if (!raf && shown) { raced = false; last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
+  function wake() { if (!raf && shown) { raced = false; quick = 0; last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
   // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
   const sharp = () => Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
   let sized = "", room = "";
@@ -1133,6 +1191,7 @@ async function build(container, shelf, layer, still, rest) {
       if (held) spines[0].focus({ preventScroll: true });
       if (open) take(all[0], LEAN && !held);
       else if (all.length === 1) warm(all[0]);
+      prime();
       return true;
     },
     hide() { if (current) current.goal = 0; current = closing = warming = settling = null; clearTimeout(settled); placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
