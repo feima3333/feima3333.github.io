@@ -15,7 +15,6 @@
   position: absolute;
 }
 .ms-ledge > img,
-.ms-ledge__pen img,
 .ms-coffee img {
   display: block;
   width: 100%;
@@ -50,21 +49,27 @@
   opacity: 1;
   transition: opacity 1.2s ease-out;
 }
-.ms-ledge__pen {
+.ms-ledge > .ms-ledge__pen {
   left: calc(var(--axis) + var(--u) * 0.55);
   bottom: calc(var(--below) - var(--u) * 0.1);
   width: calc(var(--u) * 1.8);
 }
 @media (max-width: 576px) {
-  .ms-ledge__pen {
+  .ms-ledge > .ms-ledge__pen {
     display: none; /* The pen lies there without the sheet, once it is 3D. */
   }
 }
 @media (max-width: 520px) {
-  .ms-ledge__pen {
+  .ms-ledge > .ms-ledge__pen {
     display: block;
-    left: calc(50% - var(--u) * 0.69);
-    width: calc(var(--u) * 1.2);
+    bottom: calc(var(--below) + var(--u) * 0.02);
+    left: calc(50% - var(--u) * 0.82);
+    width: calc(var(--u) * 1.4);
+  }
+}
+@media (max-width: 346px) {
+  .ms-ledge > .ms-ledge__pen {
+    display: none;
   }
 }
 .ms-ledge > .ms-ledge__gramophone {
@@ -223,7 +228,6 @@
   transition: opacity 0.4s ease-out;
 }
 .is-live > img,
-.is-live > .ms-ledge__pen,
 .is-live .ms-coffee img,
 .is-live > .ms-ledge__front::before {
   visibility: hidden;
@@ -260,7 +264,7 @@
 }
 @media (max-width: 520px) {
   .ms-ledge {
-    --axis: 23.4%; /* And on a phone for the pen and its sheet. */
+    --axis: 22%; /* And on a phone for the pen and its sheet. */
   }
 }
 @media (prefers-reduced-motion: reduce) {

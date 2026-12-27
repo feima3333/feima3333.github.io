@@ -1,22 +1,33 @@
 // The pen on the ledge, on the sheet it was drawing on, or alone where there is less room. A click on it takes the nib in
 // and lets the button out, and the next one the other way round. ledge.js draws it and says when.
-import { Group } from "../bookshelf/three.js?v=2";
+import { CanvasTexture, Group } from "../bookshelf/three.js?v=2";
 import { burin } from "./glb.js?v=97";
 
 const SIZE = 0.66, MIDDLE = 30; // Units to a millimetre: a little larger than life beside the cup. And how far the middle of the pen is from that of the sheet.
 const TRAVEL = 9, SHUT = 8.6; // Millimetres: how far the nib and the button go, and when the nose closes behind the nib.
 // The way of the button in thousandths of a second. It is pressed past the click both times, and springs back.
 const PRESS = 110, BACK = 170, PAST = 1.6;
-// Units, from the middle of the sheet or of the pen: how far they reach to either side, and the air they need. The sheet
-// lies across, or on end where there is little room to the sides (pen-upright.glb).
-export const ROOMS = { across: { sheet: 73, pen: 46, air: 12 }, upright: { sheet: 42, pen: 42, air: 8 } };
-const OFF = { across: 0, upright: 12 }; // How far the middle of the two together is from that of the sheet.
+// Units, from the middle of the sheet or of the pen: how far they reach to either side, and the air they need.
+export const ROOM = { sheet: 73, pen: 46, air: 12 };
 
-export function createPen({ got, upright, drawn, over, calm, wake }) {
+export async function createPen({ got, drawn, over, calm, rest, wake }) {
   const group = new Group(), { pen, body, nib, button, shutter, note, penShade, noteShade } = got.pen.parts, line = burin();
   group.add(got.pen.whole);
   group.scale.setScalar(SIZE);
-  for (const part of [body, nib, button, shutter]) line.line(part.children[0]);
+  // Its colours are in its corners. A white picture lets it be drawn by the program of the gramophone, so that the
+  // graphics card has none to make for the pen alone.
+  const white = document.createElement("canvas");
+  white.width = white.height = 1;
+  const pencil = white.getContext("2d");
+  pencil.fillStyle = "#fff";
+  pencil.fillRect(0, 0, 1, 1);
+  const plain = new CanvasTexture(white), paint = drawn(plain, { vertexColors: true });
+  for (const part of [body, nib, button, shutter]) {
+    const mesh = part.children[0];
+    mesh.material = paint;
+    line.line(mesh);
+    await rest();
+  }
   for (const [part, order] of [[noteShade, 1], [penShade, 2]]) {
     const mesh = part.children[0];
     mesh.material = drawn(mesh.material.map, over);
@@ -70,7 +81,7 @@ export function createPen({ got, upright, drawn, over, calm, wake }) {
     fit(sheet, size, scale) {
       note.visible = noteShade.visible = sheet;
       group.scale.setScalar(SIZE * size);
-      group.position.x = (sheet ? -OFF[upright ? "upright" : "across"] : -MIDDLE) * size;
+      group.position.x = sheet ? 0 : -MIDDLE * size;
       line.width.value = scale * size * 0.55;
     },
     // Where the button of the page lies. spot() turns a place on the ledge into one on the page.
