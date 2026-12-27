@@ -313,6 +313,20 @@
     }, 480);
   }
 
+  // For the box of records on the ledge in the manuscript (assets/ledge/crate.js). pick() is called inside the click, and
+  // is true when a record is to come: landed() says that it lies on the turntable.
+  button.records = {
+    list: records,
+    current: () => records.indexOf(track),
+    pick: function (i, label) {
+      const other = records[i] !== track;
+      if (other) change(label);
+      choose(records[i]);
+      return other;
+    },
+    landed: land,
+  };
+
   // Without the sleeves: plain rows.
   function rows() {
     const rows = document.createElement("ol");

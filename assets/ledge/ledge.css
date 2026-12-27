@@ -86,6 +86,92 @@
   max-height: none;
 }
 
+/* The box of records, where there is room for it. */
+.ms-ledge > .ms-ledge__crate {
+  right: calc(var(--axis) + var(--u) * 0.88);
+  bottom: calc(var(--below) + var(--u) * 0.1);
+  width: calc(var(--u) * 1.8);
+}
+@media (max-width: 640px) {
+  .ms-ledge > .ms-ledge__crate {
+    display: none;
+  }
+}
+/* Its buttons lie over the drawing (crate.js), and under it is the name of the one that is out. */
+.ms-crate {
+  inset: 0;
+  pointer-events: none;
+}
+.ms-crate button {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+#manuscript .ms-crate button:focus-visible {
+  outline: 0;
+}
+/* Marked only when it was reached by keyboard. */
+#manuscript .ms-crate.is-keyed button:focus-visible {
+  outline: 1px solid var(--ink-3);
+  outline-offset: 3px;
+  border-radius: 1px;
+}
+.ms-crate[hidden],
+.ms-crate [hidden] {
+  display: none;
+}
+.ms-crate__line {
+  position: absolute;
+  bottom: calc(var(--below) - var(--u) * 0.27 - 52px);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--ink-3);
+  white-space: nowrap;
+  translate: -50%;
+}
+.ms-crate__line span {
+  min-width: 190px;
+  text-align: center;
+}
+.ms-crate__line b {
+  display: block;
+  font: 600 1.0625rem/1.25 var(--font-display);
+  color: var(--ink);
+}
+.ms-crate__line small {
+  display: block;
+  font: italic 400 0.9375rem/1.3 var(--font-display);
+}
+.ms-crate .ms-crate__line button {
+  position: static;
+  width: 40px;
+  height: 40px;
+}
+.ms-crate__line button:hover {
+  color: var(--accent);
+}
+.ms-crate__line button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.ms-crate__line svg {
+  width: 9px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* The 3D comes up over the pictures, which then go. */
 .ms-ledge__view {
   opacity: 0;
