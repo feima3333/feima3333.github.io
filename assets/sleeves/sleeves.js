@@ -295,7 +295,7 @@ function make(records) {
   // The drawing is made in pieces, so that nothing on the page waits long for it. A machine that needs more than
   // PATIENCE for all of them keeps the plain sleeves.
   let worked = 0, since = 0, soon = false, opened = 0, stirred = performance.now();
-  for (const type of ["pointerdown", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  for (const type of ["pointerdown", "pointermove", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
   // No piece is made while something moves: a record in the air, a finger on them, the card that has just opened.
   // Ahead of time it also waits until the page is left alone (its body has a class while the manuscript unrolls).
   const still = () => shown ? !busy && !air.size && !pressed && performance.now() - opened > 700
