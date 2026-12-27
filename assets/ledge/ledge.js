@@ -4,8 +4,8 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
-import { createCrate } from "./crate.js?v=83";
-import { outline, paint, read, shape } from "./glb.js?v=83";
+import { createCrate } from "./crate.js?v=84";
+import { outline, paint, read, shape } from "./glb.js?v=84";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
@@ -13,7 +13,7 @@ const REST = 20, LINE = 0.78; // One looks down on it by 20 degrees where it sta
 const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: pixels, and --u above and below its front edge.
 const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
 const ASIDE = { music: 138, half: 42, dish: 60, room: 120 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
-const at = (name) => new URL(`${name}?v=83`, import.meta.url).href;
+const at = (name) => new URL(`${name}?v=84`, import.meta.url).href;
 
 // Lengths from here on are in units, of which --u has 100. A gramophone 40 cm wide is 114.5 of them.
 const CM = 114.5 / 40, CUP = 4.11;

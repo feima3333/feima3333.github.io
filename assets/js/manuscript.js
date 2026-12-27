@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { coffee } from "./coffee.js?v=83";
+import { coffee } from "./coffee.js?v=84";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=83"><img src="assets/bookshelf/shelf.webp?v=83" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=84"><img src="assets/bookshelf/shelf.webp?v=84" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -69,8 +69,8 @@ function write(home) {
       </section>
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
-        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=83" draggable="false" alt="">
-        <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=83" draggable="false" alt="">
+        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=84" draggable="false" alt="">
+        <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=84" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
       </div>
       <section id="ms-publications">
@@ -314,7 +314,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=83"))
+      .then(() => import("../bookshelf/bookshelf.js?v=84"))
       .then((module) => module.createBookshelf(place, { rest, faded: () => faded }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
@@ -375,7 +375,7 @@ export function createManuscript(rollUpAsked) {
   let ledge = null;
   function loadLedge() {
     ledge ||= rest()
-      .then(() => import("../ledge/ledge.js?v=83"))
+      .then(() => import("../ledge/ledge.js?v=84"))
       .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest, busy: reading }))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
@@ -578,7 +578,7 @@ export function createManuscript(rollUpAsked) {
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=83", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=84", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
