@@ -11,7 +11,7 @@ export function mount(root) {
   const NAMES = { pixels: "random pixels", labels: "real images" };
   const HALF = 0.55; // Halfway from chance (10%) to 100%, where the fitted sigmoid has its t0.
   const XMAX = 60, YMAX = 70;
-  let task = "pixels", view = "both", index = 5, used = false, width = 0, frame = 0;
+  let task = "pixels", view = "both", index = 5, used = false, width = 0, frame = 0, clock = 0;
   let scale = null;
   let shown = null; // What is on screen. Its k eases from one run to the next, and everything else is read off at that k.
 
@@ -160,7 +160,7 @@ export function mount(root) {
   }
 
   function show(instant) {
-    const run = runs()[index], goal = run.k, words = sentence();
+    const words = sentence();
     const strong = document.createElement("b");
     strong.textContent = words[1];
     if (lead() === "t0") strong.className = "is-half";
@@ -169,15 +169,27 @@ export function mount(root) {
     range.value = index;
     range.setAttribute("aria-valuetext", say.textContent);
     root.querySelector("#tf-shape").textContent = shape();
-    cancelAnimationFrame(frame);
-    if (instant || still.matches || !shown) { shown = stateAt(goal); return draw(); }
-    const from = shown.k, start = performance.now();
-    (function step(time) {
-      const p = Math.min(1, Math.max(0, (time - start) / 220)), e = 1 - (1 - p) ** 3;
-      shown = stateAt(p < 1 ? mix(from, goal, e) : goal);
+    if (instant || still.matches || !shown) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      shown = stateAt(runs()[index].k);
       draw();
-      if (p < 1) frame = requestAnimationFrame(step);
-    })(start);
+    } else if (!frame) {
+      clock = 0;
+      frame = requestAnimationFrame(chase);
+    }
+  }
+
+  // One loop runs until the drawing has reached the chosen run. A new choice only moves the goal: a fast drag makes
+  // one on nearly every frame, and an animation that began again each time would never get anywhere.
+  function chase(time) {
+    const list = runs(), goal = list[index].k, gap = goal - shown.k;
+    const passed = clock ? Math.min(50, Math.max(0, time - clock)) : 16;
+    clock = time;
+    const near = Math.abs(gap) < list[list.length - 1].k / 2000;
+    shown = stateAt(near ? goal : shown.k + gap * (1 - Math.exp(-passed / 40)));
+    draw();
+    frame = near ? 0 : requestAnimationFrame(chase);
   }
 
   function choose(i) {
