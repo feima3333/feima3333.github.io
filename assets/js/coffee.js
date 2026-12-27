@@ -17,7 +17,7 @@ export function coffee(busy = () => false) {
   const cup = document.createElement("div");
   cup.className = "ms-coffee";
   cup.setAttribute("aria-hidden", "true");
-  cup.innerHTML = '<img src="assets/img/manuscript/coffee.webp?v=78" width="480" height="384" draggable="false" alt=""><canvas></canvas>';
+  cup.innerHTML = '<img src="assets/img/manuscript/coffee.webp?v=79" width="480" height="384" draggable="false" alt=""><canvas></canvas>';
   const canvas = cup.querySelector("canvas"), pen = canvas.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.width = W;
   canvas.height = H;
