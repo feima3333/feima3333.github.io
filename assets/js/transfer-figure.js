@@ -3,7 +3,7 @@
 import { DATA } from "./transfer-figure-data.js?v=89";
 
 export function mount(root) {
-  if (!root || root.dataset.mounted) return;
+  if (!root || "mounted" in root.dataset) return;
   root.dataset.mounted = "";
   const say = root.querySelector("[data-say]"), svg = root.querySelector("[data-plot]"), range = root.querySelector(".tf__range"), drag = root.querySelector(".tf__drag");
   const still = matchMedia("(prefers-reduced-motion: reduce)");

@@ -148,6 +148,7 @@ function createRoll(backside) {
   box.innerHTML = '<canvas></canvas><span class="wax"><i></i><i></i><i></i><i></i></span>';
   const canvas = $("canvas", box), wax = $(".wax", box), pieces = $$("i", wax);
   const c = canvas.getContext("2d");
+  if (!c) throw new Error("There is no canvas for the roll.");
   const LENGTH = 900; // The texture repeats after this many pixels of vellum.
   let radius = 0, width = 0, height = 0, dots = 1, scale = 1, skin = null;
 
@@ -166,7 +167,7 @@ function createRoll(backside) {
     skin.width = width;
     skin.height = LENGTH;
     const across = Math.max(1600, width);
-    if (backside.naturalWidth) skin.getContext("2d").drawImage(backside, (width - across) / 2, 0, across, LENGTH);
+    if (backside.naturalWidth) skin.getContext("2d")?.drawImage(backside, (width - across) / 2, 0, across, LENGTH);
   }
 
   // Its radius. Both edges stand on whole pixels. Between two, each layer below would show through a little as a pale line.
@@ -234,7 +235,7 @@ function pace() {
   };
 }
 
-// Runs step(ms) every frame. The function it returns jumps to the end.
+// Runs step(ms) every frame. The function it returns jumps to the end, and its cancel() stops where it is.
 // It starts once the first drawing is over and the screen keeps up again, which begin() is told. When all of it
 // is new to the browser (fresh), it waits a little longer, and once more with the first picture in place. moves() is
 // told when it really sets off.
@@ -281,6 +282,10 @@ function play(length, step, done, begin, moves = () => {}, fresh = false) {
     frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);
+  end.cancel = () => {
+    ended = true;
+    cancelAnimationFrame(frame);
+  };
   return end;
 }
 
@@ -290,6 +295,7 @@ export function createManuscript(rollUpAsked) {
   const sheet = write($(".page"));
   const page = $(".ms-page", sheet);
   const images = ["vellum", "back", "garland-warm", "wax"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
+  const roll = createRoll(images[1]); // Without a canvas nothing has been put in the page yet.
   // The steam waits while a book is off the shelf.
   const reading = () => !!document.querySelector(".bookshelf--layer.is-away");
   const mug = coffee(reading);
@@ -297,7 +303,6 @@ export function createManuscript(rollUpAsked) {
   corner.before(mug.cup);
   images.push($(".ms-face", sheet), ...$$("img", table));
   const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
-  const roll = createRoll(images[1]);
   const dim = document.createElement("div"); // The homepage darkens a little under the roll.
   dim.className = "ms-dim";
   $(".page").after(dim, sheet, roll.box);
@@ -637,7 +642,7 @@ export function createManuscript(rollUpAsked) {
       const first = fresh;
       fresh = false;
       const tall = innerHeight, rest = tall * 0.2, above = roll.radius * 2.4;
-      return play(DROP + HOLD + FALL, (t) => {
+      const end = play(DROP + HOLD + FALL, (t) => {
         const drop = 1 - (1 - ramp(t, 0, DROP)) ** 3;
         const f = ramp(t, DROP + HOLD, DROP + HOLD + FALL), fall = smooth(f) * 0.55 + f * f * 0.45;
         const r = pass(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
@@ -647,6 +652,12 @@ export function createManuscript(rollUpAsked) {
         if (first) peep();
         begin();
       }, moves, first);
+      const { cancel } = end;
+      end.cancel = () => {
+        cancel();
+        fresh = first;
+      };
+      return end;
     },
     rollUp(y, done) {
       lift(y);
