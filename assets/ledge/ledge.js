@@ -6,6 +6,7 @@
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
 import { createCrate } from "./crate.js?v=101";
 import { createPen, ROOM as SHEET } from "./pen.js?v=101";
+import { gramophone as player, PHONE } from "./files.js?v=101";
 import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=101";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
@@ -14,8 +15,6 @@ const REST = 20, LINE = 0.78; // One looks down on it by 20 degrees where it sta
 const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: pixels, and --u above and below its front edge.
 const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
 const ASIDE = { music: 138, base: 78, half: 42, dish: 60, room: 95 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
-const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
-const at = (name) => new URL(`${name}?v=101`, import.meta.url).href;
 
 // Lengths from here on are in units, of which --u has 100. A gramophone 40 cm wide is 114.5 of them.
 const CM = 114.5 / 40, CUP = 4.11;
@@ -67,13 +66,13 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
 
   // ── Everything is fetched at once, and made a piece at a time ──
   const files = {
-    stone: paint(at("stone.webp"), true), wall: paint(at("wall.webp"), true), ends: paint(at("ends.webp"), true),
-    in: paint(at("cup-in.webp")), out: paint(at("cup-out.webp")), dish: paint(at("cup-dish.webp")), spoon: paint(at("cup-spoon.webp")),
-    shade: paint(at("gramophone-shadow.webp"), true),
-    labels: paint(at("crate-labels.webp"), true), cup: read(at("cup.glb")), pen: read(at("pen.glb")), gramophone: read(at(PHONE.matches ? "gramophone-small.glb" : "gramophone.glb")),
+    stone: paint("stone.webp", true), wall: paint("wall.webp", true), ends: paint("ends.webp", true),
+    in: paint("cup-in.webp"), out: paint("cup-out.webp"), dish: paint("cup-dish.webp"), spoon: paint("cup-spoon.webp"),
+    shade: paint("gramophone-shadow.webp", true),
+    labels: paint("crate-labels.webp", true), cup: read("cup.glb"), pen: read("pen.glb"), gramophone: read(player()),
   };
   // What only the box of records wears. It is fetched where there is a box.
-  const own = { wood: later(at("crate-wood.webp"), true), sleeves: later(at("crate-sleeves.webp"), true), crateShade: later(at("crate-shadow.webp"), true) };
+  const own = { wood: later("crate-wood.webp", true), sleeves: later("crate-sleeves.webp", true), crateShade: later("crate-shadow.webp", true) };
   let furnished = false, furnishing = null;
   const furnish = () => (furnishing ||= Promise.all(Object.values(own).map((map) => map.fetch())));
   const [made] = await Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), !PHONE.matches && furnish().then(() => { furnished = true; })]);

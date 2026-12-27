@@ -2,6 +2,7 @@
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
 import { coffee } from "./coffee.js?v=101";
+import { bring } from "../ledge/files.js?v=101";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -322,7 +323,7 @@ export function createManuscript(rollUpAsked) {
   let renewed = null; // When new ones were begun after the first.
   function loadShelf() {
     if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
-    shelf ||= rest()
+    shelf ||= (TOUCH ? ledgeFirst() : rest())
       .then(() => import("../bookshelf/bookshelf.js?v=101"))
       .then(async (module) => {
         await rest(); // It may have been clicked open by now. A new canvas waits for all that the graphics card still has to do.
@@ -405,7 +406,14 @@ export function createManuscript(rollUpAsked) {
   const lull = async () => {
     do await rest(); while (asked || (!TOUCH && performance.now() - stirred < 500));
   };
+  // On the way down the ledge comes first. Someone who asks for the book does not wait for it.
+  const ledgeFirst = async () => {
+    let done = false;
+    loadLedge().then(() => { done = true; });
+    do await rest(); while (!done && !asked);
+  };
   function loadLedge() {
+    if (TOUCH && !ledge) bring(); // The roll takes three seconds to come down.
     ledge ||= lull()
       .then(() => import("../ledge/ledge.js?v=101"))
       .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading }))
