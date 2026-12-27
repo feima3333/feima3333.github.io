@@ -137,6 +137,14 @@
   color: var(--ink-3);
   white-space: nowrap;
   translate: -50%;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0s 0.3s;
+}
+.is-open > .ms-crate__line {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s;
 }
 .ms-crate__line span {
   min-width: 190px;

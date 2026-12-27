@@ -6,8 +6,9 @@ import { outline, shape } from "./glb.js?v=83";
 
 const RAD = Math.PI / 180;
 // Centimetres: the box, a sleeve, the disc and its label, and the first and the last place in the box.
-const BOX = { wide: 26, high: 11.5, deep: 15.5, thick: 0.9, turn: 14 }, SIDE = 21.5, DISC = 14.67, LABEL = 5.45, FIRST = 5.2, LAST = -5.2;
+const BOX = { wide: 26, high: 11.5, deep: 15.5, thick: 0.9, turn: 14 }, SIDE = 21.5, DISC = 13.97, LABEL = 5.45, FIRST = 5.2, LAST = -5.2;
 const OUT = { grown: 1.9, x: -2.5, y: 16, z: 15 }; // The one that is lifted out: how much larger it looks, and where its lower edge is.
+const HOME = { from: 0.86, time: 750 }; // The empty sleeve goes back into the box as its record comes down: from this part of its way on, in milliseconds.
 const CLIMB = 0.3; // The part of a record's way in which it leaves its sleeve.
 const mix = (a, b, k) => a + (b - a) * k, clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
 
@@ -77,7 +78,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     const one = new Group();
     one.add(mesh, back, disc);
     box.add(one);
-    return { one, mesh, disc, out: 0, lean: 6, nod: 0, way: 0, flight: null, flying: null, slot: mix(FIRST, LAST, i / last) };
+    return { one, mesh, disc, out: 0, lean: 6, nod: 0, way: 0, home: 0, flight: null, flying: null, slot: mix(FIRST, LAST, i / last) };
   });
 
   // A round piece, lying down.
@@ -92,9 +93,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     return new Mesh(shape({ position: [position, 3], uv: [uv, 2] }, index), drawn(got.sleeves, { side: DoubleSide }));
   }
   const label = (i) => round(LABEL, 0.05, cell(i), 0.39);
-  const labels = {}, felt = round(DISC - 0.35, 0.03, DARK, 0.5);
-  felt.visible = false;
-  record.add(felt);
+  const labels = {};
   // The label of the record on the turntable.
   function name(i) {
     const mesh = (labels[i] ||= label(i));
@@ -115,7 +114,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
   root.setAttribute("aria-label", "Box of records");
   root.innerHTML = `<button type="button" class="ms-crate__box" aria-expanded="false" aria-label="Look through the records"></button>
     <button type="button" class="ms-crate__pick" hidden></button>
-    <p class="ms-crate__line" hidden><button type="button" aria-label="Previous record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M9 3 3 10l6 7"/></svg></button><span aria-live="polite"><b></b><small></small></span><button type="button" aria-label="Next record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m3 3 6 7-6 7"/></svg></button></p>`;
+    <p class="ms-crate__line"><button type="button" aria-label="Previous record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M9 3 3 10l6 7"/></svg></button><span aria-live="polite"><b></b><small></small></span><button type="button" aria-label="Next record"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m3 3 6 7-6 7"/></svg></button></p>`;
   const [lid, pick] = root.children, line = root.lastElementChild, [before, after] = line.querySelectorAll("button");
   let open = false, at = 0, near = false, swiped = false;
 
@@ -140,7 +139,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     if (on) { at = current(); say(); }
     lid.setAttribute("aria-expanded", String(on));
     root.classList.toggle("is-open", on);
-    pick.hidden = line.hidden = !on;
+    pick.hidden = !on;
     if (on || focus) (on ? pick : lid).focus({ preventScroll: true });
     wake();
   }
@@ -148,10 +147,17 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
   pick.addEventListener("click", () => {
     if (swiped) return;
     const from = current(), to = at;
-    if (!music.pick(to, LABELS[to])) return; // It lies there already, and only plays.
-    if (calm.matches) return music.landed();
-    fly(from, to);
+    const other = music.pick(to, LABELS[to]);
+    if (other && !calm.matches) return fly(from, to);
+    putAway(to);
+    if (other) music.landed(); // Otherwise it lies there already, and only plays.
   });
+  // One has been chosen. If one leafs on meanwhile, the box stays open.
+  function putAway(i) {
+    if (!open || at !== i) return;
+    sleeves[i].home = performance.now();
+    turn(false, root.contains(document.activeElement));
+  }
   before.addEventListener("click", () => leaf(-1));
   after.addEventListener("click", () => leaf(1));
   lid.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") { near = true; wake(); } });
@@ -225,7 +231,13 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
       return mix(value, to, pull);
     };
     sleeves.forEach((thing, i) => {
-      thing.out = near_(thing.out, open && i === at ? 1 : 0, 0.001);
+      if (open || calm.matches) thing.home = 0;
+      if (thing.home) {
+        const k = clamp((now - thing.home) / HOME.time);
+        thing.out = 1 - smooth(k);
+        if (k === 1) thing.home = 0;
+        moving = true;
+      } else thing.out = near_(thing.out, open && i === at ? 1 : 0, 0.001);
       thing.lean = near_(thing.lean, open ? (i < at ? -8 : 9) : 6, 0.02);
       thing.nod = near_(thing.nod, near && !open && i === playing ? 1 : 0, 0.002);
       const { flight } = thing;
@@ -233,6 +245,10 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
         const k = clamp((now - flight.start) / flight.time);
         thing.way = mix(flight.from, flight.to, smooth(k));
         moving = true;
+        if (flight.to && k > HOME.from && !flight.down) {
+          flight.down = true;
+          putAway(i);
+        }
         if (k === 1) {
           thing.flight = null;
           if (flight.to) music.landed();
@@ -311,14 +327,8 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     line.style.left = `${left + width / 2}px`;
   }
 
-  // A turntable that is one piece with its record is made to look empty.
-  const bare = (on) => {
-    felt.visible = on;
-    for (const mesh of Object.values(labels)) mesh.visible = !on || mesh.parent !== record;
-  };
-
   return {
-    bare, group, slides, flies, root, step, pose, touch, close: () => turn(false),
+    group, slides, flies, root, step, pose, touch, close: () => turn(false),
     settle() { for (const thing of sleeves) { thing.flight = null; thing.flying?.removeFromParent(); } },
   };
 }

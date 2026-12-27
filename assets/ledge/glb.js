@@ -1,6 +1,6 @@
 // Reads a .glb file: the shapes, their colours and the pictures on them, and nothing else (no animation, no compression).
 // It stands in for GLTFLoader, which is larger than the models are.
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "../bookshelf/three.js?v=2";
+import { BackSide, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3 } from "../bookshelf/three.js?v=2";
 
 const KINDS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const WIDTHS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -69,6 +69,7 @@ export async function read(url) {
         const { attributes, indices, material } = meshes[node.mesh].primitives[0], form = {};
         form.position = [numbers(attributes.POSITION), 3];
         form.uv = [numbers(attributes.TEXCOORD_0), 2];
+        if (attributes.NORMAL !== undefined) form.normal = [numbers(attributes.NORMAL), 3];
         if (attributes.COLOR_0 !== undefined) form.color = [numbers(attributes.COLOR_0), WIDTHS[accessors[attributes.COLOR_0].type]];
         group.add(new Mesh(shape(form, numbers(indices)), new MeshBasicMaterial({ ...look(material), vertexColors: !!form.color })));
       }
@@ -98,4 +99,40 @@ export function outline(mesh, thick, ink) {
   for (const sum of sums.values()) sum.normalize();
   const out = keys.flatMap((k, i) => { const n = sums.get(k); return [at.getX(i) + n.x * thick, at.getY(i) + n.y * thick, at.getZ(i) + n.z * thick]; });
   mesh.add(new Mesh(shape({ position: [out, 3] }, index.array), ink));
+}
+
+// A line drawn with a burin: thin on the side the light comes from (the upper right), swelling away from it. The shape is
+// put out in the eye's plane as it is drawn, so the line keeps its weight however the thing turns. nib.width: pixels a unit.
+export function burin() {
+  const width = { value: 1 };
+  const ink = new ShaderMaterial({
+    side: BackSide,
+    uniforms: { width },
+    vertexShader: `attribute vec3 pen;
+      uniform float width;
+      void main() {
+        vec4 at = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * pen);
+        float swell = 0.085 + 0.57 * (1.0 - smoothstep(-0.9, 0.92, dot(n.xy, vec2(0.71, 0.70))));
+        at.xy += width * swell * n.xy;
+        at.z -= width * 0.27;
+        gl_Position = projectionMatrix * at;
+      }`,
+    fragmentShader: `void main() {
+        gl_FragColor = vec4(0.0423114, 0.0168074, 0.0069954, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  function line(mesh) {
+    const { position: at, normal } = mesh.geometry.attributes, sums = new Map(), one = new Vector3();
+    const keys = Array.from({ length: at.count }, (_, i) => [at.getX(i), at.getY(i), at.getZ(i)].map((x) => Math.round(x * 1e4)).join());
+    keys.forEach((k, i) => {
+      if (!sums.has(k)) sums.set(k, new Vector3());
+      sums.get(k).add(one.fromBufferAttribute(normal, i));
+    });
+    for (const sum of sums.values()) sum.normalize();
+    mesh.geometry.setAttribute("pen", new Attribute(new Float32Array(keys.flatMap((k) => sums.get(k).toArray())), 3));
+    mesh.add(new Mesh(mesh.geometry, ink));
+  }
+  return { line, width };
 }
