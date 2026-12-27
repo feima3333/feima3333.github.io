@@ -324,8 +324,6 @@
     }, 480);
   }
 
-  // What plays and how far it is (gramophone-sound.js).
-  button.heard = () => audio && { name: track.src.split("/").pop().split(".")[0], time: audio.currentTime };
   // For the box of records on the ledge in the manuscript (assets/ledge/crate.js). pick() is called inside the click, and
   // is true when a record is to come: landed() says that it lies on the turntable.
   button.records = {
