@@ -149,22 +149,21 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   camera.position.z = 6;
-  // Has the shaders of something made beside the page. Without `to` they are for the screen. When someone waits for the
-  // book the work goes on in the meantime, so that all of them are made at once.
-  let making = [];
+  // Has the shaders of something made beside the page. Without `to` they are for the screen.
   const begin = (what, to = null, where = null) => {
+    const materials = [];
+    what.traverse((o) => { if (o.material) materials.push(...[o.material].flat()); });
     renderer.setRenderTarget(to);
     const done = renderer.compileAsync(what, camera, where);
     renderer.setRenderTarget(null);
     renderer.getContext().flush();
-    return { what, done };
+    return { materials, done };
   };
-  const end = async ({ what, done }) => {
-    if (asked()) { making.push(done); return; }
-    await rest.over(done);
+  const end = async (...all) => {
+    for (const { done } of all) await rest.over(done);
     // Its first use asks the card about it, which waits for all that the card has been given by then. So that is asked now.
     await rest.over(finished());
-    what.traverse((o) => { for (const m of [o.material].flat()) if (m) renderer.properties.get(m).currentProgram?.getUniforms(); });
+    for (const { materials } of all) for (const m of materials) { renderer.properties.get(m).currentProgram?.getUniforms(); await rest.often(); }
   };
   const apart = (...all) => end(begin(...all));
   // Once a frame, and not only when there is time: what the graphics card is given in one frame it does in one go.
@@ -177,11 +176,12 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       const values = Object.entries(material.uniforms).map(([name, { value }]) => [name, value]);
       steps.push([material, () => { for (const [name, value] of values) material.uniforms[name].value = value; blur.call(pmrem, to, level, material); }]);
     };
-    const room = new RoomEnvironment(), known = new Set(), small = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    const room = new RoomEnvironment(), known = new Map(), small = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
     await apart(room, small);
     scene.environment = pmrem.fromScene(room, 0.03).texture;
+    for (const [material] of steps) if (!known.has(material)) { await rest(); pmrem._boxMesh.material = material; known.set(material, begin(pmrem._boxMesh, small)); }
     for (const [material, step] of steps) {
-      if (!known.has(material)) { known.add(material); pmrem._boxMesh.material = material; await apart(pmrem._boxMesh, small); }
+      if (known.get(material)) { await end(known.get(material)); known.set(material, null); }
       await rest(); step();
     }
     scene.environmentIntensity = 0.5;
@@ -1380,23 +1380,24 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     const caster = all[0].spine, early = [];
     Object.assign(depth, { side: THREE.DoubleSide, map: caster.material.map }); // three.js gives it these of what it draws first, and the shader depends on them.
     // Now and then the card is a second late to say that a shader is done. These two have the longest time for it.
+    // When someone waits for the book, all are made at once.
+    const soon = async (one) => { if (asked()) early.push(one); else await end(one); };
     for (const material of [depth, shapeMat]) { await rest(); early.push(begin(new THREE.Mesh(spineGeo, material), shape, scene)); }
     for (const map of maps) { await rest(); renderer.initTexture(map); }
     for (const [coat, to] of [["pencil", light], ["real", row]]) {
       await rest();
       dress(coat);
-      await apart(scene, to);
+      await soon(begin(scene, to));
     }
     await rest();
-    await apart(paint);
-    for (const one of early) { await rest(); await end(one); }
+    await soon(begin(paint));
+    await end(...early);
     await rest();
-    await rest.over(Promise.all(making)); making = [];
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
     // On a phone all of it is made at its full size, a piece at a time, so that little is left for the moment it is shown.
     if (LEAN) { resize(); await rest(); } else fit(256, 256);
     // The first drawing with a shader takes long on some cards, even when it has been made. So each has a frame of its own,
-    // unless someone is waiting for the book.
+    // or, when someone waits for the book, at least a turn of its own.
     {
       const things = [], turn = async () => { renderer.getContext().flush(); if (!asked()) await nextFrame(); await rest(); };
       scene.traverse((o) => { if (o.isMesh) things.push(o); });
@@ -1412,7 +1413,6 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
         if (coat === "shape") scene.overrideMaterial = shapeMat; else dress(coat);
         for (const o of things) {
           const kinds = coat === "shape" ? [shapeMat] : [o.material].flat(), fresh = kinds.map((m) => renderer.properties.get(m).currentProgram).filter((made) => !seen.has(made));
-          if (asked()) break;
           if (!fresh.length || o === wall && coat === "shape") continue;
           for (const made of fresh) seen.add(made);
           alone(o); pass(to);
@@ -1423,11 +1423,16 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       for (const o of things) o.layers.set(0);
       scene.remove(paper); // Its materials are kept, and so are the shaders.
     }
-    for (const part of sketch()) await rest();
+    // At full size too before it is shown: a strong card as well needs several frames to make room for these pictures.
+    const between = () => { renderer.getContext().flush(); return LEAN || asked() ? rest() : rest.over(finished()); };
+    // Someone who waits for the book is spared drawing all of it twice.
+    if (!LEAN && !asked()) { resize(); await between(); }
+    for (const part of sketch()) await between();
     pass(row);
-    await rest();
+    await between();
     draw(false);
-    await rest();
+    await between();
+    if (!LEAN && asked()) { resize(); await between(); }
     if (LEAN && all[0].rest) { await apart(paint, strokes); half(all[0], false); await rest(); } // It has no place while the manuscript is closed.
   }
 
