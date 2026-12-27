@@ -172,7 +172,14 @@ async function build(container, shelf, layer, watch, rest, faded) {
     }
     scene.environmentIntensity = 0.5;
   }
-  renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
+  // Resolves when the graphics card has done all it was given, or after two seconds. The page goes on meanwhile.
+  async function finished() {
+    const gl = renderer.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + 2000;
+    gl.flush();
+    do await new Promise((go) => setTimeout(go, 1)); while (mark && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < end);
+    gl.deleteSync(mark);
+  }
+  await rest.over(finished()); // So that the time it takes is known.
   await rest();
   const key = new THREE.DirectionalLight(0xffecd0, 2.5);
   key.position.set(-1.7, 2.9, 5.4);
@@ -967,6 +974,57 @@ async function build(container, shelf, layer, watch, rest, faded) {
   }
   // Someone has taken the book: the rest of the page at once.
   function pourOut() { if (pouring) for (const _ of pouring); pouring = null; }
+  // How long a computer needs for the open book, in milliseconds. More than this and its graphics card counts as weak.
+  const ENOUGH = 14;
+  const settle = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // The page waits for the card.
+  // One unseen drawing of it, over this much of the width and the height of the picture.
+  function glance(b, part) {
+    const own = fine, all = [light, shape, row];
+    fine = part;
+    for (const t of all) t.viewport.set(0, 0, Math.round(t.width * part), Math.round(t.height * part));
+    at(b, 0.85); draw(false); at(b, 0);
+    fine = own;
+    for (const t of all) t.viewport.set(0, 0, t.width, t.height);
+  }
+  // Returns the part that was drawn last and the shortest time it took. A quarter of the picture comes first: a weak card
+  // needs a quarter of a second for all of it, and nothing else on the page could move for that long. Where the quarter
+  // takes too long, that settles it.
+  async function weigh(b, stop, sure) {
+    const once = (part) => { const now = thrifty; thrifty = false; glance(b, part); thrifty = now; };
+    let part, least;
+    for (part of [0.5, 1]) {
+      least = Infinity;
+      for (let i = 0; i < (part < 1 ? 3 : 5) && least > ENOUGH; i++) {
+        if (i === 1) await new Promise((go) => setTimeout(go, 250)); // It may be busy with something else. After that without a break, since a card at rest first has to get up to speed.
+        await finished(); await idle(); if (stop()) break;
+        const from = performance.now();
+        once(part);
+        await finished(); if (stop()) break;
+        least = Math.min(least, performance.now() - from);
+      }
+      if (stop()) break;
+      // A busy page notices late that the card is done, so before it is called weak the page waits for it once.
+      if (least > ENOUGH && (sure || part === 1)) {
+        settle();
+        const from = performance.now();
+        once(part); settle();
+        least = Math.min(least, performance.now() - from);
+      }
+      if (least > ENOUGH) break;
+    }
+    return [part, least];
+  }
+  // A good card can be caught at a bad moment. So it is asked again when all has been quiet for a while.
+  async function reconsider(b) {
+    const taken = () => !shown || current || closing || document.hidden || stops.signal.aborted;
+    for (const wait of [4000, 20000]) {
+      await new Promise((go) => setTimeout(go, wait));
+      while (!stops.signal.aborted && (taken() || !b.ready || performance.now() - stirred < 1200)) await new Promise((go) => setTimeout(go, 1000));
+      if (stops.signal.aborted || !thrifty) return;
+      const [, took] = await weigh(b, taken, false);
+      if (!taken() && took <= ENOUGH) { thrifty = false; allowed = 1; return; }
+    }
+  }
   // Stops where it is when a book is taken; what is missing is made up for when the book is back.
   async function prepare(b, stop) {
     await idle(); if (stop()) return;
@@ -990,29 +1048,43 @@ async function build(container, shelf, layer, watch, rest, faded) {
     renderer.setRenderTarget(null);
     if (!(await made) || stop()) return;
     await idle(); if (stop()) return;
-    at(b, 0.85); draw(false); at(b, 0);
-    { // How long the open book takes tells how finely it can be drawn while it moves.
+    if (LEAN) {
+      // How long the open book takes tells how finely it can be drawn while it moves.
+      at(b, 0.85); draw(false); at(b, 0);
       await idle(); if (stop()) return;
-      const gl = renderer.getContext(), wait = () => gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
-      at(b, 0.85); wait();
-      const time = () => { const from = performance.now(); draw(false); wait(); return performance.now() - from; };
+      const time = () => { const from = performance.now(); draw(false); settle(); return performance.now() - from; };
+      at(b, 0.85); settle();
       let took = time();
-      if (took > (LEAN ? 10 : 14) && (LEAN || !thrifty)) {
+      if (took > 10) {
         // A card waking up can stay slow for several consecutive draws, and the records may be making theirs just then.
         const first = took;
         at(b, 0);
         await new Promise((go) => setTimeout(go, 250));
         await idle(); if (stop()) return;
-        at(b, 0.85); wait();
-        took = time();
-        if (LEAN) took = Math.min(took, first);
-        else if (took > 14) took = Math.min(took, time());
+        at(b, 0.85); settle();
+        took = Math.min(time(), first);
       }
-      if (!LEAN && !thrifty) {
-        if (took > 14) { thrifty = true; floor = 0.5; fit(size.x, size.y); draw(false); wait(); took = time(); }
-      }
-      if (thrifty) allowed = clamp(Math.sqrt(10 / took), floor, 1);
+      allowed = clamp(Math.sqrt(10 / took), floor, 1);
       at(b, 0);
+    } else {
+      glance(b, 0.5);
+      if (!thrifty) {
+        const [part, took] = await weigh(b, stop, true);
+        if (stop()) return;
+        if (took > ENOUGH) {
+          thrifty = true; floor = allowed = 0.5;
+          await apart(paint, strokes); if (stop()) return;
+          fit(size.x, size.y);
+          await idle(); if (stop()) return;
+          glance(b, part);
+          await finished(); if (stop()) return;
+          const from = performance.now();
+          glance(b, part);
+          await finished(); if (stop()) return;
+          allowed = clamp(part * Math.sqrt(10 / (performance.now() - from)), floor, 1);
+          if (took < 100) reconsider(b);
+        }
+      }
     }
     b.ready = true;
     wake(); // Once that is over, the strokes.
@@ -1330,7 +1402,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
     await rest();
     draw(false);
     await rest();
-    if (LEAN && all[0].rest) { half(all[0], false); await rest(); } // It has no place while the manuscript is closed.
+    if (LEAN && all[0].rest) { await apart(paint, strokes); half(all[0], false); await rest(); } // It has no place while the manuscript is closed.
   }
 
   api = {
