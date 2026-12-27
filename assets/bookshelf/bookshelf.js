@@ -30,10 +30,11 @@ function wait(canvas, again) {
 // The picture stands there from the start; the drawing takes its place, unless it cannot be made here.
 // rest() resolves when there is time for the next piece of work, so the shelf can be made while something else moves.
 // faded() says whether the fade at the foot of the screen has been drawn before on this page.
+// asked() says whether someone waits for the book: then being there soon counts for more than a smooth page.
 // again() is called when the graphics card, having dropped the shelf, can make another: ask for a new one then.
 // Resolves to { show, hide, destroy }, or to null where the picture stays. show(true) also takes down the first book,
 // and show() says whether there is a drawing to see.
-export async function createBookshelf(container, { rest = () => Promise.resolve(), faded = () => false, again = () => {} } = {}) {
+export async function createBookshelf(container, { rest = () => Promise.resolve(), faded = () => false, asked = () => false, again = () => {} } = {}) {
   const shelf = document.createElement("div"), layer = document.createElement("div");
   const still = () => {
     layer.remove(); shelf.remove();
@@ -72,7 +73,7 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   pause.over = async (promise) => { worked += performance.now() - since; const value = await Promise.race([dropped, promise]); since = performance.now(); return value; };
   container.append(shelf);
   try {
-    made = await build(container, shelf, layer, watch, pause, faded);
+    made = await build(container, shelf, layer, watch, pause, faded, asked);
     return {
       show: (open) => !!made && made.show(open),
       hide() { if (made) made.hide(); },
@@ -85,7 +86,7 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   }
 }
 
-async function build(container, shelf, layer, watch, rest, faded) {
+async function build(container, shelf, layer, watch, rest, faded, asked) {
   shelf.className = "bookshelf__shelf";
   // What the keyboard reaches: one button for each book. The mouse picks in the drawing itself.
   const spines = BOOKS.map((b) => {
@@ -146,11 +147,14 @@ async function build(container, shelf, layer, watch, rest, faded) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   camera.position.z = 6;
-  // Has the shaders of something made beside the page. Without `to` they are for the screen.
+  // Has the shaders of something made beside the page. Without `to` they are for the screen. When someone waits for the
+  // book the work goes on in the meantime, so that all of them are made at once.
+  let making = [];
   const apart = async (what, to = null, where = null) => {
     renderer.setRenderTarget(to);
     const done = renderer.compileAsync(what, camera, where);
     renderer.setRenderTarget(null);
+    if (asked()) { making.push(done); return; }
     await rest.over(done);
     // Its first use asks the card about it, which waits for all that the card has been given by then. So that is asked now.
     await rest.over(finished());
@@ -1378,12 +1382,14 @@ async function build(container, shelf, layer, watch, rest, faded) {
     await rest();
     await apart(paint);
     await rest();
+    await rest.over(Promise.all(making)); making = [];
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
     // On a phone all of it is made at its full size, a piece at a time, so that little is left for the moment it is shown.
     if (LEAN) { resize(); await rest(); } else fit(256, 256);
-    // The first drawing with a shader takes long on some cards, even when it has been made. So each has a frame of its own.
+    // The first drawing with a shader takes long on some cards, even when it has been made. So each has a frame of its own,
+    // unless someone is waiting for the book.
     {
-      const things = [], turn = async () => { renderer.getContext().flush(); await nextFrame(); await rest(); };
+      const things = [], turn = async () => { renderer.getContext().flush(); if (!asked()) await nextFrame(); await rest(); };
       scene.traverse((o) => { if (o.isMesh) things.push(o); });
       const alone = (one) => { for (const o of things) o.layers.set(o === one ? 0 : 1); };
       const looks = new THREE.PerspectiveCamera(); // The other way, where there is nothing: only the shadows are drawn.
@@ -1397,6 +1403,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
         if (coat === "shape") scene.overrideMaterial = shapeMat; else dress(coat);
         for (const o of things) {
           const kinds = coat === "shape" ? [shapeMat] : [o.material].flat(), fresh = kinds.map((m) => renderer.properties.get(m).currentProgram).filter((made) => !seen.has(made));
+          if (asked()) break;
           if (!fresh.length || o === wall && coat === "shape") continue;
           for (const made of fresh) seen.add(made);
           alone(o); pass(to);
