@@ -308,7 +308,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       dirty = false;
       was = place;
       draw();
-      frame = requestAnimationFrame(tick); // One more, to see whether that was all.
+      frame ||= requestAnimationFrame(tick); // One more, to see whether that was all. A step may have asked for it already.
     }
   }
   function wake() {
