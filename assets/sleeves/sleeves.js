@@ -4,6 +4,7 @@ const PAPERS = ["#caae7a", "#c6aa77", "#ccb181", "#c9ad77", "#c3a879", "#cbae7a"
 const INKS = ["#52190f", "#1f3226", "#20364b", "#5c4115", "#3b2137", "#642c15", "#2c2a24", "#1b2440", "#21403f", "#3d2413"]; // the labels' colours, darker, for lettering
 const CAPTION = 50; // pixels under the sleeves for the title
 const HOLE = 0.175, R = 0.47, THICK = 0.026; // of a sleeve with a side of 1: the hole, the disc, the paper
+const ROOM = 64; // the sides of the picture of the light they reflect, in pixels
 const TILT = 0.1, FAR = 1000; // how far one looks down on them, in radians, and how far away the eye is, in pixels
 const PATIENCE = 3000; // Milliseconds. If the drawing takes longer, the plain sleeves stay.
 const LATE = 20000; // Milliseconds after the opening, when a drawing that had to be fetched slowly may still take over.
@@ -16,9 +17,10 @@ const LATE = 20000; // Milliseconds after the opening, when a drawing that had t
 export function createSleeves(div, options) {
   return (made ||= make(options.records)).open(div, options);
 }
-// Makes them ahead of time, a piece at a time. soon: even while the reader is busy with the page.
-export function prepare(records, soon) {
-  return (made ||= make(records)).ready(soon);
+// Makes them ahead of time, a piece at a time. soon: even while the reader is busy with the page. unseen: gives the first
+// opening to rehearse, see rehearse().
+export function prepare(records, soon, unseen) {
+  return (made ||= make(records)).ready(soon, unseen);
 }
 let made = null;
 
@@ -295,24 +297,30 @@ function make(records) {
   // The drawing is made in pieces, so that nothing on the page waits long for it. A machine that needs more than
   // PATIENCE for all of them keeps the plain sleeves.
   let worked = 0, since = 0, soon = false, opened = 0, stirred = performance.now();
-  for (const type of ["pointerdown", "pointermove", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  for (const type of ["pointerdown", "pointermove", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); hush(); }, { passive: true, capture: true });
   // No piece is made while something moves: a record in the air, a finger on them, the card that has just opened.
   // Ahead of time it also waits until the page is left alone (its body has a class while the manuscript unrolls). With a
   // mouse it waits for the plain homepage: the manuscript has drawings of its own to make and to move.
   const fingers = matchMedia("(any-pointer: coarse)").matches;
   const still = () => shown ? !busy && !air.size && !pressed && performance.now() - opened > 700
     : soon || (performance.now() - stirred > 1200 && !document.body.className && !document.hidden && (fingers || document.body.dataset.skin !== "manuscript"));
+  const rest = async () => {
+    do {
+      while (!still()) await new Promise((go) => setTimeout(go, 80));
+      await new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: shown ? 60 : 300 }); else setTimeout(go); });
+    } while (!still());
+  };
   const breath = async () => {
     worked += performance.now() - since;
     if (worked > PATIENCE) throw new Error("This machine would be slow with them.");
-    while (!still()) await new Promise((go) => setTimeout(go, 80));
-    await new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: shown ? 60 : 300 }); else setTimeout(go); });
+    await rest();
     since = performance.now();
   };
-  let making = null;
-  function ready(now) {
+  let making = null, hush = () => {};
+  function ready(now, unseen) {
     soon ||= now;
     if (calm.matches) return Promise.resolve();
+    if (unseen) return ready().then(() => rehearse(unseen));
     return (making ||= (async () => {
       try {
         since = performance.now();
@@ -325,7 +333,63 @@ function make(records) {
       } catch (error) {
         console.info("The sleeves are drawn flat.", error);
       }
+      soon = false;
     })());
+  }
+  // The card, the plain sleeves and a canvas of that size are new to the browser as well, and the first opening would wait
+  // for them. So once the drawing is made they are drawn too, all but clear, one after another while the page is left
+  // alone. When the reader stirs they are put away, to go on later. card() puts the card in its place, more() is what the
+  // gramophone itself still has to do.
+  const smooth = () => new Promise((go) => { // The screen keeps up again.
+    let last = performance.now(), good = 0, frames = 0;
+    requestAnimationFrame(function look(now) {
+      good = now - last < 34 ? good + 1 : 0;
+      last = now;
+      if (good > 2 || ++frames > 60) go(); else requestAnimationFrame(look);
+    });
+  });
+  async function rehearse({ card, more }) {
+    if (!scene) return;
+    let shelf = null;
+    const steps = !card ? [] : [
+      ["card", () => {
+        const { box, disc } = card();
+        shelf = box;
+        shelf.inert = true;
+        Object.assign(shelf.style, { opacity: 0.01, pointerEvents: "none" });
+        target = () => disc.getBoundingClientRect();
+        root.style.visibility = "hidden";
+        root.classList.remove("is-drawn");
+        shelf.querySelector(".records__sleeves").append(root);
+        show();
+      }],
+      ["plain sleeves", () => { root.style.visibility = ""; }],
+      ["sleeves", () => scene.open(true, 0.01)],
+      // What is drawn straight on the screen is new again to some browsers. One pixel in the corner is enough.
+      ["card, straight", () => {
+        const { right, bottom } = shelf.getBoundingClientRect(), pixel = 1 / devicePixelRatio;
+        Object.assign(shelf.style, { opacity: "", transform: `translate(${pixel - right}px, ${pixel - bottom}px)` });
+      }],
+      ["sleeves, straight", () => scene.peep()],
+    ];
+    hush = () => {
+      if (!shelf) return;
+      scene?.shut(true);
+      root.style.visibility = "";
+      root.remove();
+      shelf.remove();
+      shelf = null;
+    };
+    const measured = async (name, act) => { const start = performance.now(); act(); await smooth(); performance.measure(`rehearsed ${name}`, { start }); };
+    for (let k = 0; k < steps.length; k++) {
+      await rest();
+      if (visits || !scene) break; // They have been opened by now.
+      if (!shelf) for (const [, act] of steps.slice(0, k)) act(); // What has been drawn before costs next to nothing.
+      await measured(...steps[k]);
+    }
+    hush();
+    hush = () => {};
+    for (const [name, act] of more) { await rest(); await measured(name, act); }
   }
   function dress(settled) {
     const deep = !!scene && !calm.matches;
@@ -342,6 +406,7 @@ function make(records) {
   }
 
   function open(div, { current = 0, ...more }) {
+    hush();
     const visit = (shown = ++visits);
     opened = performance.now();
     ({ target, choose, landed } = more);
@@ -450,12 +515,37 @@ function make(records) {
 
     const world = new Scene(), camera = new PerspectiveCamera(30, 1, 100, 3000);
     camera.position.z = FAR;
-    const pmrem = new PMREMGenerator(renderer);
-    world.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-    world.environmentIntensity = 0.55;
-    pmrem.dispose();
-    await drawn();
-    await breath();
+    {
+      // The light of a room, blurred in a dozen steps, each when there is time for it. Its shaders are made beside the page.
+      const pmrem = new PMREMGenerator(renderer), room = new RoomEnvironment(), steps = [], blur = pmrem._renderCube;
+      const apart = async (what, eye) => { // For a picture that is not the screen's.
+        renderer.setRenderTarget(pmrem._getSourceTarget(true));
+        const done = renderer.compileAsync(what, eye);
+        renderer.setRenderTarget(null);
+        await done;
+        await breath();
+      };
+      pmrem._setSize = () => { pmrem._cubeSize = ROOM; };
+      pmrem._setSize();
+      await apart(room, camera);
+      pmrem._renderCube = (to, level, material) => {
+        const values = Object.entries(material.uniforms).map(([name, { value }]) => [name, value]);
+        steps.push([material, () => { for (const [name, value] of values) material.uniforms[name].value = value; blur.call(pmrem, to, level, material); }]);
+      };
+      world.environment = pmrem.fromScene(room, 0.03).texture;
+      world.environmentIntensity = 0.55;
+      await drawn();
+      await breath();
+      const known = new Set();
+      for (const [material, step] of steps) {
+        if (!known.has(material)) { known.add(material); pmrem._boxMesh.material = material; await apart(pmrem._boxMesh, camera); }
+        step();
+        await drawn();
+        await breath();
+      }
+      pmrem.dispose();
+      room.dispose();
+    }
     const lamp = new DirectionalLight(0xfff0d8, 2.6);
     lamp.position.set(-210, 330, 300);
     lamp.castShadow = true;
@@ -472,10 +562,12 @@ function make(records) {
       return c;
     };
     const tex = (c, colour = true) => { const t = new CanvasTexture(c); if (colour) t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
-    const words = (record, i) => tex(art(640, 640, (g) => {
-      g.fillStyle = INKS[i % INKS.length]; g.textAlign = "center";
+    // White on black, for one channel: where there is ink.
+    const words = (record) => Object.assign(tex(art(640, 640, (g) => {
+      g.fillRect(0, 0, 640, 640);
+      g.fillStyle = "#fff"; g.textAlign = "center";
       for (const { text, more, y, px, face } of lettering(record)) { g.font = `${more} ${px}px ${face}`; g.fillText(text, 320, y); }
-    }));
+    }), false), { format: 1028 /* RedFormat */ });
     const label = (i) => tex(art(256, 256, (g, w) => {
       g.fillStyle = LABELS[i % LABELS.length]; g.fillRect(0, 0, w, w);
       g.strokeStyle = g.fillStyle = "#f0dfb8";
@@ -523,7 +615,8 @@ function make(records) {
       // The pivot is the near fold, at the left; the disc stands between the sheets.
       add(sleeve, sleeveGeo, [new MeshStandardMaterial({ map: tex(paperFront(i, 640)), roughness: 0.92 }), paper], 0, 0, -THICK / 2);
       add(sleeve, backGeo, new MeshStandardMaterial({ color: 0x6a5a45, roughness: 1, side: DoubleSide }), 0.5, 0.5, -THICK / 2 - 0.001);
-      const ink = add(sleeve, backGeo, new MeshBasicMaterial({ map: words(record, i), transparent: true, depthWrite: false, toneMapped: false }), 0.5, 0.5, THICK / 2 + 0.002);
+      const ink = add(sleeve, backGeo, new MeshBasicMaterial({ color: INKS[i % INKS.length], alphaMap: words(record), transparent: true, depthWrite: false, toneMapped: false }), 0.5, 0.5, THICK / 2 + 0.002);
+      ink.material.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace("#include <alphamap_fragment>", "diffuseColor.a *= texture2D( alphaMap, vAlphaMapUv ).r;"); };
       ink.castShadow = false;
       const black = vinyl.clone();
       add(disc, discGeo, black, 0, 0, 0.004); add(disc, discGeo, black, 0, 0, -0.004); add(disc, rimGeo, rim.clone());
@@ -539,19 +632,24 @@ function make(records) {
       things.push({ sleeve, disc, ink, black, inks, d: null, lift: 0, seen: 0, up: 0, way: 0, lane: 0, speed: {}, flight: null });
       await breath();
     }
-    // The pictures go to the graphics card one by one, then the shaders are made, and one small drawing finishes the rest.
+    // The pictures go to the graphics card one by one, and are kept only there.
     const maps = new Set();
-    world.traverse((o) => { for (const m of [o.material].flat()) for (const map of [m?.map, m?.anisotropyMap]) if (map) maps.add(map); });
-    for (const map of maps) { renderer.initTexture(map); await breath(); }
+    world.traverse((o) => { for (const m of [o.material].flat()) for (const map of [m?.map, m?.alphaMap, m?.anisotropyMap]) if (map) maps.add(map); });
+    for (const map of maps) { renderer.initTexture(map); map.image.width = map.image.height = 0; await breath(); }
+    // Then the shaders are made, and a small drawing with each finishes it. The first has the shadows' as well.
     await renderer.compileAsync(world, camera);
     await breath();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
     for (const { sleeve, disc } of things) { sleeve.scale.setScalar(300); disc.scale.setScalar(300); }
     floor.scale.setScalar(400);
     renderer.setSize(64, 64);
-    renderer.render(world, camera);
-    await drawn();
-    await breath();
+    const parts = [floor, ...things.flatMap(({ sleeve, disc }) => [...sleeve.children, ...disc.children])], first = parts.slice(0, 1 + parts.length / things.length);
+    for (const one of [...first, null]) {
+      parts.forEach((part) => { part.visible = !one || part === one; });
+      renderer.render(world, camera);
+      await drawn();
+      await breath();
+    }
     let raf = 0, last = 0, born = 0, fresh = false, box = null, width = 0, height = 0;
     // One picture of the shadows does until something moves.
     renderer.shadowMap.autoUpdate = false;
@@ -667,7 +765,7 @@ function make(records) {
     }
     function frame(now) {
       raf = 0;
-      if (!shown || !size.side) return;
+      if (!(shown || light < 1) || !size.side) return;
       // A late frame is shown where it should be by then, but never further on than three frames.
       const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000)), table = target(), { cx, cy } = aim(table);
       last = now;
@@ -697,7 +795,7 @@ function make(records) {
       shaded = shade;
       renderer.render(world, camera);
       arrived.forEach((flight) => flight.done()); // The turntable shows its own record from here on.
-      canvas.style.opacity = 1;
+      canvas.style.opacity = light;
       // The plain sleeves go once the drawing covers them.
       if (fresh) { fresh = false; const visit = shown; setTimeout(() => { if (shown === visit && scene) root.classList.add("is-drawn"); }, 260); }
       if (moving) raf = requestAnimationFrame(frame);
@@ -719,7 +817,7 @@ function make(records) {
       };
       sleeve.updateWorldMatrix(true, false);
       const [x0, y0] = spot(0, 1), [x1, y1] = spot(1, 0);
-      type.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
+      type.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;opacity:${light}`;
     }
     const send = (i, to, time, wait) => new Promise((done) => {
       const thing = things[i];
@@ -746,24 +844,34 @@ function make(records) {
       root.classList.remove("is-drawn");
       if (shown) dress();
     });
-    let leaving = 0;
-    // settled: in the places of the plain sleeves, without coming in.
-    function open(settled) {
+    let leaving = 0, light = 1;
+    // settled: in the places of the plain sleeves, without coming in. clear: how much is seen of it, for the rehearsal.
+    function open(settled, clear = 1) {
       clearTimeout(leaving);
+      light = clear;
       born = settled ? -1e4 : 0; sheetOf = -1; fresh = true;
       things.forEach((thing, i) => Object.assign(thing, { d: null, lift: 0, way: 0, speed: { d: 0, lift: 0, way: 0 }, flight: null }));
       document.body.append(canvas, type);
       wake();
     }
     // Drawing stops, and the large picture is given back; what was made stays.
-    function shut() {
+    function shut(now) {
       cancelAnimationFrame(raf); raf = 0;
       things.forEach((t) => { t.flight?.done(); t.flight = null; });
       canvas.style.opacity = 0;
       type.remove();
-      leaving = setTimeout(() => { canvas.remove(); width = height = 0; renderer.setPixelRatio(1); renderer.setSize(2, 2); }, 180);
+      light = 1;
+      const gone = () => { canvas.remove(); width = height = 0; renderer.setPixelRatio(1); renderer.setSize(2, 2); };
+      clearTimeout(leaving);
+      if (now) gone(); else leaving = setTimeout(gone, 180);
     }
-    return { wake, fly, open, shut };
+    // All of it that is on the screen is its last pixel, where nothing is drawn.
+    function peep() {
+      type.remove();
+      canvas.style.opacity = 1;
+      canvas.style.transform = `translate(${1 - width}px, ${1 - height}px)`;
+    }
+    return { wake, fly, open, shut, peep };
   }
 }
 

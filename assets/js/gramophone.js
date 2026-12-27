@@ -238,7 +238,7 @@
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
   const drawer = () => import("../sleeves/sleeves.js?v=84");
-  const prepare = (soon) => drawer().then((m) => m.prepare(records, soon)).catch(() => {});
+  const prepare = (soon, unseen) => drawer().then((m) => m.prepare(records, soon, unseen)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
     button.addEventListener(type, () => prepare(true), { once: true });
@@ -250,8 +250,15 @@
   const small = navigator.deviceMemory && navigator.deviceMemory < 4;
   if (!saver && !small)
     window.addEventListener("load", function () {
-      if (window.matchMedia("(any-pointer: coarse)").matches || !document.querySelector("[data-skin-toggle]")) return prepare(false);
-      new PerformanceObserver((list) => list.getEntriesByName("rehearsal over").length && prepare(false)).observe({ type: "mark", buffered: true });
+      if (window.matchMedia("(any-pointer: coarse)").matches) return prepare(false);
+      // Then the card is drawn once too, all but clear, and the computer's sound is woken: that can take a fifth of a
+      // second at the first record. A touch screen is left out, where a player must be started by a tap (see spare).
+      const unseen = {
+        card: phone.matches ? null : () => ({ box: card(), disc: turntable() }),
+        more: [["sound", () => { if (window.AudioContext) new AudioContext().close(); }]],
+      };
+      if (!document.querySelector("[data-skin-toggle]")) return prepare(false, unseen);
+      new PerformanceObserver((list) => list.getEntriesByName("rehearsal over").length && prepare(false, unseen)).observe({ type: "mark", buffered: true });
     });
   function seat(box, disc) {
     if (sleeves) return;
@@ -380,14 +387,9 @@
     follow();
   }
 
-  function unfold() {
-    if (phone.matches) {
-      open = asked = true;
-      follow();
-      ui.toggle.focus({ preventScroll: true });
-      return;
-    }
-    shelf = list();
+  // The card in its place.
+  function card() {
+    const shelf = list();
     shelf.prepend(cross("Close the list of records", () => unshelve(true)));
     shelf.lastChild.before(switcher());
     shelf.classList.add("records--card");
@@ -406,9 +408,21 @@
       const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
       shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
     }
+    return shelf;
+  }
+  // Where a record lands: in this drawing, or on the 3D one in the manuscript (assets/ledge/).
+  const turntable = () => button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr");
+
+  function unfold() {
+    if (phone.matches) {
+      open = asked = true;
+      follow();
+      ui.toggle.focus({ preventScroll: true });
+      return;
+    }
+    shelf = card();
     button.setAttribute("aria-expanded", "true");
-    // A record lands on the turntable: the one in this drawing, or the 3D one in the manuscript (assets/ledge/).
-    seat(shelf, button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr"));
+    seat(shelf, turntable());
   }
 
   button.setAttribute("aria-expanded", "false");
