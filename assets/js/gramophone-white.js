@@ -366,6 +366,14 @@ function stand(button) {
       breath: at("breath") * 0.006 * (1 - Math.cos(sighs * 2 * Math.PI / 1.5)), bare: "changing" in button.dataset,
     });
   }
+  // Out of sight: off the screen, or under the player, which covers it on a phone.
+  let checked = 0, away = false;
+  function gone(now) {
+    if (now - checked < 250) return away;
+    checked = now;
+    const own = button.getBoundingClientRect(), top = canvas.getBoundingClientRect().top, over = document.querySelector(".player.is-shown")?.getBoundingClientRect();
+    return (away = own.bottom < 0 || top > innerHeight || (!!over && over.left <= own.left && over.right >= own.right && over.top <= top && over.bottom >= own.bottom));
+  }
   function tick(now) {
     frame = 0;
     if (!here()) return;
@@ -392,11 +400,18 @@ function stand(button) {
       more = true;
     }
     if (!more) return; // It is at rest.
+    if (gone(now)) {
+      dirty = true; // Drawn as it then is, when it comes back.
+      waiting = setTimeout(wake, 250);
+      return;
+    }
     show();
     frame = requestAnimationFrame(tick);
   }
+  let waiting = 0;
   function wake() {
     if (frame || !here()) return;
+    clearTimeout(waiting);
     last = performance.now();
     frame = requestAnimationFrame(tick);
   }
