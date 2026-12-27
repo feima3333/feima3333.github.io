@@ -64,14 +64,14 @@
 }
 /* Not on a touch screen, where a word that appears under the finger would cost a second tap. */
 @media (hover: hover) {
-  .skin-seal:hover {
+  .skin-seal:is(:hover, [aria-busy="true"]) {
     color: var(--accent);
   }
-  .skin-seal:hover .skin-seal__mark {
+  .skin-seal:is(:hover, [aria-busy="true"]) .skin-seal__mark {
     transform: rotate(12deg) scale(1.04);
     outline-color: color-mix(in oklch, currentColor 12%, transparent);
   }
-  .skin-seal:hover .skin-seal__label {
+  .skin-seal:is(:hover, [aria-busy="true"]) .skin-seal__label {
     opacity: 1;
     transform: translate(0, -50%);
   }

@@ -1,7 +1,7 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild, flatten } from "./gramophone-colour.js?v=71";
+import { gild, flatten } from "./gramophone-colour.js?v=72";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +35,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=71"><img src="assets/bookshelf/shelf.webp?v=71" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=72"><img src="assets/bookshelf/shelf.webp?v=72" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -219,12 +219,25 @@ function createRoll(backside) {
   return { box, measure, draw, soft, seal, get radius() { return radius; } };
 }
 
+// Counts the frames in a row in which the screen keeps up. A slow screen has long frames too, but all alike.
+function pace() {
+  let last = 0, before = 0, even = 0;
+  return (now) => {
+    const gap = now - last;
+    even = last && (gap < 55 || Math.abs(gap - before) < before / 4) ? even + 1 : 0;
+    last = now;
+    before = gap;
+    return even;
+  };
+}
+
 // Runs step(ms) every frame. The function it returns jumps to the end.
 // It starts once the first drawing is over and the screen keeps up again, which begin() is told. When all of it
-// is new to the browser (fresh), it waits a little longer, and once more with the first picture in place.
+// is new to the browser (fresh), it waits a little longer, and once more with the first picture in place. moves() is
+// told when it really sets off.
 // A long frame holds the movement up instead of skipping a part of it.
-function play(length, step, done, begin, fresh) {
-  let at = -1, frame = 0, ended = false, since = 0, last = 0, even = 0;
+function play(length, step, done, begin, moves = () => {}, fresh = false) {
+  let at = -1, frame = 0, ended = false, since = 0, last = 0, even = pace();
   function end() {
     if (ended) return;
     ended = true;
@@ -233,8 +246,7 @@ function play(length, step, done, begin, fresh) {
   }
   function steady(now, frames) {
     since ||= now;
-    even = last && now - last < 34 ? even + 1 : 0;
-    return even >= frames || now - since > (fresh ? 2500 : 700);
+    return even(now) >= frames || now - since > (fresh ? 2500 : 700);
   }
   function tick(now) {
     const passed = Math.min(now - last, 50);
@@ -242,12 +254,16 @@ function play(length, step, done, begin, fresh) {
       if (steady(now, fresh ? 6 : 3)) {
         begin();
         at = 0;
-        since = even = 0;
-        if (!fresh) step(0);
+        even = pace();
+        if (!fresh) {
+          moves();
+          step(0);
+        }
       }
     } else if (fresh) {
       if (steady(now, 4)) {
         fresh = false;
+        moves();
         step(0);
       }
     } else {
@@ -287,7 +303,7 @@ export function createManuscript(rollUpAsked) {
   };
   function loadShelf() {
     shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=71"))
+      .then(() => import("../bookshelf/bookshelf.js?v=72"))
       .then((module) => module.createBookshelf(place, { rest }))
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
@@ -456,13 +472,15 @@ export function createManuscript(rollUpAsked) {
       let last = performance.now(), quietFor = 2500, begun = false, over = false;
       const stir = () => { last = performance.now(); };
       for (const type of stirs) addEventListener(type, stir, { passive: true, capture: true });
+      // What is out of sight on this screen may not be on a larger one, and music can play for long: then it is put away.
+      const drop = () => { if (begun && !wanted && !isOpen && !document.body.className) this.away(); };
+      addEventListener("resize", drop);
       // Drawn, and the screen keeps up again.
       const drawn = () => new Promise((go) => {
-        let even = 0, before = 0, frames = 0;
+        const even = pace();
+        let frames = 0;
         requestAnimationFrame(function look(now) {
-          even = before && now - before < 34 ? even + 1 : 0;
-          before = now;
-          if (even < 4 && ++frames < 40) requestAnimationFrame(look);
+          if (even(now) < 4 && ++frames < 40) requestAnimationFrame(look);
           else go();
         });
       });
@@ -519,7 +537,8 @@ export function createManuscript(rollUpAsked) {
       ];
       for (const [name, act] of steps) {
         do await new Promise((go) => setTimeout(go, 80));
-        while (!over && (performance.now() - last < quietFor || document.hidden || gramophone?.dataset.state === "playing"));
+        while (!over && (performance.now() - last < quietFor || document.hidden || (!begun && gramophone?.dataset.state === "playing")));
+        if (gramophone?.dataset.state === "playing") break;
         if (over || wanted || isOpen || document.body.className) break;
         quietFor = 1200;
         const from = performance.now();
@@ -529,7 +548,8 @@ export function createManuscript(rollUpAsked) {
         if (act === steps.at(-1)[1]) fresh = false;
       }
       for (const type of stirs) removeEventListener(type, stir, { capture: true });
-      if (begun && !wanted && !isOpen && !document.body.className) this.away();
+      removeEventListener("resize", drop);
+      drop();
       performance.mark("rehearsal over");
     },
     // The reader may be about to open it. touching: the pointer is on the seal.
@@ -542,7 +562,7 @@ export function createManuscript(rollUpAsked) {
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) loadShelf();
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=71", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=72", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
@@ -552,8 +572,8 @@ export function createManuscript(rollUpAsked) {
       lower();
       sheet.hidden = true;
     },
-    // begin() is told when the roll starts to move.
-    unroll(begin, done) {
+    // begin() is told when the first picture is there, moves() when the roll starts to move.
+    unroll(begin, moves, done) {
       wanted = false;
       bare();
       loadShelf();
@@ -570,7 +590,7 @@ export function createManuscript(rollUpAsked) {
         faint(false);
         if (first) peep();
         begin();
-      }, first);
+      }, moves, first);
     },
     rollUp(y, done) {
       lift(y);

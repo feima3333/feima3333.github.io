@@ -24,7 +24,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=71").then(function (module) {
+      loading = import("./manuscript.js?v=72").then(function (module) {
         return module.createManuscript(leave);
       });
       loading.catch(function () {
@@ -122,12 +122,12 @@
     // Until the roll moves, the homepage stays as it is and the seal says "Opening…".
     stop = manuscript.unroll(
       function () {
-        restSeal();
         page.inert = true;
         body.classList.add("archive-entering");
         body.dataset.skin = "manuscript";
         focus(skip);
       },
+      restSeal,
       function () {
         opened(0);
       },
