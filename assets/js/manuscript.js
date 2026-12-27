@@ -348,12 +348,15 @@ export function createManuscript(rollUpAsked) {
       note.hidden = true;
     });
   }
-  // The graphics card dropped the shelf and is back. A card that keeps dropping it is left alone.
-  let renewed = 0, last = 0;
+  // The graphics card dropped the shelf and is back. Three new ones in a minute are enough; after that the picture stays
+  // until the manuscript is opened another time.
+  let renewed = [], owed = false;
   function renew() {
-    renewed = performance.now() - last < 60000 ? renewed + 1 : 1;
-    last = performance.now();
-    if (renewed > 3) return;
+    const now = performance.now();
+    renewed = renewed.filter((time) => now - time < 60000);
+    owed = renewed.length >= 3;
+    if (owed) return;
+    renewed.push(now);
     shelf = null;
     stays = false;
     note.hidden = true;
@@ -638,6 +641,7 @@ export function createManuscript(rollUpAsked) {
       sheet.hidden = false;
       light(true);
       carry(false);
+      if (owed) renew();
       isOpen = true;
       stays = false;
       note.hidden = true;

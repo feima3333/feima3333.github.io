@@ -19,7 +19,12 @@ const BOOKS = [{
     ["GitHub", "https://github.com/feima3333/transfer-between-memorization-tasks"],
   ],
 }];
-const waiting = new Set(); // Canvases that are to be given back; nothing else holds on to them.
+// A canvas that is to be given back has to be held on to, and nothing else of its shelf.
+const waiting = new Set();
+function wait(canvas, again) {
+  waiting.add(canvas);
+  canvas.addEventListener("webglcontextrestored", () => { waiting.delete(canvas); canvas.width = canvas.height = 1; again(); }, { once: true });
+}
 
 // container: a block element with a height, and in it .bookshelf__still, a picture of the shelf that links to the paper.
 // The picture stands there from the start; the drawing takes its place, unless it cannot be made here.
@@ -35,17 +40,23 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
     container.classList.remove("is-drawn");
   };
   // The card can drop everything at any moment, also halfway through the making. The picture takes over, and nothing of
-  // this shelf is used again.
-  let drop, end = () => {};
+  // this shelf is used again or kept.
+  let made = null, end = () => {}, drop;
   const dropped = new Promise((go, stop) => { drop = () => stop(new Error("The graphics card dropped it.")); });
   dropped.catch(() => {});
-  function watch(canvas, finish) {
-    end = finish;
+  function finish() {
+    const held = [layer, shelf].some((part) => part.contains(document.activeElement));
+    end(); still();
+    made = null; end = () => {};
+    if (held) container.querySelector(".bookshelf__still").focus({ preventScroll: true });
+  }
+  function watch(canvas, ending) {
+    end = ending;
     canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault(); // Or it is never given back.
-      waiting.add(canvas);
-      canvas.addEventListener("webglcontextrestored", () => { waiting.delete(canvas); canvas.width = canvas.height = 1; again(); }, { once: true });
-      drop(); end(); still();
+      drop(); finish();
+      canvas.remove();
+      wait(canvas, again);
     }, { once: true });
   }
   let worked = 0, since = performance.now();
@@ -61,11 +72,15 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   pause.over = async (promise) => { worked += performance.now() - since; const value = await Promise.race([dropped, promise]); since = performance.now(); return value; };
   container.append(shelf);
   try {
-    return await build(container, shelf, layer, watch, pause, faded);
+    made = await build(container, shelf, layer, watch, pause, faded);
+    return {
+      show: (open) => !!made && made.show(open),
+      hide() { if (made) made.hide(); },
+      destroy: finish,
+    };
   } catch (error) {
     console.info("The bookshelf stays a picture.", error);
-    end();
-    still();
+    finish();
     return null;
   }
 }
@@ -120,9 +135,9 @@ async function build(container, shelf, layer, watch, rest, faded) {
   };
 
   // The canvas itself only ever shows one finished picture, so it needs neither smoothing nor depth of its own.
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, depth: false, failIfMajorPerformanceCaveat: true });
-  let api = null, lost = false;
-  watch(canvas, () => { if (lost) return; lost = true; if (api) api.hide(); stops.abort(); layer.remove(); renderer.dispose(); });
+  let renderer = null, api = null;
+  watch(canvas, () => { if (api) api.hide(); stops.abort(); if (renderer) renderer.dispose(); });
+  renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, depth: false, failIfMajorPerformanceCaveat: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // The passes that need new shadows ask for them.
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1047,7 +1062,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
   }
 
   let down = null;
-  for (const area of [canvas, shelf]) area.addEventListener("pointerdown", (e) => {
+  for (const area of [canvas, shelf]) listen(area, "pointerdown", (e) => {
     down = e.isPrimary ? { x: e.clientX, y: e.clientY, finger: e.pointerType === "touch" && Math.max(e.width, e.height) > 1 } : null; // Lifted, a finger has no size either.
     if (later && !current) { later = false; anchor(); } // Put back at once and then swiped: held to the screen before the page can move under it.
     const b = LEAN && down && !current && !closing ? pick(e) : null;
@@ -1067,7 +1082,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
     shelf.style.cursor = b ? "pointer" : "";
     wake();
   });
-  for (const area of [canvas, shelf]) area.addEventListener("pointerup", (e) => {
+  for (const area of [canvas, shelf]) listen(area, "pointerup", (e) => {
     if (!down) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y, { finger } = down;
     down = null;
@@ -1081,9 +1096,9 @@ async function build(container, shelf, layer, watch, rest, faded) {
   });
   // Reached with the keyboard, the book comes forward as it does under the mouse.
   spines.forEach((button, i) => {
-    button.addEventListener("focus", () => { if (shelf.classList.contains("by-key")) { all[i].over = true; warm(all[i]); wake(); } });
-    button.addEventListener("blur", () => { all[i].over = false; wake(); });
-    button.addEventListener("click", () => take(all[i]));
+    listen(button, "focus", () => { if (shelf.classList.contains("by-key")) { all[i].over = true; warm(all[i]); wake(); } });
+    listen(button, "blur", () => { all[i].over = false; wake(); });
+    listen(button, "click", () => take(all[i]));
   });
   // Capture: the page has its own use for Escape, which must wait while a book is open.
   listen(window, "keydown", (e) => {
@@ -1103,7 +1118,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
   // The page stays where it is while a book is open. After a pinch, one finger moves the enlarged view.
   const magnified = () => (window.visualViewport?.scale ?? 1) > 1.01;
   for (const type of ["wheel", "touchmove"]) listen(layer, type, (e) => { if (current && !e.ctrlKey && !(e.touches?.length > 1) && !magnified()) e.preventDefault(); }, { passive: false });
-  back.onclick = putBack;
+  listen(back, "click", putBack);
 
   // ── loop: runs only while something moves ────────────────────────────────
   let raf = 0, last = 0, shown = false, raced = false, ready = 0, slow = 0, quick = 0;
@@ -1228,7 +1243,6 @@ async function build(container, shelf, layer, watch, rest, faded) {
   api = {
     // Call when the page around the shelf is in place, and again when it goes.
     show(open) {
-      if (lost) return false;
       const picture = container.querySelector(".bookshelf__still"), held = document.activeElement === picture;
       shown = true; resize();
       if (open) all[0].hover = 1; // As it stands in the picture.
@@ -1242,7 +1256,6 @@ async function build(container, shelf, layer, watch, rest, faded) {
       return true;
     },
     hide() { if (current) current.goal = 0; current = closing = warming = settling = null; clearTimeout(settled); placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
-    destroy() { shown = false; stops.abort(); layer.remove(); renderer.dispose(); },
   };
   return api;
 }
