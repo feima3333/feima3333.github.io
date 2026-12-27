@@ -5,7 +5,7 @@
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
 import { createCrate } from "./crate.js?v=84";
-import { burin, outline, paint, read, shape } from "./glb.js?v=84";
+import { burin, hand, outline, paint, read, shape } from "./glb.js?v=84";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
@@ -338,17 +338,33 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     steam.style.translate = disc.style.cssText = "";
   });
 
-  for (const { map } of [slab, wall, turns].map((mesh) => mesh.material)) { await rest(); renderer.initTexture(map); }
-  for (const name of ["in", "out", "dish", "spoon", "shade", "wood", "sleeves", "crateShade"]) { await rest(); renderer.initTexture(got[name]); }
-  for (const map of got.gramophone.maps) { await rest(); renderer.initTexture(map); }
-  await rest();
+  // The drawings take much of the memory of the graphics card, so they leave it a while after the reader has gone.
+  const maps = [...["stone", "wall", "ends", "in", "out", "dish", "spoon", "shade", "wood", "sleeves", "crateShade"].map((name) => got[name]), ...got.gramophone.maps];
+  let away = false, wanted = false, leaving = 0;
+  async function load() {
+    for (const map of maps) { await rest(); await hand(renderer, map); }
+    away = false;
+    await rest();
+  }
+  function leave() {
+    if (lost) return;
+    away = true;
+    for (const map of maps) map.dispose();
+    renderer.setSize(1, 1, false);
+    sized = "";
+    place.classList.remove("is-live"); // The pictures stand there again when it is opened.
+  }
+  await load();
   await renderer.compileAsync(scene, camera);
   await rest();
 
   return {
-    // The manuscript lies open. False where it cannot be drawn.
-    show() {
-      if (lost) return false;
+    // The manuscript lies open.
+    async show() {
+      wanted = true;
+      clearTimeout(leaving);
+      if (away) await load();
+      if (lost || !wanted) return;
       shown = true;
       if (!canvas.isConnected) place.prepend(canvas);
       if (!crate.root.isConnected) place.append(crate.root);
@@ -359,10 +375,11 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       draw();
       place.classList.add("is-live"); // It comes up over the pictures (ledge.css).
       wake();
-      return true;
     },
     hide() {
-      shown = false;
+      shown = wanted = false;
+      clearTimeout(leaving);
+      leaving = setTimeout(leave, 20000);
       crate.close();
       crate.settle();
     },
