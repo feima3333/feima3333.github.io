@@ -1,0 +1,340 @@
+// The stone ledge under the introduction, with the cup of coffee and the gramophone on it, in 3D. Its angle follows the
+// scroll, like the bookshelf's. ledge.css says where everything stands; the pictures there keep its place until this is
+// ready, or for good where it cannot run.
+// Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
+// shape in ink behind it.
+import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
+import { outline, paint, read, shape } from "./glb.js?v=81";
+
+const RAD = Math.PI / 180, INK = 0x3a2314;
+const FOV = 28; // The bookshelf's lens, so that both turn alike.
+const REST = 20, LINE = 0.78; // One looks down on it by 20 degrees where it stands 78% of the way down the window.
+const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: pixels, and --u above and below its front edge.
+const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
+const at = (name) => new URL(`${name}?v=81`, import.meta.url).href;
+
+// Lengths from here on are in units, of which --u has 100. A gramophone 40 cm wide is 114.5 of them.
+const CM = 114.5 / 40, CUP = 4.11;
+// The moulding: out from its middle, down, and how far along the drawing (stone.webp), which is folded round it.
+const PROFILE = [
+  [80, 0, 0], [80.6, -0.7, 0.9], [80.6, -6.6, 6.8], [80, -7.2, 7.7], [77.6, -7.2, 10.1], [77.6, -8.6, 11.5],
+  [77.5, -10, 12.8], [77.1, -11.3, 14.2], [76.4, -12.5, 15.6], [75.5, -13.5, 17], [74.4, -14.4, 18.4],
+  [73.2, -15.1, 19.7], [71.9, -15.5, 21.1], [70.5, -15.6, 22.5], [70.5, -17.4, 24.3], [69.2, -17.4, 25.6],
+  [67.2, -17.6, 27.6], [65.3, -18.1, 29.6], [63.6, -19, 31.5], [62.2, -20.1, 33.3], [61.1, -21.5, 35.1],
+  [60.4, -23, 36.7], [60.2, -24.6, 38.4], [60.2, -26.4, 40.2], [59.4, -27, 41.2], [-80, -27, 180.6],
+];
+const STONE = { long: 1130, deep: 160, under: 50, front: 41.16, high: 251.16, end: 64, lip: 80.6 };
+
+// busy() says when something else needs the screen to itself.
+export async function createLedge(place, { cup, music, disc, button, rest, busy }) {
+  const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  canvas.className = "ms-ledge__view";
+  canvas.setAttribute("aria-hidden", "true");
+  await rest();
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  renderer.setClearColor(0, 0);
+  renderer.autoClear = false;
+  const scene = new Scene(), camera = new PerspectiveCamera(FOV), all = new Group();
+  const stone = new Group(), coffee = new Group(), gramophone = new Group();
+  scene.add(all);
+  all.add(stone, coffee, gramophone);
+
+  // Pictures shown smaller than they were drawn go soft; this keeps the pencil a little crisper.
+  function drawn(map, more) {
+    const made = new MeshBasicMaterial({ map, ...more });
+    made.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= texture2D(map, vMapUv, -0.7);");
+    };
+    return made;
+  }
+  const over = { transparent: true, depthWrite: false };
+  const ink = new MeshBasicMaterial({ color: INK, side: BackSide });
+
+  // ── Everything is fetched at once, and made a piece at a time ──
+  const files = {
+    stone: paint(at("stone.webp"), true), wall: paint(at("wall.webp"), true), ends: paint(at("ends.webp"), true),
+    in: paint(at("cup-in.webp")), out: paint(at("cup-out.webp")), dish: paint(at("cup-dish.webp")), spoon: paint(at("cup-spoon.webp")),
+    shade: paint(at("gramophone-shadow.webp"), true), cup: read(at("cup.glb")), gramophone: read(at("gramophone.glb")),
+  };
+  const got = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])));
+
+  // The stone. Its length follows the page, and the drawing is cut to it, not stretched.
+  const slab = new Mesh(new PlaneGeometry(), drawn(got.stone, { side: DoubleSide }));
+  const wall = new Mesh(new PlaneGeometry(1, 75), drawn(got.wall, over));
+  const turns = new Mesh(new PlaneGeometry(), drawn(got.ends, { ...over, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const edges = new Mesh(new PlaneGeometry(), new MeshBasicMaterial({ color: INK, side: DoubleSide }));
+  stone.add(slab, wall, turns, edges);
+  // Down, out, along the drawing, and how far it stands in at either end: the mouldings turn the corner.
+  const rows = [[-80, 0, -STONE.deep, 0], ...PROFILE.map(([out, y, s]) => (out < 0 ? [out, y, STONE.front + STONE.under, 80 - PROFILE.at(-2)[0]] : [out, y, s, Math.max(0, 80 - out)]))];
+  function carve(long) {
+    const v = (s) => 1 - (s + STONE.deep) / STONE.high;
+    // Strips across the profile, each between two lines that x() and u() give.
+    const strip = (pairs, list) => {
+      const position = [], uv = [], index = [];
+      for (const [from, to, u0, u1] of pairs) list.forEach(([out, y, s, inset], i) => {
+        const n = position.length / 3, half = long / 2 - inset;
+        position.push(from(half), y, out, to(half), y, out);
+        uv.push(u0(half), v(s), u1(half), v(s));
+        if (i) index.push(n - 2, n, n - 1, n - 1, n, n + 1);
+      });
+      return shape({ position: [position, 3], uv: [uv, 2] }, index);
+    };
+    const seen = rows.slice(0, -1), across = (x) => 0.5 + x / Math.max(long, STONE.long);
+    const ends = [-1, 1];
+    for (const [mesh, made] of [
+      [slab, strip([[(h) => -h, (h) => h, (h) => across(-h), across]], rows)],
+      [turns, strip(ends.map((e) => [(h) => e * h, (h) => e * (h - STONE.end), () => (e < 0 ? 0 : 1), () => 0.5]), seen)],
+      [edges, strip(ends.map((e) => [(h) => e * (h - 0.35), (h) => e * (h + 0.45), () => 0, () => 0]), seen)],
+    ]) {
+      mesh.geometry.dispose();
+      mesh.geometry = made;
+    }
+    wall.scale.x = long - 30;
+    wall.position.set(-8, -64.5, -79);
+  }
+
+  // The cup: every piece has a drawing of its own.
+  await rest();
+  const WEARS = { inside: "in", coffee: "in", outside: "out", dish: "dish", shadow: "dish", bowl: "spoon" }, LINES = { outside: 0.085, dish: 0.085, bowl: 0.05 };
+  for (const [name, part] of Object.entries(got.cup.parts)) {
+    const mesh = part.children[0], flat = name === "shadow";
+    mesh.material = drawn(got[WEARS[name]], { ...((flat || name === "coffee") && { side: DoubleSide }), ...(flat && over) });
+    if (LINES[name]) outline(mesh, LINES[name] / part.scale.x, ink);
+  }
+  coffee.add(got.cup.whole);
+
+  // The gramophone, in centimetres. Its shadow was drawn for this turn of it.
+  await rest();
+  const { record, platter, sheen, arm, armShade, lift, crank } = got.gramophone.parts;
+  for (const part of Object.values(got.gramophone.parts)) {
+    const mesh = part.children.find((o) => o.isMesh);
+    if (!mesh) continue;
+    const { map, transparent } = mesh.material; // Glints and shadows are clear, and have no outline.
+    mesh.material = drawn(map, { vertexColors: true, ...(transparent && over) });
+    if (!transparent) outline(mesh, part === record ? 0.14 : 0.32, ink);
+    await rest();
+  }
+  got.gramophone.whole.rotation.y = 26 * RAD;
+  const shade = new Mesh(new PlaneGeometry(420 / CM, 160 / CM), drawn(got.shade, over));
+  shade.rotation.x = -90 * RAD;
+  shade.position.set(-120 / CM, 0.1, 0);
+  gramophone.add(shade, got.gramophone.whole);
+  coffee.scale.setScalar(CUP * 1.35); // A little larger than life beside the gramophone.
+  coffee.position.z = 6;
+  gramophone.scale.setScalar(CM);
+
+  // ── Where things are ──
+  let u = 0, box = null, tall = 0, far = 0, axes = [], dirty = true, sized = "";
+  function layout() {
+    const wide = place.clientWidth;
+    if (!wide) return false;
+    tall = innerHeight;
+    u = music.getBoundingClientRect().width / 1.85;
+    const front = place.querySelector(".ms-ledge__front").offsetTop;
+    box = { w: wide + 2 * ROOM.side, h: Math.round((ROOM.above + ROOM.below) * u), top: Math.round(front - ROOM.above * u), front };
+    canvas.style.cssText = `left: ${-ROOM.side}px; top: ${box.top}px; width: ${box.w}px; height: ${box.h}px`;
+    const sharp = Math.min(devicePixelRatio || 1, 3), size = [box.w, box.h, sharp].join();
+    if (size !== sized) {
+      sized = size;
+      renderer.setPixelRatio(sharp);
+      renderer.setSize(box.w, box.h, false);
+    }
+    far = tall / 2 / Math.tan((FOV / 2) * RAD);
+    camera.near = far / 4;
+    camera.far = far * 3;
+    const scale = u / 100;
+    all.scale.setScalar(scale);
+    carve(wide / scale);
+    axes = [[cup, MIDDLE.cup], [music, MIDDLE.music]].map(([box, x]) => box.offsetLeft + box.offsetWidth * x - wide / 2);
+    return (dirty = true);
+  }
+
+  const point = new Vector3();
+  function draw() {
+    const scale = u / 100;
+    const top = calm.matches ? tall * LINE - ROOM.above * u : place.getBoundingClientRect().top + box.top;
+    // The lens stays with the window and the ledge rides past it: that alone turns it. It is square to the thing it
+    // looks at, or round things at the side would look crooked from the middle.
+    const aim = (x) => {
+      camera.aspect = box.w / tall;
+      camera.position.set(x, 0, far);
+      camera.setViewOffset(box.w, tall, -x, top, box.w, box.h);
+      camera.updateMatrixWorld();
+    };
+    all.rotation.x = REST * RAD - Math.atan(((LINE - 0.5) * tall) / far);
+    // The front edge keeps its place on the page, and everything turns about it.
+    all.position.set(0, tall / 2 - top - ROOM.above * u, 0).sub(point.set(0, 0, STONE.lip).applyEuler(all.rotation).multiplyScalar(scale));
+    const show = (one) => { for (const o of all.children) o.visible = o === one; };
+    renderer.clear();
+    show(stone);
+    aim(0);
+    renderer.render(scene, camera);
+    [coffee, gramophone].forEach((one, i) => {
+      show(one);
+      one.position.x = axes[i] / scale;
+      renderer.clearDepth();
+      aim(axes[i]);
+      renderer.render(scene, camera);
+      // What the page puts over the drawing follows it: the steam over the rim, and where a record lands.
+      const spot = (x, y, z) => {
+        (one === coffee ? one : got.gramophone.whole).localToWorld(point.set(x, y, z)).project(camera);
+        return [((point.x + 1) / 2) * box.w - ROOM.side, ((1 - point.y) / 2) * box.h + box.top];
+      };
+      if (one === coffee) {
+        const [x, y] = spot(0, 6.3, 0);
+        cup.style.translate = `${x - (cup.offsetLeft + cup.offsetWidth * MIDDLE.cup)}px ${y - (cup.offsetTop + cup.offsetHeight * RIM)}px`;
+      } else if (disc.isConnected) {
+        const { x: a, y: b, z: c } = record.position, [x, y] = spot(a, b, c), r = 14.7 * CM * scale;
+        const [, back] = spot(a, b, c - 14.7), [, near] = spot(a, b, c + 14.7), h = Math.max(2, Math.abs(near - back) / Math.cos(26 * RAD));
+        disc.style.cssText = `left: ${x - r - disc.offsetParent.offsetLeft}px; top: ${y - h / 2 - disc.offsetParent.offsetTop}px; width: ${2 * r}px; height: ${h}px`;
+      }
+    });
+  }
+
+  // ── What moves ── the same order and times as the drawing on the homepage (gramophone.css)
+  // Each has a value, where it is going, when it sets off and how long it takes.
+  const moves = {};
+  const ease = (x) => x * x * (3 - 2 * x);
+  function send(name, to, wait = 0, time = 300) {
+    const move = moves[name];
+    if (move.to === to) return;
+    Object.assign(move, { from: move.at, to, start: performance.now() + wait, time });
+  }
+  const UP = 4.8, CUPPED = 0, DOWN = -1.11, OVER = -18.4; // Degrees: the arm lifted, in its rest, and with the needle on the record.
+  for (const [name, value] of [["lift", CUPPED], ["swing", 0], ["speed", 0], ["wind", 0], ["hint", 0]]) moves[name] = { at: value, to: value, from: value, start: 0, time: 1 };
+  const SPEED = -360 / 7; // Degrees a second, as on the homepage.
+  let state = "", turned = 0, bare = false, landing = 0;
+  function heed(jump = false) {
+    const changing = "changing" in button.dataset, now = changing ? "changing" : button.dataset.state || "idle";
+    if (bare !== changing) { bare = changing; dirty = true; }
+    if (now === state && !jump) return;
+    const before = state;
+    state = now;
+    clearTimeout(landing);
+    const on = now === "loading" || now === "playing";
+    send("speed", on || changing ? 1 : 0, 0, 1500);
+    if (on || changing) {
+      const swinging = moves.swing.to !== (changing ? 0 : OVER);
+      if (now !== "playing" || swinging) send("lift", UP, 0, 140);
+      send("swing", changing ? 0 : OVER, changing ? 60 : 50, changing ? 300 : 420);
+      // The needle goes down once the arm is over the record.
+      const left = moves.swing.at === OVER ? 0 : moves.swing.start + moves.swing.time - performance.now();
+      if (now === "playing") landing = setTimeout(() => { send("lift", DOWN, 0, 200); wake(); }, Math.max(0, left));
+      if (before === "idle") send("wind", moves.wind.to - 360, 0, 1100);
+    } else if (moves.swing.to) {
+      send("lift", UP, 0, 200);
+      send("swing", 0, 160, 700);
+      landing = setTimeout(() => { send("lift", CUPPED, 0, 220); wake(); }, 880);
+    } else send("lift", CUPPED, 0, 220);
+    if (jump || calm.matches) {
+      clearTimeout(landing);
+      const end = { lift: now === "playing" ? DOWN : on || changing ? UP : CUPPED, swing: on ? OVER : 0, speed: on ? 1 : 0, wind: moves.wind.to };
+      for (const [name, at] of Object.entries(end)) Object.assign(moves[name], { at, to: at, from: at });
+      dirty = true;
+    }
+    wake();
+  }
+  function step(now, passed) {
+    let moving = false;
+    for (const move of Object.values(moves)) {
+      if (move.at === move.to) continue;
+      const x = Math.min(1, Math.max(0, (now - move.start) / move.time));
+      move.at = x === 1 ? move.to : move.from + (move.to - move.from) * ease(x);
+      moving = true;
+    }
+    if (moves.speed.at && !calm.matches) {
+      turned = (turned + SPEED * moves.speed.at * passed) % 360;
+      moving = true;
+    }
+    record.rotation.y = turned * RAD;
+    if (platter) platter.rotation.y = record.rotation.y; // It stays when the record is taken off.
+    record.visible = !bare;
+    if (sheen) sheen.visible = !bare; // The light on the grooves stays where it is.
+    arm.rotation.y = moves.swing.at * RAD;
+    lift.rotation.set(0, -45.62 * RAD, moves.lift.at * RAD, "YXZ");
+    // The arm's shadow gathers on the record as the needle comes down.
+    if (armShade) armShade.scale.x = armShade.scale.z = Math.max(0.0001, (moves.swing.at / OVER) * Math.min(1, (UP - moves.lift.at) / (UP - DOWN)));
+    crank.rotation.x = (moves.wind.at + moves.hint.at) * RAD;
+    return moving;
+  }
+  const watch = new MutationObserver(() => heed());
+  watch.observe(button, { attributes: true, attributeFilter: ["data-state", "data-changing"] });
+  // The crank gives a little under a pointer.
+  const hint = (event) => {
+    if (event.pointerType !== "mouse" || calm.matches) return;
+    send("hint", event.type === "pointerenter" && ["idle", "paused", "error"].includes(state) ? -14 : 0, 0, 260);
+    wake();
+  };
+  button.addEventListener("pointerenter", hint);
+  button.addEventListener("pointerleave", hint);
+
+  // ── When it draws ── only while it can be seen and something has changed
+  let shown = false, seen = false, frame = 0, last = 0, was = NaN;
+  function tick(now) {
+    frame = 0;
+    if (!shown || !seen) return;
+    if (busy()) {
+      last = now;
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    const moving = step(now, Math.min(now - last, 50) / 1000), place = calm.matches ? 0 : scrollY;
+    last = now;
+    if (moving || dirty || place !== was) {
+      dirty = false;
+      was = place;
+      draw();
+      frame = requestAnimationFrame(tick); // One more, to see whether that was all.
+    }
+  }
+  function wake() {
+    if (!shown || !seen || frame) return;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  addEventListener("scroll", wake, { passive: true });
+  calm.addEventListener("change", () => { dirty = true; wake(); });
+  new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; wake(); }, { rootMargin: "80px" }).observe(place);
+  // The bars of a phone come and go while it scrolls. Only a new width is a new layout there.
+  let wide = 0;
+  const measure = () => {
+    if (!shown || (innerWidth === wide && matchMedia("(pointer: coarse)").matches)) return;
+    wide = innerWidth;
+    if (layout()) wake();
+  };
+  addEventListener("resize", measure);
+
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", () => {
+    lost = true;
+    shown = false;
+    canvas.remove();
+    place.classList.remove("is-live");
+    cup.style.translate = disc.style.cssText = "";
+  });
+
+  for (const { map } of [slab, wall, turns].map((mesh) => mesh.material)) { await rest(); renderer.initTexture(map); }
+  for (const name of ["in", "out", "dish", "spoon", "shade"]) { await rest(); renderer.initTexture(got[name]); }
+  for (const map of got.gramophone.maps) { await rest(); renderer.initTexture(map); }
+  await rest();
+  await renderer.compileAsync(scene, camera);
+  await rest();
+
+  return {
+    // The manuscript lies open. False where it cannot be drawn.
+    show() {
+      if (lost) return false;
+      shown = true;
+      if (!canvas.isConnected) place.prepend(canvas);
+      layout();
+      wide = innerWidth;
+      heed(true);
+      step(performance.now(), 0);
+      draw();
+      place.classList.add("is-live"); // It comes up over the pictures (ledge.css).
+      wake();
+      return true;
+    },
+    hide() { shown = false; },
+  };
+}

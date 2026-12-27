@@ -237,7 +237,7 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=80");
+  const drawer = () => import("../sleeves/sleeves.js?v=81");
   const prepare = (soon) => drawer().then((m) => m.prepare(records, soon)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
@@ -387,7 +387,8 @@
       shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
     }
     button.setAttribute("aria-expanded", "true");
-    seat(shelf, button.querySelector(".gr"));
+    // A record lands on the turntable: the one in this drawing, or the 3D one in the manuscript (assets/ledge/).
+    seat(shelf, button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr"));
   }
 
   button.setAttribute("aria-expanded", "false");
@@ -517,7 +518,7 @@
     audio = spare.shift() || fresh();
     audio.src = track.src;
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=80").then(function () {
+    import("./page-turn.js?v=81").then(function () {
       turning = true;
     }, function () {});
   }
