@@ -401,10 +401,14 @@ export function createManuscript(rollUpAsked) {
   // The ledge with the cup and the gramophone is 3D too (assets/ledge/), and is made the same way, but only while the
   // reader leaves the page alone and is not waiting for the book. Until then the shelf has the time to itself.
   // A finger moves the page whatever goes on here, and is at the ledge in two flicks: there it is made on the way.
-  let ledge = null, stirred = 0;
-  for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  // Some have a pointer as well as a finger: the last one counts.
+  let ledge = null, stirred = 0, finger = TOUCH;
+  for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, (event) => {
+    stirred = performance.now();
+    if (type !== "scroll") finger = type === "touchmove" || event.pointerType === "touch";
+  }, { passive: true, capture: true });
   const lull = async () => {
-    do await rest(); while (asked || (!TOUCH && performance.now() - stirred < 500));
+    do await rest(); while (asked || (!finger && performance.now() - stirred < 500));
   };
   // On the way down the ledge comes first. Someone who asks for the book does not wait for it, and nobody does for long:
   // its files may hang.
