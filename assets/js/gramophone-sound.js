@@ -112,7 +112,7 @@ export function sound(button) {
       for (let k = 0; k < MANY; k++) {
         const a = (k / MANY) * TURN, own = 0.5 + 0.5 * sin(k * 78.233), parts = k % 2 ? [[1.13, 1.28]] : [[1.13, 1.38], [1.47, 1.63]];
         parts.forEach(([from, to], row) => {
-          const l = loud(0.1 + row * 0.35 + own * 0.1), glimmer = between(0.1, 0.8, 0.25 + 0.65 * l - 0.14 * row + 0.22 * sin(now * 1.3 - row * 1.2 + k * 2.4));
+          const l = loud(0.1 + row * 0.35 + own * 0.1), glimmer = between(0.12, 0.95, 0.12 + 0.75 * l - 0.12 * row + 0.34 * sin(now * 1.7 - row * 1.4 + k * 2.4));
           cut(Array.from({ length: 9 }, (_, i) => {
             const x = i / 8, r = WIDE * (from + (to - from) * x * (0.6 + 0.4 * glimmer) + 0.04 * own), at = see(about(a, r, (r - WIDE) * 0.42));
             return [...at, dot * 0.8 * on * glimmer * between(0, 0.25, x + 0.06) * between(1.06, 0.4, x) * between(1.02, 1.14, outside(at)) * between(0.08, 0.6, ahead(at))];
@@ -167,7 +167,10 @@ export function sound(button) {
       if (box?.from !== own.left) box = null; // It has been carried.
     }
     see = away ? null : button.sight?.();
-    if (!see) return void (waiting = setTimeout(wake, 250));
+    if (!see) {
+      if (place !== button.parentElement) canvas.remove(); // What is on it was seen elsewhere.
+      return void (waiting = setTimeout(wake, 250));
+    }
     if (!canvas.isConnected) {
       button.append(canvas);
       dye();

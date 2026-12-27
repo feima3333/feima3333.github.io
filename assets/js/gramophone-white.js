@@ -341,9 +341,10 @@ function stand(button) {
   // up it is seen less from above. As the page goes down, it turns towards the reader.
   const eye = { yaw: YAW, pitch: PITCH }, goal = { yaw: YAW, pitch: PITCH };
   let size = null;
-  // Where the points of the model are seen, from the corner of the button. The sound asks for it (gramophone-sound.js), and
-  // in the manuscript another one answers.
+  // Where the points of the model are seen, from the corner of the button. The sound asks for it (gramophone-sound.js). In
+  // the manuscript it is the ledge that answers, once it is there.
   button.sight = () => {
+    if (button.closest("#manuscript")) return null;
     const [a, b, , , d, , g, h] = seenFrom(eye.yaw, eye.pitch), { clientWidth: w, clientHeight: t } = button, one = Math.min(w / BOX[0], t / BOX[1]);
     return ([x, y, z]) => [w / 2 + (FOOT[0] - BOX[0] / 2 + CM * (a * x + g * z)) * one, t / 2 + (FOOT[1] - BOX[1] / 2 - CM * (b * x + d * y + h * z)) * one];
   };
