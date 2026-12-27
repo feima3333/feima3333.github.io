@@ -23,3 +23,5 @@ export async function file(name) {
   kept.delete(name);
   return (early && (await early.catch(() => null))) || send(name);
 }
+// The picture that stands there first. A phone has its own, with the drawings and the places that its 3D has.
+export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=101` : `assets/ledge/still-${name}.webp?v=101`);

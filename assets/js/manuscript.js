@@ -2,7 +2,7 @@
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
 import { coffee } from "./coffee.js?v=101";
-import { bring } from "../ledge/files.js?v=101";
+import { bring, still as pictured } from "../ledge/files.js?v=101";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -71,8 +71,8 @@ function write(home) {
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
         <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=101" draggable="false" alt="">
-        <img class="ms-ledge__pen" src="assets/ledge/still-pen.webp?v=101" draggable="false" alt="">
-        <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=101" draggable="false" alt="">
+        <img class="ms-ledge__pen" src="${pictured("pen")}" draggable="false" alt="">
+        <img class="ms-ledge__gramophone" src="${pictured("gramophone")}" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
       </div>
       <section id="ms-publications">
@@ -416,12 +416,22 @@ export function createManuscript(rollUpAsked) {
     if (TOUCH && !ledge) bring(); // The roll takes three seconds to come down.
     ledge ||= lull()
       .then(() => import("../ledge/ledge.js?v=101"))
-      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading }))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: relay }))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
         return null;
       });
     return ledge;
+  }
+  // The graphics card dropped it and has room again. Three times in a minute is enough: then the pictures stay until the
+  // manuscript is opened another time.
+  let relaid = [];
+  function relay() {
+    const now = performance.now();
+    relaid = relaid.filter((time) => now - time < 60000);
+    if (relaid.push(now) > 3) return;
+    ledge = null;
+    if (isOpen) loadLedge().then((made) => isOpen && made?.show());
   }
 
   // There is one gramophone to press. It moves with the reader, so the music never breaks. Its line drawing is seen on
@@ -459,7 +469,7 @@ export function createManuscript(rollUpAsked) {
       return [...lines.getClientRects()];
     });
     const attend = () => {
-      const src = `assets/ledge/still-gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}.webp?v=101`;
+      const src = pictured(`gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}`);
       if (still.getAttribute("src") !== src) still.src = src;
     };
     new MutationObserver(attend).observe(gramophone, { attributes: true, attributeFilter: ["data-state"] });
