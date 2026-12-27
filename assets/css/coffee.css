@@ -53,8 +53,8 @@
     height: 50px;
   }
 }
-/* The open list of records lies over the cup here, all but its rim. */
-@media (min-width: 641px) and (max-width: 880px) {
+/* The open list of records lies over the cup here, or over part of it. */
+@media (min-width: 641px) and (max-width: 1000px) {
   .ms-ask:has(.records--card) .ms-coffee {
     visibility: hidden;
   }
