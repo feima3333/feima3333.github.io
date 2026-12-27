@@ -146,16 +146,30 @@ async function build(container, shelf, layer, watch, rest, faded) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   camera.position.z = 6;
+  // Has the shaders of something made beside the page, for a picture that is not the screen's.
+  const apart = async (what, to, where = null) => {
+    renderer.setRenderTarget(to);
+    const done = renderer.compileAsync(what, camera, where);
+    renderer.setRenderTarget(null);
+    await rest.over(done);
+  };
+  // Once a frame, and not only when there is time: what the graphics card is given in one frame it does in one go.
+  const nextFrame = () => new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 200); });
   {
     // The light of a room, blurred in a dozen steps. Together they would hold up the page for several frames, so each
     // is put off until there is time for it.
     const pmrem = new THREE.PMREMGenerator(renderer), steps = [], blur = pmrem._renderCube;
     pmrem._renderCube = (to, level, material) => {
       const values = Object.entries(material.uniforms).map(([name, { value }]) => [name, value]);
-      steps.push(() => { for (const [name, value] of values) material.uniforms[name].value = value; blur.call(pmrem, to, level, material); });
+      steps.push([material, () => { for (const [name, value] of values) material.uniforms[name].value = value; blur.call(pmrem, to, level, material); }]);
     };
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-    for (const step of steps) { await rest(); step(); }
+    const room = new RoomEnvironment(), known = new Set(), small = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    await apart(room, small);
+    scene.environment = pmrem.fromScene(room, 0.03).texture;
+    for (const [material, step] of steps) {
+      if (!known.has(material)) { known.add(material); pmrem._boxMesh.material = material; await apart(pmrem._boxMesh, small); }
+      await rest(); step();
+    }
     scene.environmentIntensity = 0.5;
   }
   renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
@@ -441,6 +455,8 @@ async function build(container, shelf, layer, watch, rest, faded) {
   const shapeMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     vertexShader: "varying vec3 n;varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;d=-p.z;gl_Position=projectionMatrix*p;}",
     fragmentShader: "varying vec3 n;varying float d;void main(){gl_FragColor=vec4(normalize(n)*(gl_FrontFacing?1.:-1.),d);}" });
+  // Shadows only need depth. The material that comes with three.js takes much longer to make.
+  const depth = new THREE.ShaderMaterial({ vertexShader: "void main(){gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));}", fragmentShader: "void main(){gl_FragColor=vec4(1.);}" });
   const pencil = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor,
     uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 }, strokes: { value: strokes.texture }, before: { value: before.texture }, part: { value: 0 }, fade: { value: 0 }, fine: { value: 1 } },
@@ -627,7 +643,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
       const inner = new THREE.MeshStandardMaterial({ map: tex(turnIn(data.tint)), roughness: 0.7 });
       const side = leather(64, 64, data.tint, () => {});
       const c = cardPlain, cover = card(coverArt(data), 900, 1420, "#d2d2d2");
-      const add = (mesh, parent = root, drawn = c) => { both(mesh, drawn); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+      const add = (mesh, parent = root, drawn = c) => { both(mesh, drawn); mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depth; parent.add(mesh); return mesh; };
       const back = add(new THREE.Mesh(boardGeo, [side, side, side, side, inner, plain]));
       back.position.set(W / 2, 0, -T / 2 - BOARD / 2);
       this.front = new THREE.Group();
@@ -666,7 +682,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
         const leaf = new THREE.Group();
         for (const [map, back] of [[a, false], [b, true]]) {
           const m = new THREE.Mesh(g, paperMat(map, back ? THREE.BackSide : THREE.FrontSide));
-          m.castShadow = !back; m.receiveShadow = true;
+          m.castShadow = !back; m.receiveShadow = true; m.customDepthMaterial = depth;
           m.material.shadowSide = THREE.DoubleSide; both(m, cardPlain);
           leaf.add(m);
         }
@@ -749,7 +765,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
 
   // ── furniture ────────────────────────────────────────────────────────────
   const furniture = new THREE.Group(), SHELF = 3, DEPTH = W + 0.16;
-  const solid = (geo, parent, x, y, z, drawn = cardPlain) => { const m = new THREE.Mesh(geo, hidden); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return both(m, drawn); };
+  const solid = (geo, parent, x, y, z, drawn = cardPlain) => { const m = new THREE.Mesh(geo, hidden); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = depth; parent.add(m); return both(m, drawn); };
   // Top board, frieze and lip.
   const planks = [[0, 0.07, 0, cardPlain], [0.12, 0.1, -0.085, cardWood], [0.06, 0.035, -0.15, cardPlain]].map(([less, h, y, drawn]) =>
     solid(new RoundedBoxGeometry(SHELF - less, h, DEPTH - less / 2, 3, 0.012), furniture, 0, y - 0.035, -W / 2, drawn));
@@ -878,6 +894,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
   let later = false;
   function take(b, touched = false) {
     if (current || closing) return;
+    pourOut();
     current = b; b.over = false; b.goal = 1; setsOff = primed = true; begun = performance.now(); late = 0;
     fill(b.data); bar();
     later = touched;
@@ -923,13 +940,47 @@ async function build(container, shelf, layer, watch, rest, faded) {
   // How the book looks at another moment, for work that nobody sees.
   function at(b, p) { b.p = p; b.step(0); pose(b); b.root.updateMatrixWorld(true); }
   function lay(b) { at(b, 1); fill(b.data); layLinks(b); compose(b); at(b, 0); }
+  // Hands a large page over in strips. All at once it takes several frames.
+  let pouring = null;
+  function* pour(map) {
+    const { image: page, source } = map, { width, height } = page, g = page.getContext("2d"), gl = renderer.getContext(), { state } = renderer, STRIP = Math.ceil(height / 6);
+    source.dataReady = map.mipmapsAutoUpdate = false;
+    renderer.initTexture(map); // Only the room for it.
+    source.dataReady = map.mipmapsAutoUpdate = true;
+    const { __webglTexture } = renderer.properties.get(map);
+    for (let y = 0; y < height; y += STRIP) {
+      yield;
+      const high = Math.min(STRIP, height - y), { data } = g.getImageData(0, y, width, high);
+      state.bindTexture(gl.TEXTURE_2D, __webglTexture);
+      state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, map.flipY);
+      state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      state.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, map.flipY ? height - y - high : y, width, high, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      state.unbindTexture();
+      gl.flush();
+    }
+    yield;
+    state.bindTexture(gl.TEXTURE_2D, __webglTexture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    state.unbindTexture();
+    gl.flush();
+  }
+  // Someone has taken the book: the rest of the page at once.
+  function pourOut() { if (pouring) for (const _ of pouring); pouring = null; }
   // Stops where it is when a book is taken; what is missing is made up for when the book is back.
   async function prepare(b, stop) {
     await idle(); if (stop()) return;
     all.forEach((o) => { if (o !== b) o.release(); });
     if (!b.leaves.length) { b.printed ||= paperPage(b.data); await idle(); if (stop()) return; }
     b.bind();
-    for (const map of new Set(b.papers.map((m) => m.map))) { await idle(); if (stop()) return; renderer.initTexture(map); }
+    for (const map of new Set(b.papers.map((m) => m.map))) {
+      await idle(); if (stop()) return;
+      const done = renderer.properties.get(map).__version === map.version;
+      if (LEAN || done) { renderer.initTexture(map); continue; }
+      pouring = pour(map);
+      while (pouring && !pouring.next().done) { await nextFrame(); await idle(); if (stop()) { pourOut(); return; } }
+      pouring = null;
+    }
     await idle(); if (stop()) return;
     lay(b);
     await idle(); if (stop()) return;
@@ -1237,17 +1288,43 @@ async function build(container, shelf, layer, watch, rest, faded) {
     for (const map of maps) { await rest(); renderer.initTexture(map); }
     for (const [coat, to] of [["pencil", light], ["real", row]]) {
       await rest();
-      dress(coat); renderer.setRenderTarget(to);
-      const done = renderer.compileAsync(scene, camera);
-      renderer.setRenderTarget(null);
-      await rest.over(done);
+      dress(coat);
+      await apart(scene, to);
     }
+    const caster = all[0].spine;
+    Object.assign(depth, { side: THREE.DoubleSide, map: caster.material.map }); // three.js gives it these of what it draws first, and the shader depends on them.
+    for (const material of [depth, shapeMat]) { await rest(); await apart(new THREE.Mesh(spineGeo, material), shape, scene); }
     await rest();
     await rest.over(renderer.compileAsync(paint, eye));
     await rest();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
     // On a phone all of it is made at its full size, a piece at a time, so that little is left for the moment it is shown.
     if (LEAN) { resize(); await rest(); } else fit(256, 256);
+    // The first drawing with a shader takes long on some cards, even when it has been made. So each has a frame of its own.
+    {
+      const things = [], turn = async () => { renderer.getContext().flush(); await nextFrame(); await rest(); };
+      scene.traverse((o) => { if (o.isMesh) things.push(o); });
+      const alone = (one) => { for (const o of things) o.layers.set(o === one ? 0 : 1); };
+      const looks = new THREE.PerspectiveCamera(); // The other way, where there is nothing: only the shadows are drawn.
+      looks.position.z = 20; looks.rotation.y = PI; looks.updateMatrixWorld();
+      alone(caster);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(light); renderer.render(scene, looks);
+      await turn();
+      for (const [coat, to] of [["pencil", light], ["real", row], ["shape", shape]]) {
+        const seen = new Set();
+        if (coat === "shape") scene.overrideMaterial = shapeMat; else dress(coat);
+        for (const o of things) {
+          const kinds = coat === "shape" ? [shapeMat] : [o.material].flat(), fresh = kinds.map((m) => renderer.properties.get(m).currentProgram).filter((made) => !seen.has(made));
+          if (!fresh.length || o === wall && coat === "shape") continue;
+          for (const made of fresh) seen.add(made);
+          alone(o); pass(to);
+          await turn();
+        }
+        scene.overrideMaterial = null;
+      }
+      for (const o of things) o.layers.set(0);
+    }
     for (const part of sketch()) await rest();
     pass(row);
     await rest();
