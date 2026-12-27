@@ -33,7 +33,7 @@ The manuscript is the homepage's second skin: the same text set again on vellum.
 
 The files load when the pointer or keyboard reaches the seal, or when a phone scrolls near it. On a touch screen nothing is drawn before the tap, because an iPhone would take it for a hover and ask for a second tap. The gramophone moves into the manuscript with the reader, so the music goes on. There it is in walnut and brass: `gramophone-colour.js` lays colour under the lines of the one drawing, whose parts it finds by their order, so a change to the drawing needs a change there too. The manuscript has one colouring in both themes, and a printout is always the homepage.
 
-The cup of coffee is `coffee.js` and `coffee.css`: a picture, `coffee.webp`, with live steam over it. The steam is a small patch of moving air worked out thirty times a second, which costs little and stops when the cup is out of view or the manuscript is rolled up; with reduced motion it stands still. `STEAM` at the top of `coffee.js` sets how fast, high, curly and thick it is.
+The cup of coffee is `coffee.js` and `coffee.css`: a picture, `coffee.webp`, with live steam over it. The steam is a small patch of moving air worked out thirty times a second, which costs little and stops when the cup is out of view, a book is off the shelf or the manuscript is rolled up; with reduced motion it stands still. `STEAM` at the top of `coffee.js` sets how fast, high, curly and thick it is.
 
 An earlier version, a 3D scroll opened by two swords, is in the Git history before this one (commit 02b79f3).
 

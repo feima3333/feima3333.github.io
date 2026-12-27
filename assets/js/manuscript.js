@@ -285,7 +285,8 @@ export function createManuscript(rollUpAsked) {
   const sheet = write($(".page"));
   const page = $(".ms-page", sheet);
   const images = ["vellum", "back", "garland-warm", "wax"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
-  const mug = coffee();
+  // The steam waits while a book is off the shelf.
+  const mug = coffee(() => !!document.querySelector(".bookshelf--layer.is-away"));
   $(".ms-music", sheet).before(mug.cup);
   images.push($(".ms-face", sheet), $("img", mug.cup));
   const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));

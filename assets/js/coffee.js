@@ -12,7 +12,8 @@ const FOLDS = [[0.36, 0.06, 0.62], [0.45, 0.03, 0.95], [0.545, 0.05, 0.7], [0.63
 
 const DT = 0.5; // The air always moves in steps of half a thirtieth of a second. Pace only says how often one is due.
 
-export function coffee() {
+// busy() says when something else on the page needs the screen to itself: the steam then waits as it is.
+export function coffee(busy = () => false) {
   const cup = document.createElement("div");
   cup.className = "ms-coffee";
   cup.setAttribute("aria-hidden", "true");
@@ -24,7 +25,7 @@ export function coffee() {
   let u = make(S), v = make(S), u2 = make(S), v2 = make(S), d = make(W * H), d2 = make(W * H);
   const shown = make(W * H);
   const p = make(S), div = make(S), curl = make(S), image = pen.createImageData(W, H), px = image.data;
-  let time = Math.random() * 1000, on = false, seen = false, frame = 0, last = 0, steps = 0, due = 0;
+  let time = Math.random() * 1000, on = false, seen = false, frame = 0, last = 0, steps = 0, due = 0, blown = false;
   const seed = Array.from({ length: 12 }, () => Math.random() * 6.283);
   const slow = (i, rate) => Math.sin(time * rate + seed[i]) * 0.6 + Math.sin(time * rate * 2.37 + seed[i + 4]) * 0.4;
 
@@ -33,9 +34,9 @@ export function coffee() {
     const i = x | 0, j = y | 0, f = x - i, g = y - j, q = j * w + i;
     return (a[q] * (1 - f) + a[q + 1] * f) * (1 - g) + (a[q + w] * (1 - f) + a[q + w + 1] * f) * g;
   }
-  // Row 0 is the coffee; rows go up.
-  function step() {
-    const { stir } = STEAM, fade = STEAM.last ** DT, drag = 0.985 ** DT;
+  // A step has two halves, the air and then the vapour it carries. Row 0 is the coffee; rows go up.
+  function blow() {
+    const { stir } = STEAM, drag = 0.985 ** DT;
     time += DT / 30;
     steps++;
     for (let j = 1; j < M - 1; j++) for (let i = 1; i < N - 1; i++) {
@@ -64,6 +65,9 @@ export function coffee() {
     }
     for (let j = 1; j < M - 1; j++) for (let i = 1; i < N - 1; i++) { const q = j * N + i; u2[q] -= (p[q + 1] - p[q - 1]) / 2; v2[q] -= (p[q + N] - p[q - N]) / 2; }
     [u, u2, v, v2] = [u2, u, v2, v];
+  }
+  function carry() {
+    const fade = STEAM.last ** DT;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const x = i / 2, y = j / 2;
       d2[j * W + i] = look(d, W, H, i - 2 * DT * look(u, N, M, x, y), j - 2 * DT * look(v, N, M, x, y)) * fade;
@@ -99,17 +103,29 @@ export function coffee() {
     frame = 0;
     if (!on || !seen) return;
     if (calm.matches) {
-      for (let i = 0; i < 6; i++) step();
+      for (let i = 0; i < 6; i++) { blow(); carry(); }
       if (steps < 340) frame = requestAnimationFrame(tick);
       else draw();
       return;
     }
     frame = requestAnimationFrame(tick);
+    if (busy()) return;
+    // The halves fall in two frames, so that neither takes long.
+    if (blown) {
+      blown = false;
+      carry();
+      draw();
+      return;
+    }
     if (now - last < 31) return;
     last = now;
     // The first of it comes up at half pace at least, or a slow setting would leave the cup bare for a while.
-    for (due += (steps < 150 ? Math.max(STEAM.pace, 0.5) : STEAM.pace) / DT; due >= 1; due--) step();
-    draw();
+    due += (steps < 150 ? Math.max(STEAM.pace, 0.5) : STEAM.pace) / DT;
+    for (; due >= 2; due--) { blow(); carry(); }
+    if (due < 1) return draw();
+    due--;
+    blow();
+    blown = true;
   }
   function start() {
     if (on && seen && !frame && !(calm.matches && steps >= 340)) frame = requestAnimationFrame(tick);
