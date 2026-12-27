@@ -4,9 +4,10 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
-import { createCrate } from "./crate.js?v=101";
-import { createPen, ROOM as SHEET } from "./pen.js?v=101";
-import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=101";
+import { createCrate } from "./crate.js?v=102";
+import { createPen, ROOM as SHEET } from "./pen.js?v=102";
+import { gramophone as player, PHONE } from "./files.js?v=102";
+import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=102";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
@@ -14,8 +15,6 @@ const REST = 20, LINE = 0.78; // One looks down on it by 20 degrees where it sta
 const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: pixels, and --u above and below its front edge.
 const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
 const ASIDE = { music: 138, base: 78, half: 42, dish: 60, room: 95 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
-const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
-const at = (name) => new URL(`${name}?v=101`, import.meta.url).href;
 
 // Lengths from here on are in units, of which --u has 100. A gramophone 40 cm wide is 114.5 of them.
 const CM = 114.5 / 40, CUP = 4.11;
@@ -29,8 +28,29 @@ const PROFILE = [
 ];
 const STONE = { long: 1130, deep: 160, under: 50, front: 41.16, high: 251.16, end: 64, lip: 80.6 };
 
-// busy() says when something else needs the screen to itself.
-export async function createLedge(place, { cup, music, disc, button, rest, busy }) {
+// A canvas that is to be given back has to be held on to, and nothing else of its ledge.
+const waiting = new Set();
+function wait(canvas, again) {
+  waiting.add(canvas);
+  canvas.addEventListener("webglcontextrestored", () => { waiting.delete(canvas); canvas.width = canvas.height = 1; again(); }, { once: true });
+}
+
+// busy() says when something else needs the screen to itself. again() is called when the graphics card, having dropped the
+// ledge, can make another: ask for a new one then.
+export async function createLedge(place, given) {
+  const hold = { end() {}, lose() { made = null; } };
+  let made = null;
+  try {
+    made = await make(place, given, hold);
+  } catch (error) {
+    hold.end();
+    throw error;
+  }
+  hold.end = null;
+  return { show: () => made?.show(), hide: () => made?.hide() };
+}
+
+async function make(place, { cup, music, disc, button, rest, busy, again = () => {} }, hold) {
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
@@ -43,12 +63,24 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   renderer.setClearColor(0, 0);
   renderer.autoClear = false;
   // The graphics card may drop it at any time. The pictures then stay, or come back.
-  let lost = false, drop = () => {};
-  canvas.addEventListener("webglcontextlost", () => {
+  let lost = false, drop = () => {}, stop;
+  const dropped = new Promise((go, no) => { stop = () => no(new Error("the graphics card dropped it")); });
+  dropped.catch(() => {});
+  const heard = new AbortController(), { signal } = heard; // What listens to the page goes with it.
+  const end = (hold.end = () => {
     lost = true;
+    stop();
     drop();
+    heard.abort();
     renderer.dispose(); // Stop compileAsync waiting for programs that are gone.
   });
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault(); // Or it is never given back.
+    end();
+    hold.lose();
+    wait(canvas, again);
+  }, { once: true, signal });
+  const pause = () => Promise.race([dropped, rest()]); // While it is made. Nothing is begun once the card has dropped it.
   const scene = new Scene(), camera = new PerspectiveCamera(FOV), all = new Group();
   const stone = new Group(), coffee = new Group(), gramophone = new Group(), records = new Group(), writing = new Group();
   scene.add(all);
@@ -67,16 +99,16 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
 
   // ── Everything is fetched at once, and made a piece at a time ──
   const files = {
-    stone: paint(at("stone.webp"), true), wall: paint(at("wall.webp"), true), ends: paint(at("ends.webp"), true),
-    in: paint(at("cup-in.webp")), out: paint(at("cup-out.webp")), dish: paint(at("cup-dish.webp")), spoon: paint(at("cup-spoon.webp")),
-    shade: paint(at("gramophone-shadow.webp"), true),
-    labels: paint(at("crate-labels.webp"), true), cup: read(at("cup.glb")), pen: read(at("pen.glb")), gramophone: read(at(PHONE.matches ? "gramophone-small.glb" : "gramophone.glb")),
+    stone: paint("stone.webp", true), wall: paint("wall.webp", true), ends: paint("ends.webp", true),
+    in: paint("cup-in.webp"), out: paint("cup-out.webp"), dish: paint("cup-dish.webp"), spoon: paint("cup-spoon.webp"),
+    shade: paint("gramophone-shadow.webp", true),
+    labels: paint("crate-labels.webp", true), cup: read("cup.glb"), pen: read("pen.glb"), gramophone: read(player()),
   };
   // What only the box of records wears. It is fetched where there is a box.
-  const own = { wood: later(at("crate-wood.webp"), true), sleeves: later(at("crate-sleeves.webp"), true), crateShade: later(at("crate-shadow.webp"), true) };
+  const own = { wood: later("crate-wood.webp", true), sleeves: later("crate-sleeves.webp", true), crateShade: later("crate-shadow.webp", true) };
   let furnished = false, furnishing = null;
   const furnish = () => (furnishing ||= Promise.all(Object.values(own).map((map) => map.fetch())));
-  const [made] = await Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), !PHONE.matches && furnish().then(() => { furnished = true; })]);
+  const [made] = await Promise.race([dropped, Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), !PHONE.matches && furnish().then(() => { furnished = true; })])]);
   const got = { ...own, ...Object.fromEntries(made) };
 
   // The stone. Its length follows the page, and the drawing is cut to it, not stretched.
@@ -115,7 +147,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   }
 
   // The cup: every piece has a drawing of its own.
-  await rest();
+  await pause();
   const WEARS = { inside: "in", coffee: "in", outside: "out", dish: "dish", shadow: "dish", bowl: "spoon" }, LINES = { outside: 0.085, dish: 0.085, bowl: 0.05 };
   for (const [name, part] of Object.entries(got.cup.parts)) {
     const mesh = part.children[0], flat = name === "shadow";
@@ -137,13 +169,13 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   lean(["dish", "bowl"], 3, 0, 0.1);
   coffee.add(got.cup.whole);
 
-  await rest();
-  const pen = await createPen({ got, drawn, over, calm, rest, wake: () => wake() });
+  await pause();
+  const pen = await createPen({ got, drawn, over, calm, rest: pause, wake: () => wake() });
   writing.add(pen.group);
   writing.position.z = 4;
 
   // The gramophone, in centimetres. Its shadow was drawn for this turn of it.
-  await rest();
+  await pause();
   const { record, platter, sheen, arm, armShade, lift, crank } = got.gramophone.parts, nib = burin();
   for (const part of Object.values(got.gramophone.parts)) {
     const mesh = part.children.find((o) => o.isMesh);
@@ -152,7 +184,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     mesh.material = drawn(map, { vertexColors: true, ...(transparent && over) });
     if (transparent) mesh.renderOrder = part === armShade ? 3 : 2;
     else nib.line(mesh);
-    await rest();
+    await pause();
   }
   got.gramophone.whole.rotation.y = 26 * RAD;
   const shade = new Mesh(new PlaneGeometry(460 / CM, 160 / CM), drawn(got.shade, over));
@@ -164,8 +196,8 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   gramophone.scale.setScalar(CM);
 
   // The box of records, where there is room for it.
-  await rest();
-  const crate = createCrate(place, { got, drawn, over, ink, unit: CM, music: button.records, record, calm, wake: () => wake() });
+  await pause();
+  const crate = createCrate(place, { got, drawn, over, ink, unit: CM, music: button.records, record, calm, signal, wake: () => wake() });
   crate.group.scale.setScalar(CM);
   crate.group.position.z = 8;
   records.add(crate.group);
@@ -212,8 +244,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     if (!wide) return false;
     height = innerHeight;
     u = music.getBoundingClientRect().width / 1.85;
-    const front = place.querySelector(".ms-ledge__front").offsetTop;
-    box = { w: wide + 2 * ROOM.side, h: Math.round((ROOM.above + ROOM.below) * u), top: Math.round(front - ROOM.above * u), front };
+    // To a part of a pixel, as the pictures lie: a whole one is seen when the 3D takes their place.
+    const from = place.getBoundingClientRect(), front = place.querySelector(".ms-ledge__front").getBoundingClientRect().top - from.top;
+    box = { w: wide + 2 * ROOM.side, h: Math.round((ROOM.above + ROOM.below) * u), top: Math.round(front - ROOM.above * u) };
+    box.front = front - box.top;
     canvas.style.cssText = `left: ${-ROOM.side}px; top: ${box.top}px; width: ${box.w}px; height: ${box.h}px`;
     const sharp = Math.min(devicePixelRatio || 1, 3), size = [box.w, box.h, sharp].join();
     if (size !== sized) {
@@ -224,7 +258,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     all.scale.setScalar(scale);
     nib.width.value = scale;
     carve(wide / scale);
-    axes = [[cup, MIDDLE.cup], [music, MIDDLE.music]].map(([box, x]) => box.offsetLeft + box.offsetWidth * x - wide / 2);
+    axes = [[cup, MIDDLE.cup], [music, MIDDLE.music]].map(([one, x]) => { const { left, width } = one.getBoundingClientRect(); return left - from.left + width * x - wide / 2; });
     axes.push(axes[1] - ASIDE.music * scale);
     roomy = !PHONE.matches && (axes[2] - axes[0]) / scale - ASIDE.half - ASIDE.dish >= ASIDE.room;
     if (roomy && !furnished) { // The window was a phone's until now.
@@ -262,12 +296,12 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     const far = tall / 2 / Math.tan((FOV / 2) * RAD);
     camera.near = far / 4;
     camera.far = far * 3;
-    const here = place.getBoundingClientRect().top + box.top, line = (here + ROOM.above * u) / height;
+    const here = place.getBoundingClientRect().top + box.top, line = (here + box.front) / height;
     // Give back the difference alone: the scroll itself goes with the reader from the first step.
     if (calm.matches || (!opening && (!start || start === after))) from = line;
     // It never turns past either of the two: after a long jump it would be seen from below.
     const between = Math.min(Math.max(line + (0.855 - from) * picture, Math.min(line, 0.855)), Math.max(line, 0.855));
-    const top = picture ? between * tall - ROOM.above * u : here;
+    const top = picture ? between * tall - box.front : here;
     // The lens stays with the window and the ledge rides past it: that alone turns it. It is square to the thing it
     // looks at, or round things at the side would look crooked from the middle.
     const aim = (x) => {
@@ -278,7 +312,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     };
     all.rotation.x = REST * RAD - Math.atan(((LINE - 0.5) * tall) / far);
     // The front edge keeps its place on the page, and everything turns about it.
-    all.position.set(0, tall / 2 - top - ROOM.above * u, 0).sub(point.set(0, 0, STONE.lip).applyEuler(all.rotation).multiplyScalar(scale));
+    all.position.set(0, tall / 2 - top - box.front, 0).sub(point.set(0, 0, STONE.lip).applyEuler(all.rotation).multiplyScalar(scale));
     const WITH = new Map([[crate.slides, records], [crate.flies, gramophone]]);
     const show = (one) => { for (const o of all.children) o.visible = (WITH.get(o) || o) === one; };
     [coffee, gramophone, records, writing].forEach((one, i) => { one.position.x = axes[i] / scale; });
@@ -408,8 +442,8 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     send("hint", event.type === "pointerenter" && ["idle", "paused", "error"].includes(state) ? -14 : 0, 0, 260);
     wake();
   };
-  button.addEventListener("pointerenter", hint);
-  button.addEventListener("pointerleave", hint);
+  button.addEventListener("pointerenter", hint, { signal });
+  button.addEventListener("pointerleave", hint, { signal });
 
   // ── When it draws ── only while it can be seen and something has changed
   let shown = false, seen = false, frame = 0, last = 0, was = NaN;
@@ -444,9 +478,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     last = performance.now();
     frame = requestAnimationFrame(tick);
   }
-  addEventListener("scroll", wake, { passive: true });
-  calm.addEventListener("change", () => { opening = 1; dirty = true; wake(); });
-  new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; if (!seen) crate.close(); wake(); }, { rootMargin: "80px" }).observe(place);
+  addEventListener("scroll", wake, { passive: true, signal });
+  calm.addEventListener("change", () => { opening = 1; dirty = true; wake(); }, { signal });
+  const view = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; if (!seen) crate.close(); wake(); }, { rootMargin: "80px" });
+  view.observe(place);
   // The bars of a phone come and go while it scrolls. Only a new width is a new layout there.
   let wide = 0;
   const measure = () => {
@@ -454,9 +489,13 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     wide = innerWidth;
     if (layout()) wake();
   };
-  addEventListener("resize", measure);
+  addEventListener("resize", measure, { signal });
 
   drop = () => {
+    watch.disconnect();
+    view.disconnect();
+    clearTimeout(landing);
+    clearTimeout(leaving);
     crate.close();
     crate.settle();
     shown = false;
@@ -558,7 +597,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     await ready(); // Or the first drawing would wait for it.
   }
   carve(STONE.long); // The shaders depend on what the stone is made of.
-  await rest();
+  await pause();
   if (!lost) {
     const sheets = Array.from(finer.values(), (one) => one.sheet);
     const compiled = Promise.all([renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
@@ -566,8 +605,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     if (!lost) await Promise.all([load(got.labels), compiled.then(() => !lost && rehearse())]);
     if (!lost) await dip();
   }
-  await rest();
-  if (lost) throw new Error("the graphics card dropped it");
+  await pause();
 
   return {
     // The manuscript lies open.

@@ -1,7 +1,8 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { coffee } from "./coffee.js?v=101";
+import { coffee } from "./coffee.js?v=102";
+import { bring, still as pictured } from "../ledge/files.js?v=102";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -35,7 +36,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=101"><img src="assets/bookshelf/shelf.webp?v=101" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=102"><img src="assets/bookshelf/shelf.webp?v=102" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -69,9 +70,9 @@ function write(home) {
       </section>
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
-        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=101" draggable="false" alt="">
-        <img class="ms-ledge__pen" src="assets/ledge/still-pen.webp?v=101" draggable="false" alt="">
-        <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=101" draggable="false" alt="">
+        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=102" draggable="false" alt="">
+        <img class="ms-ledge__pen" src="${pictured("pen")}" draggable="false" alt="">
+        <img class="ms-ledge__gramophone" src="${pictured("gramophone")}" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
       </div>
       <section id="ms-publications">
@@ -322,8 +323,8 @@ export function createManuscript(rollUpAsked) {
   let renewed = null; // When new ones were begun after the first.
   function loadShelf() {
     if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
-    shelf ||= rest()
-      .then(() => import("../bookshelf/bookshelf.js?v=101"))
+    shelf ||= (TOUCH ? ledgeFirst() : rest())
+      .then(() => import("../bookshelf/bookshelf.js?v=102"))
       .then(async (module) => {
         await rest(); // It may have been clicked open by now. A new canvas waits for all that the graphics card still has to do.
         return module.createBookshelf(place, { rest, faded: () => faded, asked: () => !!asked, again: renew });
@@ -399,20 +400,43 @@ export function createManuscript(rollUpAsked) {
 
   // The ledge with the cup and the gramophone is 3D too (assets/ledge/), and is made the same way, but only while the
   // reader leaves the page alone and is not waiting for the book. Until then the shelf has the time to itself.
-  let ledge = null, stirred = 0;
-  for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  // A finger moves the page whatever goes on here, and is at the ledge in two flicks: there it is made on the way.
+  // Some have a pointer as well as a finger: the last one counts.
+  let ledge = null, stirred = 0, finger = TOUCH;
+  for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, (event) => {
+    stirred = performance.now();
+    if (type !== "scroll") finger = type === "touchmove" || event.pointerType === "touch";
+  }, { passive: true, capture: true });
   const lull = async () => {
-    do await rest(); while (asked || performance.now() - stirred < 500);
+    do await rest(); while (asked || (!finger && performance.now() - stirred < 500));
+  };
+  // On the way down the ledge comes first. Someone who asks for the book does not wait for it, and nobody does for long:
+  // its files may hang.
+  const ledgeFirst = async () => {
+    const since = performance.now();
+    let done = false;
+    loadLedge().then(() => { done = true; });
+    do await rest(); while (!done && !asked && performance.now() - since < 6000);
   };
   function loadLedge() {
+    if (TOUCH && !ledge) bring(); // The roll takes three seconds to come down.
     ledge ||= lull()
-      .then(() => import("../ledge/ledge.js?v=101"))
-      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading }))
+      .then(() => import("../ledge/ledge.js?v=102"))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: relay }))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
         return null;
       });
     return ledge;
+  }
+  // The graphics card dropped it and has room again. Three times in a minute is enough: then the pictures stay until the
+  // manuscript is opened another time.
+  let relaid = [];
+  function relay() {
+    const now = performance.now();
+    relaid = relaid.filter((time) => now - time < 60000);
+    ledge = null;
+    if (relaid.push(now) <= 3 && isOpen) loadLedge().then((made) => isOpen && made?.show());
   }
 
   // There is one gramophone to press. It moves with the reader, so the music never breaks. Its line drawing is seen on
@@ -450,7 +474,7 @@ export function createManuscript(rollUpAsked) {
       return [...lines.getClientRects()];
     });
     const attend = () => {
-      const src = `assets/ledge/still-gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}.webp?v=101`;
+      const src = pictured(`gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}`);
       if (still.getAttribute("src") !== src) still.src = src;
     };
     new MutationObserver(attend).observe(gramophone, { attributes: true, attributeFilter: ["data-state"] });
@@ -638,7 +662,7 @@ export function createManuscript(rollUpAsked) {
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=101", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=102", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {

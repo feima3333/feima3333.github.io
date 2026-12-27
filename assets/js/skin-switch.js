@@ -21,11 +21,15 @@
   let previous = null;
   let stepping = false;
   let failTimer = 0;
+  let missed = 0; // How often the file did not come. Some browsers never ask again for an address that failed.
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=101").then(function (module) {
+      loading = import("./manuscript.js?v=102" + (missed ? "&again=" + missed : "")).then(function (module) {
         return module.createManuscript(leave);
+      }, function (error) {
+        ++missed;
+        throw error;
       });
       loading.catch(function () {
         loading = null;
@@ -35,6 +39,25 @@
   }
   function warm() {
     load().catch(function () {});
+  }
+
+  // A browser can bring back a page it has kept for days, whose files have gone since. So when the manuscript cannot be
+  // had, and the site has a newer page than this one, that takes its place and opens it by itself. Once only: if that is
+  // not it, the seal says so. archive-3d.js does the same for the first pages.
+  async function renew(id) {
+    const mine = document.querySelector('script[src*="skin-switch.js"]');
+    try {
+      if (!mine || Date.now() - Number(window.sessionStorage.getItem("archive-renewed")) < 600000) return false;
+      const answer = await fetch(window.location.href, { cache: "reload", signal: AbortSignal.timeout(5000) });
+      const text = answer.ok ? await answer.text() : "";
+      if (id !== request || !text.includes("skin-switch.js") || text.includes(mine.getAttribute("src"))) return false;
+      window.sessionStorage.setItem("archive-renewed", String(Date.now()));
+      if (!urlIsOpen()) window.sessionStorage.setItem("archive-open", "1"); // The address waits until it opens, for Back.
+      window.location.reload();
+      return true;
+    } catch (_) {
+      return false; // No connection, or nowhere to note that it was tried.
+    }
   }
 
   function announce(message) {
@@ -103,6 +126,16 @@
     away();
   }
 
+  async function got(id) {
+    const before = missed;
+    const ready = await load().catch(function (error) {
+      if (missed === before || id !== request) throw error;
+      return load(); // The file was lost on the way.
+    });
+    await ready.ready();
+    return ready;
+  }
+
   async function enter(instant) {
     if (state !== "standard") return;
     state = "loading";
@@ -114,15 +147,24 @@
     if (label) label.textContent = "Opening…";
     announce("Opening the manuscript.");
     window.clearTimeout(leftTimer);
+    let patience = 0;
+    const before = missed;
     try {
       if (!instant) await painted(); // The seal answers before the work begins.
-      const ready = await load();
-      await ready.ready();
+      const ready = await Promise.race([
+        got(id),
+        new Promise(function (_, stop) {
+          patience = window.setTimeout(stop, 10000, new Error("It takes too long."));
+        }),
+      ]);
       if (id !== request) return;
       manuscript = ready;
     } catch (error) {
-      if (id === request) fail(error);
+      const gone = missed > before + 1; // Asked for twice, and not there.
+      if (id === request && !(gone && (await renew(id))) && id === request) fail(error);
       return;
+    } finally {
+      window.clearTimeout(patience);
     }
     const entry = window.history.state;
     const y = (instant && entry && entry.sheetY) || 0; // Back from a link: the same place.
@@ -339,5 +381,13 @@
     // Coming back from another page returns to the text without a second opening.
     const visit = performance.getEntriesByType("navigation")[0];
     enter(Boolean(visit && visit.type === "back_forward"));
+  } else {
+    try {
+      // It was asked for on an old page, and this is the new one.
+      if (window.sessionStorage.getItem("archive-open")) enter(false);
+    } catch (_) {}
   }
+  try {
+    window.sessionStorage.removeItem("archive-open");
+  } catch (_) {}
 })();

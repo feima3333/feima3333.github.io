@@ -1,7 +1,7 @@
 // The box of records beside the gramophone. A click lifts one out in its sleeve; the arrows, a swipe or the wheel leaf
 // through them; a click on the one that is out puts it on the gramophone. ledge.js draws it and says when.
 import { DoubleSide, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../bookshelf/three.js?v=2";
-import { outline, shape } from "./glb.js?v=101";
+import { outline, shape } from "./glb.js?v=102";
 
 const RAD = Math.PI / 180;
 // Centimetres: the box, a sleeve, the disc and its label, and the first and the last place in the box.
@@ -36,7 +36,7 @@ function board([x0, x1], [y0, y1], [z0, z1], looks, wide, high) {
 }
 
 // music: what the gramophone lets others do with its records (gramophone.js). record: the one on the turntable.
-export function createCrate(place, { got, drawn, over, ink, unit, music, record, calm, wake }) {
+export function createCrate(place, { got, drawn, over, ink, unit, music, record, calm, signal, wake }) {
   const { list, current } = music, last = list.length - 1;
   const group = new Group(), box = new Group(), slides = new Group(), flies = new Group();
   group.add(box);
@@ -164,7 +164,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
   after.addEventListener("click", () => leaf(1));
   lid.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") { near = true; wake(); } });
   lid.addEventListener("pointerleave", () => { near = false; wake(); });
-  document.addEventListener("keydown", (event) => { if (event.key === "Tab") root.classList.add("is-keyed"); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Tab") root.classList.add("is-keyed"); }, { signal });
   root.addEventListener("pointerdown", () => root.classList.remove("is-keyed"));
   // Before the page, which rolls the manuscript up at Escape.
   document.addEventListener("keydown", (event) => {
@@ -177,8 +177,8 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();
-  }, true);
-  document.addEventListener("pointerdown", (event) => { if (open && !root.contains(event.target)) turn(false); }, true);
+  }, { capture: true, signal });
+  document.addEventListener("pointerdown", (event) => { if (open && !root.contains(event.target)) turn(false); }, { capture: true, signal });
   // A swipe or a drag: a sleeve for every 44 pixels.
   let hand = null;
   root.addEventListener("pointerdown", (event) => {
@@ -192,8 +192,8 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     swiped = true;
     hand.x -= by * 44;
     leaf(by);
-  });
-  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => (hand = null));
+  }, { signal });
+  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => (hand = null), { signal });
   // The wheel, and two fingers on a trackpad: one sleeve at a time, however hard it is thrown.
   let rolled = 0, rolledAt = 0, held = 0;
   root.addEventListener("wheel", (event) => {

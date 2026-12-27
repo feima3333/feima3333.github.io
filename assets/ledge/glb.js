@@ -1,6 +1,7 @@
 // Reads a .glb file: the shapes, their colours and the pictures on them, and nothing else (no animation, no compression).
 // It stands in for GLTFLoader, which is larger than the models are.
 import { BackSide, CanvasTexture, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderTarget } from "../bookshelf/three.js?v=2";
+import { file as fetched } from "./files.js?v=102";
 
 const KINDS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const WIDTHS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -59,27 +60,23 @@ export async function hand(renderer, map, wanted, rest) {
   }
 }
 
-// source: a file, or where it is. Handed over as a file, a picture is taken apart aside; an <img> would be done on the spot.
+// Handed over as a file, a picture is taken apart aside; an <img> would be done on the spot.
 async function unpack(source) {
-  const image = new Image(), url = source instanceof Blob ? URL.createObjectURL(source) : source;
+  const image = new Image(), url = URL.createObjectURL(source);
   image.src = url;
   await image.decode();
-  if (url !== source) URL.revokeObjectURL(url);
+  URL.revokeObjectURL(url);
   return image;
 }
 async function fill(map, source) {
-  if (!ASIDE) map.image = await unpack(source);
+  if (!ASIDE) map.image = await unpack(source instanceof Blob ? source : await fetched(source));
   else if (source instanceof Blob) map.file = source;
-  else {
-    const response = await fetch(source);
-    if (!response.ok) throw new Error(`${source}: ${response.status}`);
-    map.file = await response.blob();
-  }
+  else map.file = await fetched(source);
   map.needsUpdate = true;
   return map;
 }
 
-// A picture as a texture. Its first row is at v = 0, as in a .glb, unless it is turned over.
+// source: a file, or the name of one. A picture as a texture. Its first row is at v = 0, as in a .glb, unless it is turned over.
 export const paint = (source, turned) => fill(cover(turned), source);
 // One that is only fetched when map.fetch() is called.
 export function later(source, turned) {
@@ -96,10 +93,8 @@ function cover(turned = false) {
   return map;
 }
 
-export async function read(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  const file = await response.arrayBuffer(), size = new DataView(file).getUint32(12, true);
+export async function read(name) {
+  const file = await (await fetched(name)).arrayBuffer(), size = new DataView(file).getUint32(12, true);
   const { nodes, meshes, accessors, bufferViews, scenes, materials = [], textures = [], images = [] } = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, size)));
   const start = 28 + size;
 
