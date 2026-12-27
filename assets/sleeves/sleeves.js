@@ -317,10 +317,10 @@ function make(records) {
     since = performance.now();
   };
   let making = null, hush = () => {};
-  function ready(now, unseen) {
+  function ready(now, card) {
     soon ||= now;
     if (calm.matches) return Promise.resolve();
-    if (unseen) return ready().then(() => rehearse(unseen));
+    if (card) return ready().then(() => rehearse(card));
     return (making ||= (async () => {
       try {
         since = performance.now();
@@ -338,8 +338,7 @@ function make(records) {
   }
   // The card, the plain sleeves and a canvas of that size are new to the browser as well, and the first opening would wait
   // for them. So once the drawing is made they are drawn too, all but clear, one after another while the page is left
-  // alone. When the reader stirs they are put away, to go on later. card() puts the card in its place, more() is what the
-  // gramophone itself still has to do.
+  // alone. When the reader stirs they are put away, to go on later. card() puts the card in its place.
   const smooth = () => new Promise((go) => { // The screen keeps up again.
     let last = performance.now(), good = 0, frames = 0;
     requestAnimationFrame(function look(now) {
@@ -348,22 +347,24 @@ function make(records) {
       if (good > 2 || ++frames > 60) go(); else requestAnimationFrame(look);
     });
   });
-  async function rehearse({ card, more }) {
+  async function rehearse(card) {
     if (!scene) return;
     let shelf = null;
-    const steps = !card ? [] : [
+    // The plain sleeves one at a time, and the first in its parts: all at once they keep a graphics card busy for half a second.
+    const pieces = [...stands[0].children, ...stands.slice(1)];
+    const steps = [
       ["card", () => {
         const { box, disc } = card();
         shelf = box;
         shelf.inert = true;
         Object.assign(shelf.style, { opacity: 0.01, pointerEvents: "none" });
         target = () => disc.getBoundingClientRect();
-        root.style.visibility = "hidden";
+        for (const one of [root, ...pieces]) one.style.visibility = "hidden";
         root.classList.remove("is-drawn");
         shelf.querySelector(".records__sleeves").append(root);
         show();
       }],
-      ["plain sleeves", () => { root.style.visibility = ""; }],
+      ...[root, ...pieces].map((one) => ["plain sleeves", () => { one.style.visibility = ""; }]),
       ["sleeves", () => scene.open(true, 0.01)],
       // What is drawn straight on the screen is new again to some browsers. One pixel in the corner is enough.
       ["card, straight", () => {
@@ -375,7 +376,7 @@ function make(records) {
     hush = () => {
       if (!shelf) return;
       scene?.shut(true);
-      root.style.visibility = "";
+      for (const one of [root, ...pieces]) one.style.visibility = "";
       root.remove();
       shelf.remove();
       shelf = null;
@@ -389,7 +390,6 @@ function make(records) {
     }
     hush();
     hush = () => {};
-    for (const [name, act] of more) { await rest(); await measured(name, act); }
   }
   function dress(settled) {
     const deep = !!scene && !calm.matches;

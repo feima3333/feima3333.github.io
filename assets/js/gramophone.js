@@ -251,12 +251,8 @@
   if (!saver && !small)
     window.addEventListener("load", function () {
       if (window.matchMedia("(any-pointer: coarse)").matches) return prepare(false);
-      // Then the card is drawn once too, all but clear, and the computer's sound is woken: that can take a fifth of a
-      // second at the first record. A touch screen is left out, where a player must be started by a tap (see spare).
-      const unseen = {
-        card: phone.matches ? null : () => ({ box: card(), disc: turntable() }),
-        more: [["sound", () => { if (window.AudioContext) new AudioContext().close(); }]],
-      };
+      // Then the card is drawn once too, all but clear.
+      const unseen = phone.matches ? null : () => ({ box: card(), disc: turntable() });
       if (!document.querySelector("[data-skin-toggle]")) return prepare(false, unseen);
       new PerformanceObserver((list) => list.getEntriesByName("rehearsal over").length && prepare(false, unseen)).observe({ type: "mark", buffered: true });
     });
