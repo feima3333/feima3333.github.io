@@ -311,9 +311,10 @@
     window.setTimeout(function () {
       load().then(function (manuscript) {
         if (state === "standard") manuscript.rehearse();
+        else performance.mark("rehearsal over");
       });
     }, 1500);
-  }
+  } else performance.mark("rehearsal over"); // There is none. The records wait for this (gramophone.js).
 
   if (urlIsOpen()) {
     // Coming back from another page returns to the text without a second opening.

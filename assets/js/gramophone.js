@@ -251,7 +251,6 @@
   if (!saver && !small)
     window.addEventListener("load", function () {
       if (window.matchMedia("(any-pointer: coarse)").matches || !document.querySelector("[data-skin-toggle]")) return prepare(false);
-      window.setTimeout(() => prepare(false), 12000);
       new PerformanceObserver((list) => list.getEntriesByName("rehearsal over").length && prepare(false)).observe({ type: "mark", buffered: true });
     });
   function seat(box, disc) {
