@@ -118,13 +118,16 @@ export function mount(root) {
     out += text(0, LOW.y - 20, "fine-tuning epochs", "axis");
     const hx = kx(now.k), hy = ty(now[lead()]);
     out += `<path class="pencil" d="M${hx} ${hy + 9}V${LOW.y + LOW.h}"/>`;
+    // Some labels have two places. Halfway between two runs one fades out here and in there, instead of jumping.
+    const spacing = list[1].k - list[0].k, fade = (k) => Math.min(1, Math.abs(now.k - k) / (spacing / 2));
+    const dim = task === "pixels" ? { t0: fade(8.5), t0Band: fade(12.5) } : { t0: fade(17.5), t0Band: 1 };
     const places = task === "pixels"
-      ? { stop: [9.2, 63], t0: now.k < 9 ? [9.4, 11] : [2, 11], stopBand: [3, 54.5], t0Band: now.k > 12 ? [7.4, 34] : [18, 34.5, "end"] }
-      : { stop: [1, 60], t0: now.k < 18 ? [21, 13] : [3, 32], stopBand: [40, 54.5, "end"], t0Band: [40, 45, "end"] };
-    const put = ([k, t, anchor], body, kind) => text(kx(k), ty(t) + 5, body, "name hot " + kind, anchor);
+      ? { stop: [9.2, 63], t0: now.k < 8.5 ? [9.4, 11] : [2, 11], stopBand: [3, 54.5], t0Band: now.k > 12.5 ? [7.4, 34] : [18, 34.5, "end"] }
+      : { stop: [1, 60], t0: now.k < 17.5 ? [21, 13] : [3, 32], stopBand: [40, 54.5, "end"], t0Band: [40, 45, "end"] };
+    const put = ([k, t, anchor], body, kind, alpha = 1) => `<g opacity="${alpha}">${text(kx(k), ty(t) + 5, body, "name hot " + kind, anchor)}</g>`;
     const zero = 't<tspan dy="4" style="font-size:12px">0</tspan>';
     if (seen("stop")) out += put(places.stop, "early stopping", "") + put(places.stopBand, "from scratch", "");
-    if (seen("t0")) out += put(places.t0, "halfway, " + zero, "is-half") + put(places.t0Band, "from scratch", "is-half");
+    if (seen("t0")) out += put(places.t0, "halfway, " + zero, "is-half", dim.t0) + put(places.t0Band, "from scratch", "is-half", dim.t0Band);
     for (const [key, kind] of [["t0", "is-half"], ["stop", ""]]) {
       if (!seen(key)) continue;
       out += `<path class="tuned ${kind}" d="${line(list.map((r) => [kx(r.k), ty(r[key])]))}"/>`;
