@@ -310,7 +310,9 @@ function make(records) {
       await new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: shown ? 60 : 300 }); else setTimeout(go); });
     } while (!still());
   };
+  let lost = () => false; // Whether the graphics card has dropped the drawing.
   const breath = async () => {
+    if (lost()) throw new Error("The graphics card has dropped them.");
     worked += performance.now() - since;
     if (worked > PATIENCE) throw new Error("This machine would be slow with them.");
     await rest();
@@ -322,6 +324,8 @@ function make(records) {
     if (calm.matches) return Promise.resolve();
     if (card) return ready().then(() => rehearse(card));
     return (making ||= (async () => {
+      worked = 0;
+      lost = () => false;
       try {
         since = performance.now();
         if (!shown) await breath();
@@ -329,9 +333,12 @@ function make(records) {
         await Promise.all(['600 40px "EB Garamond"', 'italic 40px "EB Garamond"'].map((f) => document.fonts.load(f)));
         since = performance.now();
         await breath();
-        scene = await build(THREE);
+        const built = await build(THREE);
+        await breath();
+        scene = built;
       } catch (error) {
         console.info("The sleeves are drawn flat.", error);
+        if (lost()) making = null; // The next opening makes them again.
       }
       soon = false;
     })());
@@ -496,10 +503,25 @@ function make(records) {
     const PI = Math.PI, mix = (a, b, k) => a + (b - a) * k, clamp = (x) => Math.max(0, Math.min(1, x));
     const smooth = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
     const turn = (x, y, z) => new Quaternion().setFromEuler(new Euler(x, y, z));
+    let drawing;
     const canvas = document.createElement("canvas");
     canvas.className = "sleeves__canvas";
     canvas.setAttribute("aria-hidden", "true");
+    // The card can drop it at any time, also while it is being made. Then the plain sleeves are there, and the next
+    // opening makes it again.
+    const kept = new AbortController();
+    canvas.addEventListener("webglcontextlost", () => {
+      kept.abort();
+      if (scene === drawing) {
+        scene = making = null;
+        shut(true);
+        root.classList.remove("is-drawn");
+        if (shown) dress();
+      }
+      renderer.dispose();
+    }, { signal: kept.signal });
     const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+    lost = () => renderer.getContext().isContextLost();
     renderer.toneMapping = NeutralToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
@@ -836,15 +858,8 @@ function make(records) {
       wake();
       return down;
     }
-    listen(window, "resize", wake);
-    listen(window, "scroll", wake, { passive: true, capture: true });
-    // The next opening makes it again.
-    canvas.addEventListener("webglcontextlost", () => {
-      scene = making = null;
-      shut();
-      root.classList.remove("is-drawn");
-      if (shown) dress();
-    });
+    listen(window, "resize", wake, { signal: kept.signal });
+    listen(window, "scroll", wake, { passive: true, capture: true, signal: kept.signal });
     let leaving = 0, light = 1;
     // settled: in the places of the plain sleeves, without coming in. clear: how much is seen of it, for the rehearsal.
     function open(settled, clear = 1) {
@@ -872,7 +887,7 @@ function make(records) {
       canvas.style.opacity = 1;
       canvas.style.transform = `translate(${1 - width}px, ${1 - height}px)`;
     }
-    return { wake, fly, open, shut, peep };
+    return (drawing = { wake, fly, open, shut, peep });
   }
 }
 

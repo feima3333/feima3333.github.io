@@ -284,7 +284,7 @@ export async function engrave(canvas, numbers, picture, pause = async () => {}) 
     do await new Promise((go) => setTimeout(go, 16)); while (sign && gl.clientWaitSync(sign, 0, 0) === gl.TIMEOUT_EXPIRED);
     gl.deleteSync(sign);
   }
-  return { draw, done };
+  return { draw, done, lost: () => gl.isContextLost() };
 }
 
 // A colour of the page as three numbers from 0 to 1.
@@ -436,22 +436,34 @@ function stand(button) {
   });
   calm.addEventListener("change", () => { button.classList.toggle("is-modelled", here()); dirty = true; wake(); });
 
+  // The still picture is in the style sheet, which cannot say that it did not come.
+  const picture = new Image();
+  picture.onerror = () => button.classList.add("is-pictureless");
+  picture.src = new URL(`../gramophone/still${root.dataset.theme === "dark" ? "-dark" : ""}.webp`, import.meta.url);
+
   // ── When it starts ── after the page, while nothing on it moves, a piece at a time, and not before the homepage shows
   let stirred = performance.now();
   for (const type of ["pointerdown", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
   const pause = async () => {
-    do await new Promise((go) => setTimeout(go, 40)); while (performance.now() - stirred < 400 || document.hidden || document.body.className || calm.matches || button.hidden || button.closest("#manuscript"));
+    do {
+      if (calm.matches) await new Promise((go) => calm.addEventListener("change", go, { once: true }));
+      await new Promise((go) => setTimeout(go, document.hidden || button.closest("#manuscript") ? 400 : 40));
+    } while (performance.now() - stirred < 400 || document.hidden || document.body.className || calm.matches || button.hidden || button.closest("#manuscript"));
     await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else go(); });
   };
   const near = (name) => fetch(new URL(`../gramophone/${name}${new URL(import.meta.url).search}`, import.meta.url)).then((answer) => { if (!answer.ok) throw new Error(name); return answer; });
-  let made = null;
+  let made = null, dropped = 0; // How often the card has dropped it.
   async function start() {
+    const before = dropped;
+    let engraved = null;
+    const hold = () => { if (before !== dropped || engraved.lost()) throw new Error("The graphics card has dropped it."); };
     try {
       await pause();
       made ||= await Promise.all([near("model.bin").then((file) => file.arrayBuffer()), near("burin.webp").then((file) => file.blob()).then((file) => createImageBitmap(file, { colorSpaceConversion: "none" }))]);
       await pause();
-      const engraved = await engrave(canvas, ...made, pause);
+      engraved = await engrave(canvas, ...made, pause);
       await pause();
+      hold();
       drawing = engraved;
       button.prepend(canvas);
       look();
@@ -459,10 +471,12 @@ function stand(button) {
       heed();
       show();
       await engraved.done();
+      hold();
       button.classList.add("is-modelled");
       moved = true;
       wake();
     } catch (error) {
+      if (before !== dropped) return; // It begins again when the card is back.
       drawing = null;
       canvas.remove();
       console.info("The gramophone stays a picture.", error);
@@ -470,6 +484,7 @@ function stand(button) {
   }
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
+    dropped++;
     drawing = null;
     button.classList.remove("is-modelled");
   });
