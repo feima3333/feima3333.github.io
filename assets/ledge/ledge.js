@@ -5,7 +5,7 @@
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
 import { createCrate } from "./crate.js?v=84";
-import { outline, paint, read, shape } from "./glb.js?v=84";
+import { burin, outline, paint, read, shape } from "./glb.js?v=84";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
@@ -13,6 +13,7 @@ const REST = 20, LINE = 0.78; // One looks down on it by 20 degrees where it sta
 const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: pixels, and --u above and below its front edge.
 const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
 const ASIDE = { music: 138, half: 42, dish: 60, room: 120 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
+const SMALL = matchMedia("(max-width: 640px)").matches; // A phone gets the gramophone with its drawings at half the size.
 const at = (name) => new URL(`${name}?v=84`, import.meta.url).href;
 
 // Lengths from here on are in units, of which --u has 100. A gramophone 40 cm wide is 114.5 of them.
@@ -58,7 +59,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     stone: paint(at("stone.webp"), true), wall: paint(at("wall.webp"), true), ends: paint(at("ends.webp"), true),
     in: paint(at("cup-in.webp")), out: paint(at("cup-out.webp")), dish: paint(at("cup-dish.webp")), spoon: paint(at("cup-spoon.webp")),
     shade: paint(at("gramophone-shadow.webp"), true),
-    wood: paint(at("crate-wood.webp"), true), sleeves: paint(at("crate-sleeves.webp"), true), crateShade: paint(at("crate-shadow.webp"), true), cup: read(at("cup.glb")), gramophone: read(at("gramophone.glb")),
+    wood: paint(at("crate-wood.webp"), true), sleeves: paint(at("crate-sleeves.webp"), true), crateShade: paint(at("crate-shadow.webp"), true), cup: read(at("cup.glb")), gramophone: read(at(SMALL ? "gramophone-small.glb" : "gramophone.glb")),
   };
   const got = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])));
 
@@ -109,13 +110,14 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
 
   // The gramophone, in centimetres. Its shadow was drawn for this turn of it.
   await rest();
-  const { record, platter, sheen, arm, armShade, lift, crank } = got.gramophone.parts;
+  const { record, platter, sheen, arm, armShade, lift, crank } = got.gramophone.parts, nib = burin();
   for (const part of Object.values(got.gramophone.parts)) {
     const mesh = part.children.find((o) => o.isMesh);
     if (!mesh) continue;
     const { map, transparent } = mesh.material; // Glints and shadows are clear, and have no outline.
     mesh.material = drawn(map, { vertexColors: true, ...(transparent && over) });
-    if (!transparent) outline(mesh, part === record ? 0.14 : 0.32, ink);
+    if (transparent) mesh.renderOrder = part === armShade ? 3 : 2;
+    else nib.line(mesh);
     await rest();
   }
   got.gramophone.whole.rotation.y = 26 * RAD;
@@ -157,6 +159,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     camera.far = far * 3;
     const scale = u / 100;
     all.scale.setScalar(scale);
+    nib.width.value = scale;
     carve(wide / scale);
     axes = [[cup, MIDDLE.cup], [music, MIDDLE.music]].map(([box, x]) => box.offsetLeft + box.offsetWidth * x - wide / 2);
     axes.push(axes[1] - ASIDE.music * scale);
@@ -269,14 +272,12 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       moving = true;
     }
     record.rotation.y = turned * RAD;
-    if (platter) platter.rotation.y = record.rotation.y; // It stays when the record is taken off.
-    record.visible = !bare || !platter;
-    crate.bare(bare && !platter);
-    if (sheen) sheen.visible = !bare; // The light on the grooves stays where it is.
+    platter.rotation.y = record.rotation.y;
+    record.visible = sheen.visible = !bare; // The light on the grooves does not turn with them.
     arm.rotation.y = moves.swing.at * RAD;
     lift.rotation.set(0, -45.62 * RAD, moves.lift.at * RAD, "YXZ");
     // The arm's shadow gathers on the record as the needle comes down.
-    if (armShade) armShade.scale.x = armShade.scale.z = Math.max(0.0001, (moves.swing.at / OVER) * Math.min(1, (UP - moves.lift.at) / (UP - DOWN)));
+    armShade.scale.x = armShade.scale.z = Math.max(0.0001, (moves.swing.at / OVER) * Math.min(1, (UP - moves.lift.at) / (UP - DOWN)));
     crank.rotation.x = (moves.wind.at + moves.hint.at) * RAD;
     return crate.step(now, passed) || moving;
   }
