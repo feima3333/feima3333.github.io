@@ -37,9 +37,9 @@
 }
 /* ── Ink ── */
 @media (min-width: 641px) {
-  /* The narrowest margin beside the text is 48px. */
+  /* The narrowest margin beside the text is 48px. The sound needs some of it too, at the right (gramophone-sound.js). */
   .gramophone {
-    right: 5px;
+    right: 8px;
     bottom: 14px;
     opacity: 0.85;
     transition: opacity 0.3s ease;
@@ -47,18 +47,18 @@
   .gramophone:is(:hover, :focus-visible, [data-state="playing"], [data-state="loading"]) {
     opacity: 1;
   }
-  .gramophone__art { width: 44px; height: 64px; }
+  .gramophone__art { width: 42px; height: 61px; }
 }
 @media (min-width: 1340px) {
-  .gramophone { right: 4px; }
-  .gramophone__art { width: 68px; height: 99px; }
+  .gramophone { right: 13px; }
+  .gramophone__art { width: 64px; height: 93px; }
 }
 @media (min-width: 1400px) {
-  .gramophone { right: 10px; }
+  .gramophone { right: 16px; }
   .gramophone__art { width: 84px; height: 122px; }
 }
 @media (min-width: 1460px) {
-  .gramophone { right: 18px; bottom: 26px; }
+  .gramophone { right: 26px; bottom: 26px; }
   .gramophone__art { width: 104px; height: 151px; }
 }
 
@@ -120,16 +120,8 @@
 .g-crank {
   transition: transform 260ms ease-in-out;
 }
-.g-w {
-  opacity: 0;
-}
 @keyframes gramophone-turn {
   to { transform: rotate(360deg); }
-}
-@keyframes gramophone-wave {
-  0%, 100% { opacity: 0; }
-  35% { opacity: 0.6; }
-  70% { opacity: 0; }
 }
 @keyframes gramophone-breathe {
   50% { transform: scale(1.012); }
@@ -159,11 +151,6 @@
 [data-state="playing"] .g-horn {
   animation: gramophone-breathe 1.5s ease-in-out 600ms infinite;
 }
-[data-state="playing"] .g-w {
-  animation: gramophone-wave 3s ease-in-out 700ms infinite;
-}
-[data-state="playing"] .g-w:nth-child(2) { animation-delay: 1000ms; }
-[data-state="playing"] .g-w:nth-child(3) { animation-delay: 1300ms; }
 
 @media (hover: hover) {
   .gramophone:is([data-state="idle"], [data-state="paused"], [data-state="error"]):hover .g-crank {
@@ -198,7 +185,7 @@
 }
 @media (max-width: 640px) {
   .gramophone {
-    right: 8px;
+    right: 16px;
     bottom: calc(14px + env(safe-area-inset-bottom));
   }
   .gramophone__art { width: 54px; height: 79px; }

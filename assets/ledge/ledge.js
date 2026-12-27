@@ -169,7 +169,15 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     return (dirty = true);
   }
 
-  const point = new Vector3();
+  const point = new Vector3(), lens = camera.projectionMatrix.clone(), plain = button.sight;
+  // Where the points of the gramophone are seen, from the corner of its button: its sound leaves the horn (gramophone-sound.js).
+  function sight() {
+    const left = ROOM.side + music.offsetLeft, top = box.top - music.offsetTop;
+    return busy() ? null : (at) => {
+      point.set(...at).applyMatrix4(lens);
+      return [((point.x + 1) / 2) * box.w - left, ((1 - point.y) / 2) * box.h + top];
+    };
+  }
   function draw() {
     const scale = u / 100;
     const top = calm.matches ? tall * LINE - ROOM.above * u : place.getBoundingClientRect().top + box.top;
@@ -208,7 +216,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       else if (one === coffee) {
         const [x, y] = spot(0, 6.3, 0);
         steam.style.translate = `${x - (cup.offsetLeft + cup.offsetWidth * MIDDLE.cup)}px ${y - (cup.offsetTop + cup.offsetHeight * RIM)}px`;
-      } else if (disc.isConnected) {
+      } else {
+        lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(got.gramophone.whole.matrixWorld);
+      }
+      if (one === gramophone && disc.isConnected) {
         const { x: a, y: b, z: c } = record.position, [x, y] = spot(a, b, c), r = 14.7 * CM * scale;
         const [, back] = spot(a, b, c - 14.7), [, near] = spot(a, b, c + 14.7), h = Math.max(2, Math.abs(near - back) / Math.cos(26 * RAD));
         disc.style.cssText = `left: ${x - r - disc.offsetParent.offsetLeft}px; top: ${y - h / 2 - disc.offsetParent.offsetTop}px; width: ${2 * r}px; height: ${h}px`;
@@ -332,6 +343,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   canvas.addEventListener("webglcontextlost", () => {
     lost = true;
     shown = false;
+    button.sight = plain;
     canvas.remove();
     crate.root.remove();
     place.classList.remove("is-live");
@@ -374,10 +386,12 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       step(performance.now(), 0);
       draw();
       place.classList.add("is-live"); // It comes up over the pictures (ledge.css).
+      button.sight = sight;
       wake();
     },
     hide() {
       shown = wanted = false;
+      button.sight = plain;
       clearTimeout(leaving);
       leaving = setTimeout(leave, 20000);
       crate.close();
