@@ -150,16 +150,21 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   // Has the shaders of something made beside the page. Without `to` they are for the screen. When someone waits for the
   // book the work goes on in the meantime, so that all of them are made at once.
   let making = [];
-  const apart = async (what, to = null, where = null) => {
+  const begin = (what, to = null, where = null) => {
     renderer.setRenderTarget(to);
     const done = renderer.compileAsync(what, camera, where);
     renderer.setRenderTarget(null);
+    renderer.getContext().flush();
+    return { what, done };
+  };
+  const end = async ({ what, done }) => {
     if (asked()) { making.push(done); return; }
     await rest.over(done);
     // Its first use asks the card about it, which waits for all that the card has been given by then. So that is asked now.
     await rest.over(finished());
     what.traverse((o) => { for (const m of [o.material].flat()) if (m) renderer.properties.get(m).currentProgram?.getUniforms(); });
   };
+  const apart = (...all) => end(begin(...all));
   // Once a frame, and not only when there is time: what the graphics card is given in one frame it does in one go.
   const nextFrame = () => new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 200); });
   {
@@ -1370,17 +1375,19 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     for (const side of [THREE.FrontSide, THREE.BackSide]) { const m = both(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paperMat(edgeLinesFlat, side)), cardPlain); m.receiveShadow = true; paper.add(m); }
     scene.add(paper);
     scene.traverse((o) => { for (const m of [o.material, o.userData.real, o.userData.pencil].flat()) for (const key of ["map", "metalnessMap", "bumpMap"]) if (m?.[key]) maps.add(m[key]); });
+    const caster = all[0].spine, early = [];
+    Object.assign(depth, { side: THREE.DoubleSide, map: caster.material.map }); // three.js gives it these of what it draws first, and the shader depends on them.
+    // Now and then the card is a second late to say that a shader is done. These two have the longest time for it.
+    for (const material of [depth, shapeMat]) { await rest(); early.push(begin(new THREE.Mesh(spineGeo, material), shape, scene)); }
     for (const map of maps) { await rest(); renderer.initTexture(map); }
     for (const [coat, to] of [["pencil", light], ["real", row]]) {
       await rest();
       dress(coat);
       await apart(scene, to);
     }
-    const caster = all[0].spine;
-    Object.assign(depth, { side: THREE.DoubleSide, map: caster.material.map }); // three.js gives it these of what it draws first, and the shader depends on them.
-    for (const material of [depth, shapeMat]) { await rest(); await apart(new THREE.Mesh(spineGeo, material), shape, scene); }
     await rest();
     await apart(paint);
+    for (const one of early) { await rest(); await end(one); }
     await rest();
     await rest.over(Promise.all(making)); making = [];
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
