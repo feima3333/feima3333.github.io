@@ -20,19 +20,38 @@ export function shape(parts, index) {
 // clear parts of one, so there it is done the plain way.
 const ASIDE = "createImageBitmap" in window && !/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 // wanted() is asked again just before, as taking it apart needs a while.
-export async function hand(renderer, map, wanted) {
+export async function hand(renderer, map, wanted, rest) {
   const { file } = map, bitmap = file && (await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => null));
   if (file && !bitmap) {
     map.image = await unpack(file);
     map.file = null;
   }
-  if (wanted()) {
+  try {
+    if (!wanted()) return;
     if (bitmap) map.image = bitmap;
+    const { width, height } = map.image, rows = Math.floor(1024 * 1024 / width);
+    if (!rest || height <= rows || Math.max(width, height) > renderer.capabilities.maxTextureSize) return renderer.initTexture(map);
+
+    // Let three.js reserve all the levels in the usual colours, but fill the first one a strip at a time.
+    map.source.dataReady = map.mipmapsAutoUpdate = false;
     renderer.initTexture(map);
+    map.source.dataReady = map.mipmapsAutoUpdate = true;
+    const gl = renderer.getContext(), { state } = renderer, { __webglTexture } = renderer.properties.get(map);
+    for (let y = 0; y < height; y += rows) {
+      if (y) await rest();
+      if (!wanted()) return;
+      state.bindTexture(gl.TEXTURE_2D, __webglTexture);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, Math.min(rows, height - y), gl.RGBA, gl.UNSIGNED_BYTE, map.image);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      if (y + rows >= height) gl.generateMipmap(gl.TEXTURE_2D);
+      state.unbindTexture();
+      gl.flush(); // Otherwise the driver can still take them all at once.
+    }
+  } finally {
+    if (bitmap && map.image === bitmap) map.image = null;
+    bitmap?.close();
   }
-  if (!bitmap) return;
-  map.image = null; // It is on the graphics card, and is taken from the file again when it has to go there again.
-  bitmap.close();
 }
 
 // source: a file, or where it is. Handed over as a file, a picture is taken apart aside; an <img> would be done on the spot.
