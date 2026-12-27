@@ -139,6 +139,8 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   let renderer = null, api = null;
   watch(canvas, () => { if (api) api.hide(); stops.abort(); if (renderer) renderer.dispose(); });
   renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, depth: false, failIfMajorPerformanceCaveat: true });
+  // three.js would ask the card these two things later, when it is busy with the shaders of the ledge, and wait. It remembers the answers.
+  renderer.capabilities.getMaxAnisotropy(); renderer.extensions.has("KHR_parallel_shader_compile");
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // The passes that need new shadows ask for them.
   renderer.shadowMap.type = THREE.PCFShadowMap;
