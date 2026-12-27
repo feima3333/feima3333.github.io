@@ -21,11 +21,15 @@
   let previous = null;
   let stepping = false;
   let failTimer = 0;
+  let missed = 0; // How often the file did not come. Some browsers never ask again for an address that failed.
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=101").then(function (module) {
+      loading = import("./manuscript.js?v=101" + (missed ? "&again=" + missed : "")).then(function (module) {
         return module.createManuscript(leave);
+      }, function (error) {
+        ++missed;
+        throw error;
       });
       loading.catch(function () {
         loading = null;
@@ -35,6 +39,24 @@
   }
   function warm() {
     load().catch(function () {});
+  }
+
+  // A browser can bring back a page it has kept for days, whose files have changed or gone since. So when the manuscript
+  // cannot be had, the page is fetched anew and opens it by itself. Once only: if that is not it, the seal says so.
+  async function renew(id) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("skin", "scroll");
+    try {
+      if (Date.now() - Number(window.sessionStorage.getItem("archive-renewed")) < 600000) return false;
+      const answer = await fetch(url.href, { cache: "reload" });
+      if (!answer.ok || id !== request) return false;
+      window.sessionStorage.setItem("archive-renewed", String(Date.now()));
+      window.history.replaceState(null, "", url.href);
+      window.location.reload();
+      return true;
+    } catch (_) {
+      return false; // No connection, or nowhere to note that it was tried.
+    }
   }
 
   function announce(message) {
@@ -116,12 +138,16 @@
     window.clearTimeout(leftTimer);
     try {
       if (!instant) await painted(); // The seal answers before the work begins.
-      const ready = await load();
+      const before = missed;
+      const ready = await load().catch(function (error) {
+        if (missed === before || id !== request) throw error;
+        return load(); // The file was lost on the way.
+      });
       await ready.ready();
       if (id !== request) return;
       manuscript = ready;
     } catch (error) {
-      if (id === request) fail(error);
+      if (id === request && !(await renew(id)) && id === request) fail(error);
       return;
     }
     const entry = window.history.state;
