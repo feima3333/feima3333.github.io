@@ -16,9 +16,9 @@ const LATE = 20000; // Milliseconds after the opening, when a drawing that had t
 export function createSleeves(div, options) {
   return (made ||= make(options.records)).open(div, options);
 }
-// Makes them ahead of time, a piece at a time.
-export function prepare(records) {
-  return (made ||= make(records)).ready();
+// Makes them ahead of time, a piece at a time. soon: even while the reader is busy with the page.
+export function prepare(records, soon) {
+  return (made ||= make(records)).ready(soon);
 }
 let made = null;
 
@@ -294,18 +294,27 @@ function make(records) {
 
   // The drawing is made in pieces, so that nothing on the page waits long for it. A machine that needs more than
   // PATIENCE for all of them keeps the plain sleeves.
-  let worked = 0, since = 0;
+  let worked = 0, since = 0, soon = false, opened = 0, stirred = performance.now();
+  for (const type of ["pointerdown", "touchmove", "wheel", "scroll", "keydown"]) addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+  // No piece is made while something moves: a record in the air, a finger on them, the card that has just opened.
+  // Ahead of time it also waits until the page is left alone (its body has a class while the manuscript unrolls).
+  const still = () => shown ? !busy && !air.size && !pressed && performance.now() - opened > 700
+    : soon || (performance.now() - stirred > 1200 && !document.body.className && !document.hidden);
   const breath = async () => {
     worked += performance.now() - since;
     if (worked > PATIENCE) throw new Error("This machine would be slow with them.");
+    while (!still()) await new Promise((go) => setTimeout(go, 80));
     await new Promise((go) => { if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: shown ? 60 : 300 }); else setTimeout(go); });
     since = performance.now();
   };
   let making = null;
-  function ready() {
+  function ready(now) {
+    soon ||= now;
     if (calm.matches) return Promise.resolve();
     return (making ||= (async () => {
       try {
+        since = performance.now();
+        if (!shown) await breath();
         const THREE = await import("../bookshelf/three.js?v=2");
         await Promise.all(['600 40px "EB Garamond"', 'italic 40px "EB Garamond"'].map((f) => document.fonts.load(f)));
         since = performance.now();
@@ -325,14 +334,14 @@ function make(records) {
   }
   // The drawing takes the place of the plain sleeves while they are still, and not long after the opening.
   async function follow(visit) {
-    const opened = performance.now();
     await ready();
-    while (shown === visit && (busy || air.size || performance.now() - turned < 400)) await new Promise((go) => setTimeout(go, 50));
+    while (shown === visit && (busy || air.size || pressed || performance.now() - turned < 400)) await new Promise((go) => setTimeout(go, 50));
     if (scene && shown === visit && performance.now() - opened < LATE) dress(true);
   }
 
   function open(div, { current = 0, ...more }) {
     const visit = (shown = ++visits);
+    opened = performance.now();
     ({ target, choose, landed } = more);
     selected = Math.max(0, current); on = current; turns++;
     touch = busy = pressed = false; swipe = null; lean = 0; near = -1;
@@ -427,6 +436,14 @@ function make(records) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     renderer.setSize(2, 2);
+    // Waits until the card has done its work, without holding up the page. So the time it takes is known, and none of
+    // it is left for the first picture that is seen: a canvas that is not on the page may put its work off until then.
+    const drawn = async () => {
+      const gl = renderer.getContext(), done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      do await new Promise((go) => setTimeout(go, 8)); while (gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED);
+      gl.deleteSync(done);
+    };
     await breath();
 
     const world = new Scene(), camera = new PerspectiveCamera(30, 1, 100, 3000);
@@ -435,7 +452,7 @@ function make(records) {
     world.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     world.environmentIntensity = 0.55;
     pmrem.dispose();
-    renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // Waits for the card, so that the time it takes is known.
+    await drawn();
     await breath();
     const lamp = new DirectionalLight(0xfff0d8, 2.6);
     lamp.position.set(-210, 330, 300);
@@ -531,6 +548,8 @@ function make(records) {
     floor.scale.setScalar(400);
     renderer.setSize(64, 64);
     renderer.render(world, camera);
+    await drawn();
+    await breath();
     let raf = 0, last = 0, born = 0, fresh = false, box = null, width = 0, height = 0;
     // One picture of the shadows does until something moves.
     renderer.shadowMap.autoUpdate = false;

@@ -237,11 +237,18 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=79");
+  const drawer = () => import("../sleeves/sleeves.js?v=81");
+  const prepare = (soon) => drawer().then((m) => m.prepare(records, soon)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
-    button.addEventListener(type, () => drawer().then((m) => m.prepare(records)).catch(() => {}), { once: true });
+    button.addEventListener(type, () => prepare(true), { once: true });
   });
+  // A finger comes without warning, and making them would hold up the first record. So on a touch screen they are made
+  // once the page has loaded, while it is left alone.
+  const saver = navigator.connection && navigator.connection.saveData;
+  const small = navigator.deviceMemory && navigator.deviceMemory < 4;
+  if (!saver && !small && window.matchMedia("(any-pointer: coarse)").matches)
+    window.addEventListener("load", () => prepare(false));
   function seat(box, disc) {
     if (sleeves) return;
     const stage = box.querySelector(".records__sleeves");
@@ -510,7 +517,7 @@
     audio = spare.shift() || fresh();
     audio.src = track.src;
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=79").then(function () {
+    import("./page-turn.js?v=81").then(function () {
       turning = true;
     }, function () {});
   }
