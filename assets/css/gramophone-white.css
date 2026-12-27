@@ -1,12 +1,13 @@
 /* The gramophone of the homepage and the publications page is a white model (gramophone-white.js). Until it is drawn, or
-   for good where it cannot be or motion is reduced, this still picture of it stands there, with the needle up or down. */
+   for good where it cannot be or motion is reduced, this still picture of it stands there, with the needle up or down.
+   is-pictureless: the picture did not come, so the engraving is seen until the model is drawn. */
 .page .gramophone.gramophone { --still: url("../gramophone/still.webp"); opacity: 1; background: none; }
 :root[data-theme="dark"] .page .gramophone.gramophone { --still: url("../gramophone/still-dark.webp"); }
 /* The engraving keeps its place, because a record flies to its turntable. The horn of the model reaches further than
    the one in it, up and to the right. Both are measured in the units of the engraving: 184 by 269 of them, and 208 by 296. */
 .page .gramophone { padding: calc(27 * var(--unit)) calc(24 * var(--unit)) 0 0; }
 .page .gramophone__art { width: calc(184 * var(--unit)); height: calc(269 * var(--unit)); }
-.page .gramophone__art > * { visibility: hidden; }
+.page .gramophone:is(:not(.is-pictureless), .is-modelled) .gramophone__art > * { visibility: hidden; }
 .page .gramophone::before,
 .gramophone__model {
   position: absolute;

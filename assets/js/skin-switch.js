@@ -24,7 +24,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=89").then(function (module) {
+      loading = import("./manuscript.js?v=90").then(function (module) {
         return module.createManuscript(leave);
       });
       loading.catch(function () {
@@ -88,6 +88,19 @@
     seal.removeAttribute("aria-busy");
     seal.classList.remove("is-failed");
     if (label) label.textContent = sealText;
+  }
+
+  // Before the roll has set off.
+  function cancel() {
+    if (stop) {
+      stop.cancel();
+      stop = null;
+      manuscript.hide();
+    }
+    ++request;
+    state = "standard";
+    restSeal();
+    away();
   }
 
   async function enter(instant) {
@@ -245,33 +258,36 @@
   skip.addEventListener("click", function () {
     if (stop) stop();
   });
+  // The gramophone's list and player close first. They may have done so by the time the key arrives below.
+  let playing = false;
   document.addEventListener("keydown", function (event) {
-    if (event.key !== "Escape" || state === "standard") return;
-    // The gramophone's list and player close first.
-    if (document.querySelector(".records--card, .player.is-shown") || event.target.closest(".player")) return;
+    if (event.key !== "Escape") return;
+    playing = Boolean(document.querySelector(".records--card:not([inert]), .player.is-shown") || event.target.closest(".player"));
+  }, true);
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || state === "standard" || playing) return;
     event.preventDefault();
     if (stop) stop();
     else if (state === "open") leave();
     else if (state === "loading") {
-      ++request;
-      state = "standard";
-      restSeal();
+      cancel();
       if (entryIsOurs()) window.history.back();
       else setUrl(false);
       announce("Opening cancelled.");
-      away();
     }
+  });
+  // The reader has chosen another page while the manuscript was on its way (page-turn.js).
+  document.addEventListener("page-turn", function () {
+    if (state !== "loading" && (state !== "entering" || page.inert)) return;
+    cancel();
+    setUrl(false);
   });
   window.addEventListener("popstate", function () {
     if (stop) stop();
     if (urlIsOpen()) enter(true);
     else if (state === "open") close(!page.querySelector(".hero--profile"));
-    else if (state === "loading") {
-      ++request;
-      state = "standard";
-      restSeal();
-      away();
-    } else releaseScroll();
+    else if (state === "loading") cancel();
+    else releaseScroll();
   });
   // A phone changes the height by itself, when its address bar slides away.
   let width = window.innerWidth;
@@ -312,6 +328,8 @@
       load().then(function (manuscript) {
         if (state === "standard") manuscript.rehearse();
         else performance.mark("rehearsal over");
+      }).catch(function () {
+        performance.mark("rehearsal over");
       });
     }, 1500);
   } else performance.mark("rehearsal over"); // There is none. The records wait for this (gramophone.js).

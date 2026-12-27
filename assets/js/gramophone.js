@@ -180,6 +180,7 @@
     const on = state === "loading" || state === "playing";
     const away = offstage && phone.matches;
     if (!phone.matches || (!away && !asked)) open = asked = false;
+    if (!shelf) button.setAttribute("aria-expanded", String(open));
     if (!ui && !open && !(away && on)) return;
     if (!ui) ui = build();
     // After a stop the record rests for a moment before it leaves.
@@ -238,7 +239,7 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=89");
+  const drawer = () => import("../sleeves/sleeves.js?v=90");
   const prepare = (soon, unseen) => drawer().then((m) => m.prepare(records, soon, unseen)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
@@ -271,7 +272,7 @@
             return at.width ? at : null;
           },
           choose: function (i) {
-            if (records[i] !== track) change(m.LABELS[i]);
+            if (records[i] !== track) change();
             choose(records[i]);
           },
           landed: land,
@@ -296,9 +297,8 @@
 
   // The old record leaves, the new one comes down, the arm swings back, and then there is music.
   let changing = 0;
-  function change(label) {
+  function change() {
     button.dataset.changing = "";
-    button.style.setProperty("--label", label);
     window.clearTimeout(changing);
     changing = window.setTimeout(land, 4000);
     // Each choice takes another player: on an iPhone the one in use can end a new record at once.
@@ -327,9 +327,9 @@
     list: records,
     current: () => records.indexOf(track),
     heard: () => ({ name: track.name, at: audio ? audio.currentTime : 0 }), // For its sound (gramophone-sound.js).
-    pick: function (i, label) {
+    pick: function (i) {
       const other = records[i] !== track;
-      if (other) change(label);
+      if (other) change();
       choose(records[i]);
       return other;
     },
@@ -441,8 +441,11 @@
     putAway();
   });
   phone.addEventListener("change", () => unshelve());
-  // Sent before it moves to the other skin (manuscript.js).
-  button.addEventListener("carry", putAway);
+  // Sent before it moves to the other skin (manuscript.js). A record that was on its way there is on it here.
+  button.addEventListener("carry", function () {
+    putAway();
+    land();
+  });
 
   function build() {
     // The grooves turn; the light on them stays where it is.
@@ -548,7 +551,7 @@
     audio = spare.shift() || fresh();
     audio.src = track.src;
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=89").then(function () {
+    import("./page-turn.js?v=90").then(function () {
       turning = true;
     }, function () {});
   }
@@ -569,11 +572,11 @@
     // An iPhone can say "ended" as a record goes on, before it knows its length: that is not
     // the end. The record stays on, and is started again if it has stopped.
     on("ended", function () {
-      if (changing) return;
+      const state = button.dataset.state;
+      if (changing || (state !== "loading" && state !== "playing")) return; // It came to its end while it was being paused.
       const early = !sought && (!begun || performance.now() - begun < 3000);
       if (early || !(mine.duration > 0) || mine.currentTime + 1 < mine.duration) {
-        const state = button.dataset.state;
-        if ((state !== "loading" && state !== "playing") || (!mine.ended && !mine.paused)) return;
+        if (!mine.ended && !mine.paused) return;
         if (tries++ > 2) return show("paused");
         show("loading");
         window.setTimeout(function () {
@@ -588,10 +591,15 @@
     });
     // Headphones unplugged, a phone call, or the system media keys.
     on("pause", function () {
-      if (!audio.ended && !changing && button.dataset.state === "playing") show("paused");
+      if (audio.ended || changing) return;
+      if (button.dataset.state === "playing") return show("paused");
+      // While it loads this can also be the false end of above, after which it is started again.
+      window.setTimeout(function () {
+        if (mine === audio && mine.paused && !changing && button.dataset.state === "loading") show("paused");
+      }, 600);
     });
     on("play", function () {
-      if (button.dataset.state === "paused") show("loading");
+      if (button.dataset.state === "paused" && !mine.paused) show("loading");
     });
     on("timeupdate", function () {
       // Safari does not always say "playing" again after a wait.
@@ -616,6 +624,10 @@
     tries = 0;
     if (audio) audio.src = track.src;
     mark();
+    // Its label has a colour of its own.
+    drawer().then(function (m) {
+      if (record === track) button.style.setProperty("--label", m.LABELS[records.indexOf(record)]);
+    }, function () {});
   }
 
   function choose(record) {

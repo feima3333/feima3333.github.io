@@ -4,8 +4,8 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
-import { createCrate } from "./crate.js?v=89";
-import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=89";
+import { createCrate } from "./crate.js?v=90";
+import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=90";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
@@ -14,7 +14,7 @@ const ROOM = { side: 24, above: 3.3, below: 1.1 }; // Around it on the canvas: p
 const MIDDLE = { cup: 0.559, music: 0.4324 }, RIM = 0.35; // Where the axis of each stands in its box, and the rim of the cup.
 const ASIDE = { music: 138, half: 42, dish: 60, room: 95 }; // The box of records: from the axis of the gramophone, half its width, half the saucer, and the least room between the two.
 const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
-const at = (name) => new URL(`${name}?v=89`, import.meta.url).href;
+const at = (name) => new URL(`${name}?v=90`, import.meta.url).href;
 
 // Lengths from here on are in units, of which --u has 100. A gramophone 40 cm wide is 114.5 of them.
 const CM = 114.5 / 40, CUP = 4.11;
@@ -174,7 +174,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       diffuseColor *= texture2D(map, vMapUv, -0.7);
       float way = 1.0 + dot(on - vec3(16.14, 68.76, 11.03), vec3(0.3229, 0.439, 0.8385)) / 34.0, third = clamp(way, 0.0, 1.0) * 3.0;
       float loud = mix(mix(hum[0], hum[1], min(third, 1.0)), mix(hum[2], hum[3], max(third - 2.0, 0.0)), clamp(third - 1.0, 0.0, 1.0));
-      diffuseColor.rgb *= 1.0 + 0.28 * loud * smoothstep(-0.3, 0.1, way) * smoothstep(0.1, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));`);
+      diffuseColor.rgb *= 1.0 + 0.2 * loud * smoothstep(-0.3, 0.1, way) * smoothstep(0.1, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));`);
   };
 
   // ── Where things are ──

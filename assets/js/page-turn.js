@@ -2,6 +2,7 @@
    gramophone.js loads this with the first play; until then links work as usual. */
 const PAGES = ["index.html", "publications.html"];
 const root = new URL("../../", import.meta.url);
+const opened = '[data-skin-toggle][aria-busy], [data-skin="manuscript"]'; // The manuscript is there, or on its way.
 const views = new Map();
 let turn = 0;
 
@@ -69,7 +70,7 @@ function show(name) {
   shown = name;
   if (view.page) settle(view);
   const figure = view.main.querySelector("[data-transfer-figure]");
-  if (figure) import("./transfer-figure.js?v=89").then((script) => script.mount(figure)).catch(function () {});
+  if (figure) import("./transfer-figure.js?v=90").then((script) => script.mount(figure)).catch(function () {});
   const seal = document.querySelector("[data-skin-toggle]");
   if (seal) seal.style.display = name === "index.html" ? "" : "none";
 }
@@ -84,10 +85,11 @@ function scrollToPlace(y, hash) {
 async function go(url, back) {
   const name = nameOf(url);
   const id = ++turn;
+  if (!back && name !== shown) document.dispatchEvent(new Event("page-turn")); // skin-switch.js stops opening.
   try {
     if (!views.has(name)) {
       const view = await load(name);
-      if (id !== turn) return;
+      if (id !== turn || (!back && document.querySelector(opened))) return; // Asked for since.
       if (!views.has(name)) views.set(name, view);
     }
   } catch {

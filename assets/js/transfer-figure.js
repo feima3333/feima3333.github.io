@@ -1,9 +1,9 @@
 // The draggable figure on the publications page: how long the network was pre-trained, against when fine-tuning
 // gets halfway (t0) and when it stops early. page-turn.js mounts it when that page is swapped in.
-import { DATA } from "./transfer-figure-data.js?v=89";
+import { DATA } from "./transfer-figure-data.js?v=90";
 
 export function mount(root) {
-  if (!root || root.dataset.mounted) return;
+  if (!root || "mounted" in root.dataset) return;
   root.dataset.mounted = "";
   const say = root.querySelector("[data-say]"), svg = root.querySelector("[data-plot]"), range = root.querySelector(".tf__range"), drag = root.querySelector(".tf__drag");
   const still = matchMedia("(prefers-reduced-motion: reduce)");

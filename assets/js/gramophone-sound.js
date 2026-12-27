@@ -25,10 +25,10 @@ const unit = (a) => a.map((x) => x / hypot(...a));
 const LEFT = Float32Array.from({ length: PARTS + 1 }, (_, k) => clear((k / PARTS) * REACH / 0.12) * (1 - k / PARTS) ** 1.2);
 const FACE = Float32Array.from({ length: 257 }, (_, k) => max(0, cos(Math.acos(k / 128 - 1) * SPREAD)) ** 1.6);
 
-// Out of sight: off the screen, or under the player, which covers the gramophone on a phone.
+// Out of sight: hidden, off the screen, or under the player, which covers the gramophone on a phone.
 export function unseen(box) {
   const over = document.querySelector(".player.is-shown")?.getBoundingClientRect();
-  return box.bottom < 0 || box.top > innerHeight || (!!over && over.left <= box.left && over.right >= box.right && over.top <= box.top && over.bottom >= box.bottom);
+  return !box.width || box.bottom < 0 || box.top > innerHeight || (!!over && over.left <= box.left && over.right >= box.right && over.top <= box.top && over.bottom >= box.bottom);
 }
 
 export function sound(button) {
@@ -121,7 +121,7 @@ export function sound(button) {
   async function listen() {
     measured = {};
     try {
-      const all = await (await fetch("assets/audio/loudness.json?v=89")).json();
+      const all = await (await fetch("assets/audio/loudness.json?v=90")).json();
       for (const [name, text] of Object.entries(all)) measured[name] = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     } catch { /* They are all as deep, then. */ }
   }
@@ -136,7 +136,7 @@ export function sound(button) {
   let on = 0, frame = 0, waiting = 0, last = 0, checked = 0, away = false, place = null, tone = PAPER;
   const playing = () => button.dataset.state === "playing" && !("changing" in button.dataset);
   const dye = () => { tone = root.dataset.theme === "dark" && !button.closest("#manuscript") ? CHARCOAL : PAPER; };
-  // Puts the canvas there, and works the paper out again where the gramophone has turned or was carried.
+  // Puts the canvas there, and works the paper out again where the gramophone has turned or was carried: true if it did.
   function lay(see) {
     if (place !== button.parentElement || !canvas.isConnected) {
       place = button.parentElement;
@@ -148,6 +148,7 @@ export function sound(button) {
     if (box && seen.every((x, i) => Math.abs(x - now[i]) < 0.3)) return;
     seen = now;
     survey();
+    return true;
   }
   function tick(time) {
     if (time - last < 12 && time >= last) return void (frame = requestAnimationFrame(tick)); // Sixty times a second is enough.
@@ -183,16 +184,27 @@ export function sound(button) {
     frame = requestAnimationFrame(tick);
   }
   // Without motion: they stand there while it plays.
-  function still() {
-    const see = button.sight?.();
-    if (!playing() || !see) return void (canvas.remove(), sent.fill(0));
+  function still(anew) {
+    clearTimeout(waiting);
+    if (!playing()) return void (canvas.remove(), sent.fill(0));
+    waiting = setTimeout(still, 250); // It may be carried, or go over to the other page.
+    const own = button.getBoundingClientRect(), see = own.width ? button.sight?.() : null;
+    if (!see) return void canvas.remove();
+    if (box?.from !== own.left) box = null;
     gone = 2.05;
     sent.fill(DEPTH(LOUD));
-    lay(see);
-    draw(1);
+    if (lay(see) || anew) draw(1);
   }
   new MutationObserver(wake).observe(button, { attributes: true, attributeFilter: ["data-state", "data-changing", "style"] });
-  new MutationObserver(() => { dye(); if (calm.matches) still(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  new MutationObserver(() => { dye(); if (calm.matches) still(true); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   addEventListener("resize", () => { box = null; if (calm.matches) still(); });
-  calm.addEventListener("change", () => { canvas.remove(); sent.fill(0); wake(); });
+  calm.addEventListener("change", () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(waiting);
+    canvas.remove();
+    sent.fill(0);
+    on = frame = 0;
+    box = null;
+    wake();
+  });
 }
