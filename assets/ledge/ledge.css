@@ -4,6 +4,7 @@
 .ms-ledge {
   --u: calc(70px + (min(1184px, 100vw - 96px) - 342px) * 0.0428);
   --axis: 135px; /* The middle of the portrait and the signature. The gramophone stands as far from the other end. */
+  --cup: var(--axis); /* The middle of the cup, from the left end. */
   --below: calc(var(--u) * 0.8);
   position: relative;
   z-index: 1; /* The open list of records may reach over what follows. */
@@ -37,7 +38,7 @@
 }
 .ms-coffee {
   bottom: calc(var(--below) - var(--u) * 0.09);
-  left: calc(var(--axis) - var(--u) * 1.295 * 0.559);
+  left: calc(var(--cup) - var(--u) * 1.295 * 0.559);
   width: calc(var(--u) * 1.295);
   pointer-events: none;
 }
@@ -50,7 +51,7 @@
   transition: opacity 1.2s ease-out;
 }
 .ms-ledge > .ms-ledge__pen {
-  left: calc(var(--axis) + var(--u) * 0.55);
+  left: calc(var(--cup) + var(--u) * 0.55);
   bottom: calc(var(--below) - var(--u) * 0.1);
   width: calc(var(--u) * 1.8);
 }
@@ -63,11 +64,17 @@
   .ms-ledge > .ms-ledge__pen {
     display: block;
     bottom: calc(var(--below) + var(--u) * 0.02);
-    left: calc(50% - var(--u) * 0.82);
+    left: calc(46.25% - var(--u) * 0.84);
     width: calc(var(--u) * 1.4);
   }
 }
 @media (max-width: 346px) {
+  .ms-ledge > .ms-ledge__pen {
+    left: calc(46.25% - var(--u) * 0.77);
+    width: calc(var(--u) * 1.24);
+  }
+}
+@media (max-width: 327px) {
   .ms-ledge > .ms-ledge__pen {
     display: none;
   }
@@ -265,6 +272,7 @@
 @media (max-width: 520px) {
   .ms-ledge {
     --axis: 22%; /* And on a phone for the pen and its sheet. */
+    --cup: 14.5%; /* Close to its end, which leaves air about the sheet. */
   }
 }
 @media (prefers-reduced-motion: reduce) {

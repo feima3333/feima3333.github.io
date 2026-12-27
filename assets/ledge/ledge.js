@@ -221,7 +221,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     // The pen lies to the right of the cup, on its sheet where there is room for that.
     const free = (axes[1] - axes[0]) / scale - ASIDE.dish - (roomy ? ASIDE.music + ASIDE.half : ASIDE.base);
     // On a phone the two are smaller, and halfway to the gramophone.
-    const phone = PHONE.matches, most = phone ? 0.78 : 1, least = phone ? 0.62 : 1, air = phone ? 8 : SHEET.air;
+    const phone = PHONE.matches, most = phone ? 0.78 : 1, least = phone ? 0.62 : 1, { air } = SHEET;
     const sheet = free >= 2 * (SHEET.sheet * least + air), half = sheet ? SHEET.sheet : SHEET.pen;
     const smaller = Math.min(most, (free / 2 - (sheet ? air : air / 2)) / half);
     axes.push(axes[0] + (ASIDE.dish + (sheet && !phone ? half + air : free / 2)) * scale);
