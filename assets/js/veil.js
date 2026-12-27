@@ -151,7 +151,9 @@ function field(n,depth,crisp) {
     return false;
   }
   const ready = t => [0,1].every(i=>moment(index(t)+i,index(t)).done===PARTS);
-  function draw(t) {
+  // Into the tile, or straight into the canvas of a view of that size, then with the second, thinner coat that a small
+  // view gets.
+  function draw(t, to=ctx, coat=0) {
     const now = index(t), f = 20*t+phase-now;
     const [left,right] = [0,1].map(i=>{
       const m = moment(now+i,now);
@@ -179,13 +181,14 @@ function field(n,depth,crisp) {
         px[k] = 255-158*shadow;
         px[k+1] = 254-198*shadow;
         px[k+2] = 248-218*shadow;
-        px[k+3] = 255*alpha*gain*gate*ease((.98-abs(x))/.18);
+        const cover = alpha*gain*gate*ease((.98-abs(x))/.18);
+        px[k+3] = 255*cover*(1+coat*(1-cover));
       }
     }
-    ctx.putImageData(image,0,0);
+    to.putImageData(image,0,0);
     return tile;
   }
-  return {draw, work, ready};
+  return {draw, work, ready, w};
 }
 
 /**
@@ -194,10 +197,12 @@ function field(n,depth,crisp) {
  * surface = [cx, cy, rx, ry] of the liquid, in source pixels of the image.
  * wait: draw nothing until render() is called. work(t) then does a part of the coming pictures, for frames
  * with time to spare, and ready(t) says when render(t) has only the drawing left to do.
+ * plain: the canvas has the pixels of the steam itself and the browser fits them to its box, in one step where the
+ * others need three.
  * The canvas rises 37% of the image's width above the wrapper, so don't clip it.
  */
 export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
-  play=true, wait=false}={}) {
+  play=true, wait=false, plain=false}={}) {
   const [cx,cy,rx,ry] = surface, [iw,ih] = size, D = 2*rx;
   if (!(min(rx,ry,iw,ih)>0)) throw new RangeError('Invalid veil or dimensions');
   const views = [target].flat().map(canvas => {
@@ -205,7 +210,7 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
       position:'absolute', pointerEvents:'none', left:100*(cx-D)/iw+'%',
       top:100*(cy-1.79*D)/ih+'%', width:200*D/iw+'%', height:200*D/ih+'%'
     });
-    return {canvas, ctx:canvas.getContext('2d'), seen:!window.IntersectionObserver};
+    return {canvas, ctx:canvas.getContext('2d', {willReadFrequently:plain}), seen:!window.IntersectionObserver};
   });
   if (!views.some(v=>v.ctx)) return {play(){},pause(){},render(){},work:()=>false,ready:()=>true,stop(){}};
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -214,24 +219,30 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
   function resize() {
     dpr = window.devicePixelRatio || 1;
     let largest = 0;
+    const fit = (c,w,h) => {if (w!==c.width || h!==c.height) {c.width=w; c.height=h;}};
     for (const view of views) {
       const c = view.canvas, box = c.getBoundingClientRect();
       view.width = box.width/2;
       largest = max(largest,view.width);
-      const w = round(box.width*dpr), h = round(box.height*dpr);
-      if (w!==c.width || h!==c.height) {c.width=w; c.height=h;}
+      if (!plain) fit(c,round(box.width*dpr),round(box.height*dpr));
     }
     const crisp = largest<85;
     if (crisp!==resolution) {
       steam = field(92,ry/D,crisp);
       resolution = crisp;
     }
+    if (plain) for (const {canvas} of views) fit(canvas,steam.w,steam.w);
   }
   function render(t=seconds, all=true) {
     if (stopped) return;
     if (dpr!==(window.devicePixelRatio||1)) resize();
     seconds = t;
     wait = false;
+    const coat = width => width<90 ? .29*ease((90-width)/46) : 0;
+    if (plain) {
+      for (const {ctx,seen,width} of views) if ((all||seen) && width && ctx) steam.draw(t,ctx,coat(width));
+      return;
+    }
     const tile = steam.draw(t);
     for (const {canvas,ctx,seen,width} of views) {
       if (!(all||seen) || !width || !ctx) continue;
@@ -239,7 +250,7 @@ export function veil(target, {surface=[895,448,289,126], size=[1600,1280],
       ctx.drawImage(tile,0,0,canvas.width,canvas.height);
       if (width<90) {
         ctx.globalCompositeOperation='source-over';
-        ctx.globalAlpha=.29*ease((90-width)/46);
+        ctx.globalAlpha=coat(width);
         ctx.drawImage(tile,0,0,canvas.width,canvas.height);
         ctx.globalAlpha=1;
       }

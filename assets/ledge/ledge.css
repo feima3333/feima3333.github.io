@@ -46,6 +46,9 @@
   position: absolute; /* From the start: in the line of the page it would hold the cup up until the steam is made. */
   opacity: 0;
 }
+@media (hover: none) {
+  .ms-coffee canvas { will-change: transform; } /* A layer of its own, or the paper around it is painted again with it. */
+}
 .ms-coffee .is-steaming {
   opacity: 1;
   transition: opacity 1.2s ease-out;

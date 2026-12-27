@@ -3,6 +3,8 @@
 // This file says where the steam stands on the picture and when it moves.
 import { veil } from "./veil.js?v=100";
 
+const TOUCH = matchMedia("(hover: none)").matches; // On a phone each picture of the steam is made with less work.
+
 // busy() says when something else on the page needs the screen to itself: the steam then waits as it is.
 export function coffee(busy = () => false) {
   const cup = document.createElement("div");
@@ -21,7 +23,7 @@ export function coffee(busy = () => false) {
     frame = requestAnimationFrame(tick);
     if (busy()) return;
     if (!steam) {
-      steam = veil(canvas, { play: false, wait: true });
+      steam = veil(canvas, { play: false, wait: true, plain: TOUCH });
     } else if (!drawn) {
       steam.work(0);
       if (!steam.ready(0)) return;
