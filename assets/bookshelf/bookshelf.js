@@ -146,12 +146,15 @@ async function build(container, shelf, layer, watch, rest, faded) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
   camera.position.z = 6;
-  // Has the shaders of something made beside the page, for a picture that is not the screen's.
-  const apart = async (what, to, where = null) => {
+  // Has the shaders of something made beside the page. Without `to` they are for the screen.
+  const apart = async (what, to = null, where = null) => {
     renderer.setRenderTarget(to);
     const done = renderer.compileAsync(what, camera, where);
     renderer.setRenderTarget(null);
     await rest.over(done);
+    // Its first use asks the card about it, which waits for all that the card has been given by then. So that is asked now.
+    await rest.over(finished());
+    what.traverse((o) => { for (const m of [o.material].flat()) if (m) renderer.properties.get(m).currentProgram?.getUniforms(); });
   };
   // Once a frame, and not only when there is time: what the graphics card is given in one frame it does in one go.
   const nextFrame = () => new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 200); });
@@ -741,9 +744,9 @@ async function build(container, shelf, layer, watch, rest, faded) {
     }
     step(dt) {
       const speed = dt / PULL, before = this.p;
-      if (this.goal) this.bind();
       // On the way back it hurries through what the way out does slowest, so that this sets off at once too.
       this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * (1.25 + 1.5 * ease(this.p, 0.8, 1)));
+      if (this.goal && this.p > WAY.inside - 0.03) { this.bind(); pourOut(); } // Until then prepare() goes on with them.
       const h0 = this.hover;
       // Taken, it goes on from where it leaned out under the mouse.
       if (!this.goal) this.hover += ((this.over ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 9));
@@ -901,12 +904,12 @@ async function build(container, shelf, layer, watch, rest, faded) {
   let later = false;
   function take(b, touched = false) {
     if (current || closing) return;
-    pourOut();
     current = b; b.over = false; b.goal = 1; setsOff = primed = true; begun = performance.now(); late = 0;
     fill(b.data); bar();
     later = touched;
     settling = null; clearTimeout(settled);
     if (!later) attend();
+    warm(b);
     wake();
   }
   function attend() {
@@ -972,7 +975,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
     state.unbindTexture();
     gl.flush();
   }
-  // Someone has taken the book: the rest of the page at once.
+  // The book opens: the rest of the page at once.
   function pourOut() { if (pouring) for (const _ of pouring); pouring = null; }
   // How long a computer needs for the open book, in milliseconds. More than this and its graphics card counts as weak.
   const ENOUGH = 14;
@@ -1025,18 +1028,21 @@ async function build(container, shelf, layer, watch, rest, faded) {
       if (!taken() && took <= ENOUGH) { thrifty = false; allowed = 1; return; }
     }
   }
-  // Stops where it is when a book is taken; what is missing is made up for when the book is back.
+  // When a book is taken its pages are still made, a piece in each frame, before it is open far enough to show them. The
+  // rest stops where it is; what is missing is made up for when the book is back.
   async function prepare(b, stop) {
-    await idle(); if (stop()) return;
+    const other = () => stop() && !(shown && warming === b && (current || closing || b) === b), breath = () => (current || closing ? nextFrame() : idle());
+    await breath(); if (other()) return;
+    pourOut();
     all.forEach((o) => { if (o !== b) o.release(); });
-    if (!b.leaves.length) { b.printed ||= paperPage(b.data); await idle(); if (stop()) return; }
+    if (!b.leaves.length) { b.printed ||= paperPage(b.data); await breath(); if (other()) return; }
     b.bind();
     for (const map of new Set(b.papers.map((m) => m.map))) {
-      await idle(); if (stop()) return;
+      await breath(); if (other()) return;
       const done = renderer.properties.get(map).__version === map.version;
       if (LEAN || done) { renderer.initTexture(map); continue; }
       pouring = pour(map);
-      while (pouring && !pouring.next().done) { await nextFrame(); await idle(); if (stop()) { pourOut(); return; } }
+      while (pouring && !pouring.next().done) { await nextFrame(); if (!current && !closing) await idle(); if (other()) { pourOut(); return; } }
       pouring = null;
     }
     await idle(); if (stop()) return;
@@ -1355,7 +1361,10 @@ async function build(container, shelf, layer, watch, rest, faded) {
 
   // Pictures and shaders go to the graphics card in pieces, before the first drawing asks for all of them.
   {
-    const maps = new Set();
+    // The paper of the pages, which only come when a book is about to be taken: its shaders are made with the others.
+    const paper = new THREE.Group(), maps = new Set();
+    for (const side of [THREE.FrontSide, THREE.BackSide]) { const m = both(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paperMat(edgeLinesFlat, side)), cardPlain); m.receiveShadow = true; paper.add(m); }
+    scene.add(paper);
     scene.traverse((o) => { for (const m of [o.material, o.userData.real, o.userData.pencil].flat()) for (const key of ["map", "metalnessMap", "bumpMap"]) if (m?.[key]) maps.add(m[key]); });
     for (const map of maps) { await rest(); renderer.initTexture(map); }
     for (const [coat, to] of [["pencil", light], ["real", row]]) {
@@ -1367,7 +1376,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
     Object.assign(depth, { side: THREE.DoubleSide, map: caster.material.map }); // three.js gives it these of what it draws first, and the shader depends on them.
     for (const material of [depth, shapeMat]) { await rest(); await apart(new THREE.Mesh(spineGeo, material), shape, scene); }
     await rest();
-    await rest.over(renderer.compileAsync(paint, eye));
+    await apart(paint);
     await rest();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
     // On a phone all of it is made at its full size, a piece at a time, so that little is left for the moment it is shown.
@@ -1396,6 +1405,7 @@ async function build(container, shelf, layer, watch, rest, faded) {
         scene.overrideMaterial = null;
       }
       for (const o of things) o.layers.set(0);
+      scene.remove(paper); // Its materials are kept, and so are the shaders.
     }
     for (const part of sketch()) await rest();
     pass(row);
