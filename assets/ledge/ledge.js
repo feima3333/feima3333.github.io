@@ -171,7 +171,11 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
 
   // The gramophone is drawn finer than the rest. On a phone the lines are fine enough, and there is less to spare.
   const close = fine(renderer, devicePixelRatio > 2 ? 2 : 4), closer = fine(renderer, devicePixelRatio > 2 ? 2 : 4); // The second is for the pen.
+  close.box = [250, 380]; // What each has to hold, in the ledge's own measure.
+  closer.box = [180, 120];
   const finer = new Map([[gramophone, close], [writing, closer]]);
+  const used = (one) => one && !(PHONE.matches && one === close);
+  const detail = (one, k) => one.box.map((side) => Math.ceil(side * k));
   // The light on the brass goes a little with the music, from the throat of the horn to the petals.
   const hum = { value: [0, 0, 0, 0] };
   const brass = got.gramophone.parts.horn.children[0].material;
@@ -291,12 +295,12 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
         renderer.render(scene, camera);
         got.gramophone.whole.visible = true;
         shade.visible = false;
-        const drawn = close.draw(scene, camera, [Math.floor(x * sharp - 112 * k), Math.floor(y * sharp - 330 * k), Math.ceil(250 * k), Math.ceil(380 * k)], [box.w, box.h]);
+        const drawn = close.draw(scene, camera, [Math.floor(x * sharp - 112 * k), Math.floor(y * sharp - 330 * k), ...detail(close, k)], [box.w, box.h]);
         if (!drawn) renderer.render(scene, camera);
         shade.visible = true;
       } else if (one === writing) {
         const sharp = renderer.getPixelRatio(), k = scale * sharp, [x, y] = seen(writing, 0, 0, 0);
-        if (!closer.draw(scene, camera, [Math.floor(x * sharp - 90 * k), Math.floor(y * sharp - 72 * k), Math.ceil(180 * k), Math.ceil(120 * k)], [box.w, box.h])) renderer.render(scene, camera);
+        if (!closer.draw(scene, camera, [Math.floor(x * sharp - 90 * k), Math.floor(y * sharp - 72 * k), ...detail(closer, k)], [box.w, box.h])) renderer.render(scene, camera);
       } else renderer.render(scene, camera);
       // What the page puts over the drawing follows it: the steam over the rim, and where a record lands.
       const place = (...to) => { const [x, y] = seen(...to); return [x - ROOM.side, y + box.top]; };
@@ -448,9 +452,10 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   const maps = () => [...["stone", "wall", "ends", "in", "out", "dish", "spoon", "shade", "labels"].map((name) => got[name]), ...got.gramophone.maps, ...got.pen.maps, ...(furnished ? Object.values(own) : [])];
   let away = false, wanted = false, leaving = 0, coming = null, turn = 0;
   // True once they are all there; not if it has left again meanwhile.
-  async function load() {
+  async function load(already) {
     const mine = turn;
     for (const map of maps()) {
+      if (map === already) continue;
       await rest();
       if (lost || mine !== turn) return false;
       await hand(renderer, map, () => !lost && mine === turn, rest);
@@ -476,6 +481,14 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     sized = "";
     place.classList.remove("is-live"); // The pictures stand there again when it is opened.
   }
+  // Asking about a program or a framebuffer would also wait for earlier work from the bookshelf.
+  async function ready() {
+    const gl = renderer.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + 2000;
+    gl.flush();
+    if (!mark) return;
+    do await new Promise((go) => setTimeout(go, 1)); while (!lost && performance.now() < end && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
+    gl.deleteSync(mark);
+  }
   // Even a compiled program can keep the page waiting on its first draw. Try each on the unseen canvas.
   async function rehearse() {
     const first = [], known = new Set();
@@ -494,47 +507,44 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       color: [new Float32Array(16).fill(1), 4], pen: [[1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], 3],
     }, [0, 1, 2, 2, 3, 0, 2, 1, 0, 0, 3, 2]);
     const gl = renderer.getContext();
-    // Until the graphics card has done what it was given.
-    const idle = async () => {
-      const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + 2000;
-      gl.flush();
-      if (!mark) return;
-      do await new Promise((go) => setTimeout(go, 1)); while (!lost && performance.now() < end && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
-      gl.deleteSync(mark);
-    };
     camera.position.z = 5;
     camera.setViewOffset(128, 128, 0, 0, 128, 128);
     for (const [{ geometry, material }, aside] of first) {
       await rest();
       if (lost) break;
-      await idle(); // The first question about a program would also wait for work from the bookshelf.
+      await ready();
       if (lost) break;
       // The presence of normals selects a different program, even on the unlit brass.
       if (geometry.attributes.normal) square.setAttribute("normal", square.attributes.pen);
       else square.deleteAttribute("normal");
       const one = new Mesh(square, material), map = material.map;
-      if (!furnished && map && !map.image && !map.file) material.map = got.labels;
+      if (map) material.map = got.labels; // The others are still going over, or not needed on a phone.
       renderer.clear();
-      if (!aside || (PHONE.matches && aside === close) || !aside.draw(one, camera, [0, 0, 128, 128], [128, 128])) renderer.render(one, camera);
+      if (!used(aside) || !aside.draw(one, camera, [0, 0, 128, 128], [128, 128])) renderer.render(one, camera);
       material.map = map;
       gl.flush();
     }
     square.dispose();
-    // The pen itself too, from above: its corners are packed in a way of their own, which the first drawing has to learn.
+  }
+  // The pen itself too, once its pictures are there: its corners are packed in a way of their own, which the first drawing
+  // would have to learn. It is seen from above.
+  async function dip() {
     await rest();
     if (lost) return;
     camera.position.set(0, 300, 300);
     camera.lookAt(0, 0, 0);
     closer.draw(writing, camera, [0, 0, 128, 128], [128, 128]);
     camera.quaternion.identity();
-    await idle(); // Or the first drawing would wait for it.
+    await ready(); // Or the first drawing would wait for it.
   }
   carve(STONE.long); // The shaders depend on what the stone is made of.
   await rest();
   if (!lost) {
     const sheets = Array.from(finer.values(), (one) => one.sheet);
-    await Promise.all([load(), renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
-    if (!lost) await rehearse();
+    const compiled = Promise.all([renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
+    await hand(renderer, got.labels, () => !lost);
+    if (!lost) await Promise.all([load(got.labels), compiled.then(() => !lost && rehearse())]);
+    if (!lost) await dip();
   }
   await rest();
   if (lost) throw new Error("the graphics card dropped it");
@@ -546,13 +556,19 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       clearTimeout(leaving);
       if (away && !(await (coming ||= load()))) return;
       coming = null;
+      if (!sized) await ready(); // Sizing the canvas would wait for what the card still has to do.
       if (lost || !wanted || renderer.getContext().isContextLost()) return;
       const resize = !sized;
       if (!layout()) return;
       wide = innerWidth;
       if (resize) {
-        await nextFrame(); // The canvas has its size. Leave the first drawing a frame to itself.
-        if (lost || !wanted || shown || renderer.getContext().isContextLost()) return;
+        for (const one of finer.values()) if (used(one)) one.reserve(...detail(one, u / 100 * renderer.getPixelRatio()));
+        const gone = () => lost || !wanted || shown || renderer.getContext().isContextLost();
+        await ready();
+        if (gone()) return;
+        for (const one of finer.values()) if (used(one)) one.check();
+        await nextFrame(); // Leave the first drawing a frame to itself.
+        if (gone()) return;
         if (wide !== innerWidth || tall !== innerHeight) layout();
       }
       shown = true;
