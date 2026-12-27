@@ -32,6 +32,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
+  const steam = cup.querySelector("canvas");
   await rest();
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
   renderer.setClearColor(0, 0);
@@ -203,7 +204,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       if (one === records) crate.touch(Object.assign(place, { scale }));
       else if (one === coffee) {
         const [x, y] = spot(0, 6.3, 0);
-        cup.style.translate = `${x - (cup.offsetLeft + cup.offsetWidth * MIDDLE.cup)}px ${y - (cup.offsetTop + cup.offsetHeight * RIM)}px`;
+        steam.style.translate = `${x - (cup.offsetLeft + cup.offsetWidth * MIDDLE.cup)}px ${y - (cup.offsetTop + cup.offsetHeight * RIM)}px`;
       } else if (disc.isConnected) {
         const { x: a, y: b, z: c } = record.position, [x, y] = spot(a, b, c), r = 14.7 * CM * scale;
         const [, back] = spot(a, b, c - 14.7), [, near] = spot(a, b, c + 14.7), h = Math.max(2, Math.abs(near - back) / Math.cos(26 * RAD));
@@ -333,7 +334,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     canvas.remove();
     crate.root.remove();
     place.classList.remove("is-live");
-    cup.style.translate = disc.style.cssText = "";
+    steam.style.translate = disc.style.cssText = "";
   });
 
   for (const { map } of [slab, wall, turns].map((mesh) => mesh.material)) { await rest(); renderer.initTexture(map); }

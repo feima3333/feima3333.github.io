@@ -42,6 +42,7 @@
   pointer-events: none;
 }
 .ms-coffee canvas {
+  position: absolute; /* From the start: in the line of the page it would hold the cup up until the steam is made. */
   opacity: 0;
 }
 .ms-coffee .is-steaming {
