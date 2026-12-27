@@ -70,6 +70,7 @@ function write(home) {
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
         <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=98" draggable="false" alt="">
+        <img class="ms-ledge__pen" src="assets/ledge/still-pen.webp?v=98" draggable="false" alt="">
         <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=98" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
       </div>
