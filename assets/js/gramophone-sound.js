@@ -96,6 +96,8 @@ export function sound(button) {
     gone += PACE * passed;
     for (let k = before + 1; k <= floor(gone * HUNDRED); k++) sent[k & 1023] = deep;
   }
+  // How loud the record was so many seconds ago, 0 to 1.2, and 0 when nothing plays: for whatever else moves with it.
+  button.hum = (ago = 0) => on * max(0, sent[floor((gone - PACE * ago) * HUNDRED) & 1023] - DEPTH(0)) / 0.8;
   function draw(on) {
     for (let k = 0; k <= PARTS; k++) {
       const far = k / PARTS * REACH, left = (gone - far) * HUNDRED, i = floor(left), c = cos(2 * PI * (gone - far) / APART), next = sent[min(i + 1, floor(gone * HUNDRED)) & 1023];
