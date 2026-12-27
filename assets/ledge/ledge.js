@@ -4,6 +4,7 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
+import { SMALLER } from "../js/gramophone-sound.js?v=86";
 import { createCrate } from "./crate.js?v=86";
 import { burin, hand, outline, paint, read, shape } from "./glb.js?v=86";
 
@@ -173,10 +174,11 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
   // Where the points of the gramophone are seen, from the corner of its button: its sound leaves the horn (gramophone-sound.js).
   function sight() {
     const left = ROOM.side + music.offsetLeft, top = box.top - music.offsetTop;
-    return busy() ? null : (at) => {
+    const see = (at) => {
       point.set(...at).applyMatrix4(lens);
       return [((point.x + 1) / 2) * box.w - left, ((1 - point.y) / 2) * box.h + top];
     };
+    return busy() ? null : Object.assign(see, { mouth: SMALLER });
   }
   function draw() {
     const scale = u / 100;

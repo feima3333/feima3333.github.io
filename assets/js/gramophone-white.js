@@ -4,9 +4,9 @@
 // drawing takes its place once the page is at rest. In the manuscript there is another one.
 import { sound, unseen } from "./gramophone-sound.js?v=86";
 const YAW = 26.03, PITCH = 24.97; // Degrees: how the engraving is seen, from the left and from above. It has no perspective.
-// Its box is 184 by 269 units. A centimetre of the model is 2.86 of them, and the middle of its foot stands at 81, 236.5.
-const BOX = [184, 269], CM = 2.86, FOOT = [81, 236.5];
-export const ROOM = [0.3, 0.1, 0.16, 0.1]; // Beside that box for what sticks out as it turns, in its widths and heights: left, top, right, bottom.
+// Its box is 208 by 296 units. A centimetre of the model is 2.86 of them, and the middle of its foot stands at 81, 263.5.
+const BOX = [208, 296], CM = 2.86, FOOT = [81, 263.5];
+export const ROOM = [0.27, 0.08, 0.05, 0.09]; // Beside that box for what sticks out as it turns, in its widths and heights: left, top, right, bottom.
 const PARTS = ["body", "horn", "platter", "disc", "lift", "crank"];
 const RAD = Math.PI / 180;
 export const LIGHT = { paper: "#fffaf0", dusk: "#b9ad99", ink: "#4a4238", vinyl: "#2b2722" };
@@ -98,7 +98,7 @@ function seenFrom(yaw, pitch) {
 }
 // The lamp stands to the right, high and in front. What it sees fits in a square from 0 to 1.
 const LAMP = (() => {
-  const e = seenFrom(-37, 46), m = move(0.42, 0.27, 0.62);
+  const e = seenFrom(-37, 46), m = move(0.42, 0.27, 0.7);
   for (let i = 0; i < 9; i++) m[4 * Math.floor(i / 3) + (i % 3)] = (e[i] * (i % 3 === 2 ? -1 : 1)) / 112;
   return m;
 })();

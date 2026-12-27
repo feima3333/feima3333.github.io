@@ -2,7 +2,9 @@
 // one after another while a record plays, on the homepage and in the manuscript.
 // Whoever draws the gramophone says how it is seen: button.sight() gives a function that finds the place of a point of the
 // model, [x, y, z] in centimetres, from the upper left corner of the button; or null while nothing should be drawn.
-const MOUTH = { at: [12.38, 64.8, 7.85], out: [0.388, 0.31, 0.868], wide: 23.1 }; // Its middle, which way it faces, and its radius. Measured on the horn of the model.
+const MOUTH = { at: [16.14, 68.76, 11.03], out: [0.3229, 0.439, 0.8385], wide: 29.53 }; // Its middle, which way it faces, and its radius. Measured on the horn of the model.
+// The coloured one on the ledge still has a smaller horn, and says so: button.sight().mouth. This goes when it gets the same.
+export const SMALLER = { at: [12.38, 64.8, 7.85], out: [0.388, 0.31, 0.868], wide: 23.1 };
 const HALF = 0.68; // Half of an arc, in radians.
 const APART = 0.36; // From one to the next, in radii of the mouth. Less where the window ends before.
 const ROUND = 3, LATER = 0.3; // Seconds: from one wave to the next, and from arc to arc.
@@ -11,8 +13,6 @@ const { sin, cos, hypot, min, max, PI, atan2 } = Math;
 const between = (from, to, x) => { const t = max(0, min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => a.map((x) => x / hypot(...a));
-const OUT = unit(MOUTH.out), SIDE = unit(cross([0, 1, 0], OUT)), UP = cross(OUT, SIDE);
-const rim = (a) => MOUTH.at.map((x, i) => x + (SIDE[i] * cos(a) + UP[i] * sin(a)) * MOUTH.wide);
 
 // Out of sight: off the screen, or under the player, which covers the gramophone on a phone.
 export function unseen(box) {
@@ -29,7 +29,9 @@ export function sound(button) {
   // ── Where they stand ── as the mouth is seen: around its middle, on the side that it faces
   let see = null, box = null, place = null, checked = 0, away = false;
   function look() {
-    const m = see(MOUTH.at), front = see(MOUTH.at.map((x, i) => x + OUT[i] * 9)), way = atan2(front[1] - m[1], front[0] - m[0]);
+    const mouth = see.mouth || MOUTH, out = unit(mouth.out), side = unit(cross([0, 1, 0], out)), up = cross(out, side);
+    const rim = (a) => mouth.at.map((x, i) => x + (side[i] * cos(a) + up[i] * sin(a)) * mouth.wide);
+    const m = see(mouth.at), front = see(mouth.at.map((x, i) => x + out[i] * 9)), way = atan2(front[1] - m[1], front[0] - m[0]);
     let first = 0, wide = 0;
     for (let k = 0; k < 48; k++) {
       const [x, y] = see(rim((k / 24) * PI)).map((v, i) => v - m[i]), long = hypot(x, y);

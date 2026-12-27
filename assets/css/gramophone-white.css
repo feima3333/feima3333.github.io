@@ -2,15 +2,18 @@
    for good where it cannot be or motion is reduced, this still picture of it stands there, with the needle up or down. */
 .page .gramophone.gramophone { --still: url("../gramophone/still.webp"); opacity: 1; background: none; }
 :root[data-theme="dark"] .page .gramophone.gramophone { --still: url("../gramophone/still-dark.webp"); }
-/* The engraving keeps its place, because a record flies to its turntable. */
+/* The engraving keeps its place, because a record flies to its turntable. The horn of the model reaches further than
+   the one in it, up and to the right. Both are measured in the units of the engraving: 184 by 269 of them, and 208 by 296. */
+.page .gramophone { padding: calc(27 * var(--unit)) calc(24 * var(--unit)) 0 0; }
+.page .gramophone__art { width: calc(184 * var(--unit)); height: calc(269 * var(--unit)); }
 .page .gramophone__art > * { visibility: hidden; }
 .page .gramophone::before,
 .gramophone__model {
   position: absolute;
-  top: -10%;
-  left: -30%;
-  width: 146%;
-  height: 120%;
+  top: -8%;
+  left: -27%;
+  width: 132%;
+  height: 117%;
   pointer-events: none;
 }
 .page .gramophone::before {

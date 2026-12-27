@@ -37,9 +37,11 @@
 }
 /* ── Ink ── */
 @media (min-width: 641px) {
-  /* The narrowest margin beside the text is 48px. The sound needs some of it too, at the right (gramophone-sound.js). */
+  /* The margin beside the text is 48px, and wider from a window of 1280px on. The sound needs some of it too, at the right
+     (gramophone-sound.js), so what the gramophone leaves of it goes there. */
   .gramophone {
-    right: 8px;
+    --unit: calc(58px / 296); /* Of its drawing. The white model is 296 of them high (gramophone-white.css). */
+    right: clamp(10px, 50vw - 630px, 20px);
     bottom: 14px;
     opacity: 0.85;
     transition: opacity 0.3s ease;
@@ -47,19 +49,15 @@
   .gramophone:is(:hover, :focus-visible, [data-state="playing"], [data-state="loading"]) {
     opacity: 1;
   }
-  .gramophone__art { width: 42px; height: 61px; }
 }
 @media (min-width: 1340px) {
-  .gramophone { right: 13px; }
-  .gramophone__art { width: 64px; height: 93px; }
+  .gramophone { --unit: calc(89px / 296); right: clamp(14px, 50vw - 656px, 24px); }
 }
 @media (min-width: 1400px) {
-  .gramophone { right: 16px; }
-  .gramophone__art { width: 84px; height: 122px; }
+  .gramophone { --unit: calc(116px / 296); right: clamp(20px, 50vw - 680px, 30px); }
 }
 @media (min-width: 1460px) {
-  .gramophone { right: 26px; bottom: 26px; }
-  .gramophone__art { width: 104px; height: 151px; }
+  .gramophone { --unit: calc(151px / 296); right: clamp(26px, 50vw - 704px, 36px); bottom: 26px; }
 }
 
 .gramophone__art path,
@@ -185,10 +183,10 @@
 }
 @media (max-width: 640px) {
   .gramophone {
+    --unit: calc(79px / 296);
     right: 16px;
     bottom: calc(14px + env(safe-area-inset-bottom));
   }
-  .gramophone__art { width: 54px; height: 79px; }
 }
 
 /* ── The records to choose from ── */
