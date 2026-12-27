@@ -4,7 +4,6 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
-import { SMALLER } from "../js/gramophone-sound.js?v=88";
 import { createCrate } from "./crate.js?v=88";
 import { burin, hand, outline, paint, read, shape } from "./glb.js?v=88";
 
@@ -107,6 +106,19 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
     mesh.material = drawn(got[WEARS[name]], { ...((flat || name === "coffee") && { side: DoubleSide }), ...(flat && over) });
     if (LINES[name]) outline(mesh, LINES[name] / part.scale.x, ink);
   }
+  // One looks a little further into the cup than onto the stone, or the flower in the coffee would hardly be seen. The
+  // saucer goes some of the way with it, and the shadow stays where it lies.
+  function lean(names, degrees, foot, up) {
+    const turn = new Group(), held = new Group();
+    turn.position.y = foot + up;
+    turn.rotation.x = degrees * RAD;
+    held.position.y = -foot;
+    held.add(...names.map((name) => got.cup.parts[name]));
+    got.cup.whole.add(turn.add(held));
+    return held;
+  }
+  const mug = lean(["inside", "coffee", "outside"], 9, 1, 0);
+  lean(["dish", "bowl"], 3, 0, 0.1);
   coffee.add(got.cup.whole);
 
   // The gramophone, in centimetres. Its shadow was drawn for this turn of it.
@@ -178,7 +190,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
       point.set(...at).applyMatrix4(lens);
       return [((point.x + 1) / 2) * box.w - left, ((1 - point.y) / 2) * box.h + top];
     };
-    return busy() ? null : Object.assign(see, { mouth: SMALLER });
+    return busy() ? null : see;
   }
   function draw() {
     const scale = u / 100;
@@ -213,7 +225,7 @@ export async function createLedge(place, { cup, music, disc, button, rest, busy 
         thing.localToWorld(point.set(x, y, z)).project(camera);
         return [((point.x + 1) / 2) * box.w - ROOM.side, ((1 - point.y) / 2) * box.h + box.top];
       };
-      const spot = (...to) => place(one === coffee ? one : got.gramophone.whole, ...to);
+      const spot = (...to) => place(one === coffee ? mug : got.gramophone.whole, ...to);
       if (one === records) crate.touch(Object.assign(place, { scale }));
       else if (one === coffee) {
         const [x, y] = spot(0, 6.3, 0);

@@ -50,23 +50,23 @@
   transition: opacity 1.2s ease-out;
 }
 .ms-ledge > .ms-ledge__gramophone {
-  right: calc(var(--axis) - var(--u) * 1.1);
+  right: calc(var(--axis) - var(--u) * 1.2);
   bottom: calc(var(--below) - var(--u) * 0.2);
   width: calc(var(--u) * 4.4);
 }
 .ms-music {
-  right: calc(var(--axis) - var(--u) * 1.05);
+  right: calc(var(--axis) - var(--u) * 0.95);
   bottom: var(--below);
   width: calc(var(--u) * 1.85);
-  height: calc(var(--u) * 2.75);
+  height: calc(var(--u) * 2.95);
 }
 /* Where a record lands. It follows the 3D. */
 .ms-ledge__disc {
   position: absolute;
-  bottom: 27%;
+  bottom: 25%;
   left: 21%;
   width: 45%;
-  height: 11%;
+  height: 10.3%;
   pointer-events: none;
 }
 /* The button lies over the gramophone, and its own drawing is not seen. */
@@ -89,7 +89,7 @@
 
 /* The box of records, where there is room for it. */
 .ms-ledge > .ms-ledge__crate {
-  right: calc(var(--axis) + var(--u) * 0.88);
+  right: calc(var(--axis) + var(--u) * 0.98);
   bottom: calc(var(--below) + var(--u) * 0.1);
   width: calc(var(--u) * 1.8);
 }
@@ -200,7 +200,7 @@
 /* Less room: the ledge stands clear of the text, and the list keeps between the cup and the gramophone. */
 @media (max-width: 1060px) {
   .ms-ledge {
-    height: calc(var(--u) * 2.95 + var(--below));
+    height: calc(var(--u) * 3.2 + var(--below));
   }
   .ms-music .records--card {
     right: calc(100% + 10px);

@@ -2,7 +2,6 @@
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
 import { coffee } from "./coffee.js?v=88";
-import { SMALLER } from "./gramophone-sound.js?v=88";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -427,7 +426,7 @@ export function createManuscript(rollUpAsked) {
       if (!corner.contains(gramophone)) return sight?.();
       const u = corner.clientWidth / 1.85, high = corner.clientHeight;
       const see = ([x, y, z]) => [(0.0251 * x + 0.0001 * y + 0.0128 * z + 0.791) * u, high - (0.0033 * x + 0.0272 * y - 0.0067 * z + 0.244) * u];
-      return reading() ? null : Object.assign(see, { mouth: SMALLER });
+      return reading() ? null : see;
     };
     const attend = () => {
       const src = `assets/ledge/still-gramophone${/loading|playing/.test(gramophone.dataset.state) ? "-on" : ""}.webp?v=88`;

@@ -3,8 +3,6 @@
 // Whoever draws the gramophone says how it is seen: button.sight() gives a function that finds the place of a point of the
 // model, [x, y, z] in centimetres, from the upper left corner of the button; or null while nothing should be drawn.
 const MOUTH = { at: [16.14, 68.76, 11.03], out: [0.3229, 0.439, 0.8385], wide: 29.53 }; // Its middle, which way it faces, and its radius. Measured on the horn of the model.
-// The coloured one on the ledge still has a smaller horn, and says so: button.sight().mouth. This goes when it gets the same.
-export const SMALLER = { at: [12.38, 64.8, 7.85], out: [0.388, 0.31, 0.868], wide: 23.1 };
 const EVERY = 0.9, LIFE = 2.7; // Seconds: from one to the next, and how long each is seen.
 
 // Three to choose from. half: half of an arc, in radians. thick: at most, in radii of the mouth. ends: how much of it is pointed.
@@ -35,7 +33,7 @@ export function sound(button) {
   // ── Where they go ── out of the mouth as it is seen, on the side that it faces
   let see = null, box = null, place = null, checked = 0, away = false;
   function look() {
-    const { at, out: ahead, wide: r } = see.mouth || MOUTH, out = unit(ahead), side = unit(cross([0, 1, 0], out)), up = cross(out, side);
+    const { at, out: ahead, wide: r } = MOUTH, out = unit(ahead), side = unit(cross([0, 1, 0], out)), up = cross(out, side);
     const from = (d, a, big) => see(at.map((x, i) => x + out[i] * d * r + (side[i] * cos(a) + up[i] * sin(a)) * big * r));
     const m = from(0, 0, 0), front = from(0.3, 0, 0), way = atan2(front[1] - m[1], front[0] - m[0]);
     const flat = (a) => { const [x, y] = from(0, a, 1); return [x - m[0], y - m[1]]; }, [s, u] = [flat(0), flat(Math.PI / 2)];
