@@ -1,7 +1,6 @@
 // The box of records beside the gramophone. A click lifts one out in its sleeve; the arrows, a swipe or the wheel leaf
 // through them; a click on the one that is out puts it on the gramophone. ledge.js draws it and says when.
 import { DoubleSide, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../bookshelf/three.js?v=2";
-import { LABELS } from "../sleeves/sleeves.js?v=89";
 import { outline, shape } from "./glb.js?v=89";
 
 const RAD = Math.PI / 180;
@@ -81,17 +80,18 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
   });
 
   // A round piece, lying down.
-  function round(r, y, [l, t, right, b], look) {
-    const position = [0, y, 0], uv = [(l + right) / 2 / PW, 1 - (t + b) / 2 / PH], index = [], N = 72;
+  function round(r, y, [l, t, right, b], look, map = got.sleeves, wide = PW, high = PH) {
+    const position = [0, y, 0], uv = [(l + right) / 2 / wide, 1 - (t + b) / 2 / high], index = [], N = 72;
     for (let k = 0; k <= N; k++) {
       const a = (k / N) * 2 * Math.PI, x = Math.cos(a), z = Math.sin(a);
       position.push(x * r, y, z * r);
-      uv.push(mix(l, right, 0.5 + x * look) / PW, 1 - mix(t, b, 0.5 + z * look) / PH);
+      uv.push(mix(l, right, 0.5 + x * look) / wide, 1 - mix(t, b, 0.5 + z * look) / high);
       if (k) index.push(0, k + 1, k);
     }
-    return new Mesh(shape({ position: [position, 3], uv: [uv, 2] }, index), drawn(got.sleeves, { side: DoubleSide }));
+    return new Mesh(shape({ position: [position, 3], uv: [uv, 2] }, index), drawn(map, { side: DoubleSide }));
   }
-  const label = (i) => round(LABEL, 0.05, cell(i), 0.39);
+  // The labels lie on the turntable where there is no box, too, so they have a picture of their own.
+  const label = (i) => { const x = (i % 5) * 256, y = Math.floor(i / 5) * 256; return round(LABEL, 0.05, [x, y, x + 256, y + 256], 0.39, got.labels, 1280, 512); };
   const labels = {};
   // The label of the record on the turntable.
   function name(i) {
@@ -142,11 +142,11 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     if (on || focus) (on ? pick : lid).focus({ preventScroll: true });
     wake();
   }
-  lid.addEventListener("click", (event) => { if (!swiped) turn(!open, !event.detail); });
-  pick.addEventListener("click", () => {
-    if (swiped) return;
+  lid.addEventListener("click", (event) => { if (!swiped || !event.detail) turn(!open, !event.detail); });
+  pick.addEventListener("click", (event) => {
+    if (swiped && event.detail) return; // The end of a swipe. A press of Enter is none.
     const from = current(), to = at;
-    const other = music.pick(to, LABELS[to]);
+    const other = music.pick(to);
     if (other && !calm.matches) return fly(from, to);
     putAway(to);
     if (other) music.landed(); // Otherwise it lies there already, and only plays.

@@ -1,6 +1,6 @@
 // Reads a .glb file: the shapes, their colours and the pictures on them, and nothing else (no animation, no compression).
 // It stands in for GLTFLoader, which is larger than the models are.
-import { BackSide, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3 } from "../bookshelf/three.js?v=2";
+import { BackSide, CanvasTexture, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderTarget } from "../bookshelf/three.js?v=2";
 
 const KINDS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const WIDTHS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -27,11 +27,22 @@ export async function hand(renderer, map) {
   if (bitmap) bitmap.close();
 }
 
-// A picture as a texture. Its first row is at v = 0, as in a .glb, unless it is turned over.
-export async function paint(source, turned = false) {
+async function picture(source) {
   const image = new Image();
   image.src = source;
   await image.decode();
+  return image;
+}
+
+// A picture as a texture. Its first row is at v = 0, as in a .glb, unless it is turned over.
+export const paint = async (source, turned) => cover(await picture(source), turned);
+// One that is only fetched when map.fetch() is called.
+export function later(source, turned) {
+  const map = cover(undefined, turned);
+  map.fetch = async () => { map.image ||= await picture(source); map.needsUpdate = true; };
+  return map;
+}
+function cover(image, turned = false) {
   const map = new CanvasTexture(image);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
@@ -147,4 +158,37 @@ export function burin() {
     mesh.add(new Mesh(mesh.geometry, ink));
   }
   return { line, width };
+}
+
+// Fine drawing flickers while it turns, where a line is thinner than a pixel. This draws a part of the view twice as large
+// aside and puts it down at half the size, so that every pixel is the mean of four.
+export function fine(renderer, samples = 4) {
+  const target = new WebGLRenderTarget(1, 1, { samples, resolveDepthBuffer: false });
+  target.texture.colorSpace = SRGBColorSpace;
+  target.texture.internalFormat = "RGBA8"; // As they are, for all its parts.
+  target.isXRRenderTarget = true; // It holds the same colours as the page's own canvas, and is drawn by the same programs.
+  const eye = new PerspectiveCamera(), sheet = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+    uniforms: { drawn: { value: target.texture } },
+    transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+    vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "uniform sampler2D drawn; varying vec2 at; void main() { gl_FragColor = texture2D(drawn, at); }",
+  }));
+  sheet.frustumCulled = false;
+  return {
+    // part: left, top, width and height, in pixels of the canvas, which has a size of [wide, high] before its sharpness.
+    draw(scene, camera, [left, top, w, h], [wide, high]) {
+      const { view } = camera, sharp = renderer.getPixelRatio(), k = 1 / sharp;
+      if (target.width !== 2 * w || target.height !== 2 * h) target.setSize(2 * w, 2 * h);
+      eye.copy(camera);
+      eye.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX + left * k, view.offsetY + top * k, w * k, h * k);
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(scene, eye);
+      renderer.setRenderTarget(null);
+      renderer.setViewport(left * k, high - (top + h) * k, w * k, h * k);
+      renderer.render(sheet, eye);
+      renderer.setViewport(0, 0, wide, high);
+    },
+    leave() { target.dispose(); },
+  };
 }
