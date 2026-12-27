@@ -427,6 +427,13 @@
   transform: none;
   transition-delay: 0s;
 }
+@media (hover: none) and (max-width: 520px) {
+  /* Clear of the words on arrival, beside the portrait if there is room. */
+  body[data-skin="manuscript"] .record.by-portrait {
+    bottom: max(16px + env(safe-area-inset-bottom), 100% - 238px);
+  }
+  .record.is-shown.is-moving { opacity: 0; transition: opacity 0.12s ease; }
+}
 .player p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .player__title { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.25; }
 .player__by { font-family: var(--font-display); font-size: 0.875rem; font-style: italic; line-height: 1.4; color: var(--ink-2); }
@@ -513,6 +520,10 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+@media (hover: none) and (max-width: 520px) and (prefers-reduced-motion: reduce) {
+  .record.is-shown { transition: opacity 0.12s ease !important; }
 }
 
 /* ── Where it does not belong ── */

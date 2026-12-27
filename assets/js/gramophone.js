@@ -472,6 +472,24 @@
     record.className = "record";
     record.innerHTML = disc;
 
+    // Leave the portrait on the first real scroll. Come back only at the very top.
+    const small = window.matchMedia("(hover: none) and (max-width: 520px)");
+    let high = scrollY <= 0, moving;
+    function settle() {
+      record.classList.toggle("by-portrait", high);
+      record.classList.remove("is-moving");
+    }
+    settle();
+    window.addEventListener("scroll", function () {
+      if (high ? scrollY < 8 : scrollY > 0) return;
+      high = !high;
+      window.clearTimeout(moving);
+      if (!small.matches || !record.classList.contains("is-shown")) return settle();
+      // Change places while invisible, never across a line of type.
+      record.classList.add("is-moving");
+      moving = window.setTimeout(settle, 150);
+    }, { passive: true });
+
     const player = document.createElement("div");
     player.className = "player";
     player.setAttribute("role", "group");
