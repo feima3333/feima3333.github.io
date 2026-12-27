@@ -1,0 +1,231 @@
+/* The stone ledge between the introduction and the publications, with the cup of coffee and the gramophone on it.
+   Three pictures stand here first. The same things in 3D come up over them (ledge.js), and everything is placed here
+   for both. --u is the measure: 100 of the units the models are made in, a little less than the gramophone's base. */
+.ms-ledge {
+  --u: calc(70px + (min(1184px, 100vw - 96px) - 342px) * 0.0428);
+  --axis: 135px; /* The middle of the portrait and the signature. The gramophone stands as far from the other end. */
+  --below: calc(var(--u) * 0.8);
+  position: relative;
+  z-index: 1; /* The open list of records may reach over what follows. */
+  height: calc(var(--u) * 2.11 + var(--below));
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ms-ledge > * {
+  position: absolute;
+}
+.ms-ledge > img,
+.ms-coffee img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+/* The front edge of the stone. It never moves on the page; the rest turns about it. */
+.ms-ledge__front {
+  inset: auto 0 var(--below);
+  height: 0;
+}
+/* The stone itself. Its ends keep their shape at any width. */
+.ms-ledge__front::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--u) * -0.7) -24px calc(var(--u) * -0.8);
+  border: solid transparent;
+  border-width: 0 calc(var(--u) * 1.2);
+  border-image: url("still-stone.webp?v=83") 0 254 fill / 0 calc(var(--u) * 1.2) stretch;
+}
+.ms-coffee {
+  bottom: calc(var(--below) - var(--u) * 0.09);
+  left: calc(var(--axis) - var(--u) * 1.295 * 0.559);
+  width: calc(var(--u) * 1.295);
+  pointer-events: none;
+}
+.ms-coffee canvas {
+  opacity: 0;
+}
+.ms-coffee .is-steaming {
+  opacity: 1;
+  transition: opacity 1.2s ease-out;
+}
+.ms-ledge > .ms-ledge__gramophone {
+  right: calc(var(--axis) - var(--u) * 1.1);
+  bottom: calc(var(--below) - var(--u) * 0.2);
+  width: calc(var(--u) * 4.4);
+}
+.ms-music {
+  right: calc(var(--axis) - var(--u) * 1.05);
+  bottom: var(--below);
+  width: calc(var(--u) * 1.85);
+  height: calc(var(--u) * 2.75);
+}
+/* Where a record lands. It follows the 3D. */
+.ms-ledge__disc {
+  position: absolute;
+  bottom: 27%;
+  left: 21%;
+  width: 45%;
+  height: 11%;
+  pointer-events: none;
+}
+/* The button lies over the gramophone, and its own drawing is not seen. */
+#manuscript .gramophone {
+  position: absolute;
+  inset: 0 !important; /* Where it was dragged to counts only on the homepage. */
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+}
+#manuscript .gramophone__art {
+  display: none;
+}
+.ms-music .records--card {
+  position: absolute;
+  right: calc(100% + 20px);
+  bottom: calc(var(--u) * 0.66);
+  max-height: none;
+}
+
+/* The box of records, where there is room for it. */
+.ms-ledge > .ms-ledge__crate {
+  right: calc(var(--axis) + var(--u) * 0.88);
+  bottom: calc(var(--below) + var(--u) * 0.1);
+  width: calc(var(--u) * 1.8);
+}
+@media (max-width: 640px) {
+  .ms-ledge > .ms-ledge__crate {
+    display: none;
+  }
+}
+/* Its buttons lie over the drawing (crate.js), and under it is the name of the one that is out. */
+.ms-crate {
+  inset: 0;
+  pointer-events: none;
+}
+.ms-crate button {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+#manuscript .ms-crate button:focus-visible {
+  outline: 0;
+}
+/* Marked only when it was reached by keyboard. */
+#manuscript .ms-crate.is-keyed button:focus-visible {
+  outline: 1px solid var(--ink-3);
+  outline-offset: 3px;
+  border-radius: 1px;
+}
+.ms-crate[hidden],
+.ms-crate [hidden] {
+  display: none;
+}
+.ms-crate__line {
+  position: absolute;
+  bottom: calc(var(--below) - var(--u) * 0.27 - 52px);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--ink-3);
+  white-space: nowrap;
+  translate: -50%;
+}
+.ms-crate__line span {
+  min-width: 190px;
+  text-align: center;
+}
+.ms-crate__line b {
+  display: block;
+  font: 600 1.0625rem/1.25 var(--font-display);
+  color: var(--ink);
+}
+.ms-crate__line small {
+  display: block;
+  font: italic 400 0.9375rem/1.3 var(--font-display);
+}
+.ms-crate .ms-crate__line button {
+  position: static;
+  width: 40px;
+  height: 40px;
+}
+.ms-crate__line button:hover {
+  color: var(--accent);
+}
+.ms-crate__line button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.ms-crate__line svg {
+  width: 9px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The 3D comes up over the pictures, which then go. */
+.ms-ledge__view {
+  opacity: 0;
+  pointer-events: none;
+}
+.is-live > .ms-ledge__view {
+  opacity: 1;
+  transition: opacity 0.4s ease-out;
+}
+.is-live > img,
+.is-live .ms-coffee img,
+.is-live > .ms-ledge__front::before {
+  visibility: hidden;
+  transition: visibility 0s 0.4s;
+}
+
+/* Less room: the ledge stands clear of the text, and the list keeps between the cup and the gramophone. */
+@media (max-width: 1060px) {
+  .ms-ledge {
+    height: calc(var(--u) * 2.95 + var(--below));
+  }
+  .ms-music .records--card {
+    right: calc(100% + 10px);
+    bottom: calc(var(--u) * -0.14);
+    width: min(420px, 100vw - 96px - 2 * var(--axis) - var(--u) * 1.5 - 20px);
+  }
+}
+/* No room between them: the list lies over the cup and hides it. */
+@media (max-width: 820px) {
+  .ms-music .records--card {
+    width: min(max(420px, 100vw - 96px - 2 * var(--axis) - var(--u) * 0.15), 100vw - 48px - var(--axis) - var(--u) * 0.8 - 18px);
+  }
+}
+@media (max-width: 880px) {
+  .ms-ledge {
+    --axis: calc(clamp(196px, 30vw, 256px) / 2);
+  }
+}
+@media (max-width: 640px) {
+  .ms-ledge {
+    --u: calc(70px + (100vw - 48px - 342px) * 0.0428);
+    --axis: 25.7%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-coffee .is-steaming,
+  .is-live > *,
+  .is-live .ms-coffee img,
+  .is-live > .ms-ledge__front::before {
+    transition: none;
+  }
+}
+@media print {
+  .ms-ledge {
+    display: none;
+  }
+}

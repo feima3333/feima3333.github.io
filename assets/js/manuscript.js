@@ -1,7 +1,6 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { gild, flatten } from "./gramophone-colour.js?v=83";
 import { coffee } from "./coffee.js?v=83";
 
 const ART = "assets/img/manuscript/";
@@ -65,12 +64,15 @@ function write(home) {
         <div>
           <p class="ms-label">${html(".profile__eyebrow")}</p>
           <h2 class="ms-question">${html(".profile__question")}</h2>
-          <div class="ms-ask">
-            <p class="ms-lead">${html(".profile__bio > .prose")}</p>
-            <div class="ms-music"></div>
-          </div>
+          <p class="ms-lead">${html(".profile__bio > .prose")}</p>
         </div>
       </section>
+      <div class="ms-ledge">
+        <i class="ms-ledge__front"></i>
+        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=83" draggable="false" alt="">
+        <img class="ms-ledge__gramophone" src="assets/ledge/still-gramophone.webp?v=83" draggable="false" alt="">
+        <div class="ms-music"><i class="ms-ledge__disc"></i></div>
+      </div>
       <section id="ms-publications">
         <h2 class="ms-head">Publications</h2>
         <div class="ms-shelf bookshelf">
@@ -289,9 +291,11 @@ export function createManuscript(rollUpAsked) {
   const page = $(".ms-page", sheet);
   const images = ["vellum", "back", "garland-warm", "wax"].map((name) => Object.assign(new Image(), { src: `${ART}${name}.webp` }));
   // The steam waits while a book is off the shelf.
-  const mug = coffee(() => !!document.querySelector(".bookshelf--layer.is-away"));
-  $(".ms-music", sheet).before(mug.cup);
-  images.push($(".ms-face", sheet), $("img", mug.cup));
+  const reading = () => !!document.querySelector(".bookshelf--layer.is-away");
+  const mug = coffee(reading);
+  const table = $(".ms-ledge", sheet), corner = $(".ms-music", sheet);
+  corner.before(mug.cup);
+  images.push($(".ms-face", sheet), ...$$("img", table));
   const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
   const roll = createRoll(images[1]);
   const dim = document.createElement("div"); // The homepage darkens a little under the roll.
@@ -367,36 +371,31 @@ export function createManuscript(rollUpAsked) {
     scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
   });
 
-  // There is one gramophone. It moves with the reader, so the music never breaks.
-  // While the roll passes it stands on the homepage, and a picture of it keeps its place here.
-  const gramophone = $("[data-gramophone]"), corner = $(".ms-music", sheet);
+  // The ledge with the cup and the gramophone is 3D too (assets/ledge/), and is made the same way, before the shelf.
+  let ledge = null;
+  function loadLedge() {
+    ledge ||= rest()
+      .then(() => import("../ledge/ledge.js?v=83"))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest, busy: reading }))
+      .catch((error) => {
+        console.info("The ledge stays a picture.", error);
+        return null;
+      });
+    return ledge;
+  }
+
+  // There is one gramophone to press. It moves with the reader, so the music never breaks. Its line drawing is seen on
+  // the homepage only; here it lies unseen over the one on the ledge, which shows what it does.
+  const gramophone = $("[data-gramophone]");
   function carry(home) {
     if (!gramophone) return;
-    const pair = $(".page .footer__pair"), moves = gramophone.parentNode !== (home ? pair : corner);
-    if (moves) gramophone.dispatchEvent(new Event("carry")); // Its list closes.
-    if (home) {
-      const picture = document.createElement("span");
-      picture.className = "gramophone";
-      picture.dataset.state = gramophone.dataset.state;
-      picture.setAttribute("aria-hidden", "true");
-      picture.style.cssText = `--label: ${gramophone.style.getPropertyValue("--label") || "var(--accent)"}`;
-      picture.append($("svg", gramophone).cloneNode(true));
-      // Moving it when it is there already would lose the keyboard's place.
-      if (moves) pair.prepend(gramophone);
-      corner.replaceChildren(picture);
-    } else corner.replaceChildren(gramophone);
-    if (moves) window.dispatchEvent(new Event("resize")); // It takes its place there.
+    const pair = $(".page .footer__pair");
+    if (gramophone.parentNode === (home ? pair : corner)) return;
+    gramophone.dispatchEvent(new Event("carry")); // Its list closes.
+    (home ? pair : corner).prepend(gramophone);
+    window.dispatchEvent(new Event("resize")); // It takes its place there.
   }
-  // In walnut and brass here, a line drawing on the homepage.
-  const colours = gramophone && gild($("svg", gramophone));
-  if (colours) sheet.append(colours);
   carry(true);
-  const flat = colours && flatten($("svg", gramophone), colours, 126).then((done) => {
-    if (!done) return;
-    colours.remove();
-    const copy = $("svg", corner);
-    if (copy && !corner.contains(gramophone)) copy.replaceWith($("svg", gramophone).cloneNode(true));
-  });
 
   // The manuscript has one colouring. The saved theme comes back with the homepage.
   function light(only) {
@@ -442,7 +441,7 @@ export function createManuscript(rollUpAsked) {
   }
   // A slow or missing image does not hold up the text for long.
   function ready() {
-    const all = Promise.allSettled([figure, flat, ...images.map((image) => image.decode())]);
+    const all = Promise.allSettled([figure, ...images.map((image) => image.decode())]);
     return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
   }
   // The first picture of the opening: the clear foot of the roll's shadow and one pixel of the sheet, in the corner, are
@@ -494,7 +493,7 @@ export function createManuscript(rollUpAsked) {
       });
       await ready();
       const wax = $(".wax", roll.box);
-      const parts = [...$$(".ms-page, .ms-page > *, .ms-wrap > *, .ms-music, .ms-face, .ms-sign, .ms-shelf, .ms-figure", sheet), wax];
+      const parts = [...$$(".ms-page, .ms-page > *, .ms-wrap > *, .ms-face, .ms-sign, .ms-shelf, .ms-figure", sheet), wax];
       const show = (value) => { for (const part of parts) part.style.visibility = value; };
       const without = (what) => { sheet.dataset.without = what; };
       // The seal of the homepage, the way it looks under a pointer.
@@ -578,7 +577,7 @@ export function createManuscript(rollUpAsked) {
       // Once everything has been drawn, the sheet costs more under the pointer than it saves after the click.
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
-      if (!touching) loadShelf();
+      if (!touching) { loadLedge(); loadShelf(); }
       else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=83", import.meta.url).href }));
     },
     // The pointer has left again.
@@ -593,6 +592,7 @@ export function createManuscript(rollUpAsked) {
     unroll(begin, moves, done) {
       wanted = false;
       bare();
+      loadLedge();
       loadShelf();
       sketch();
       const first = fresh;
@@ -631,12 +631,14 @@ export function createManuscript(rollUpAsked) {
       note.hidden = true;
       quiet = performance.now() + 600;
       setTimeout(() => mug.steam(isOpen), 600);
+      loadLedge().then((made) => isOpen && made?.show());
       draw();
     },
     pack() {
       isOpen = false;
       mug.steam(false);
       ask(false);
+      if (ledge) ledge.then((made) => made?.hide());
       if (shelf) shelf.then((books) => books && books.hide());
       light(false);
       carry(true);

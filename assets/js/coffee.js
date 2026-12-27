@@ -1,4 +1,5 @@
-// The cup of coffee in the manuscript: a picture (coffee.webp) and, over it, live steam (veil.js).
+// The cup of coffee in the manuscript: live steam (veil.js) over a picture, or over the 3D cup of
+// assets/ledge/, which then puts this box where its rim is.
 // This file says where the steam stands on the picture and when it moves.
 import { veil } from "./veil.js?v=83";
 
@@ -7,7 +8,7 @@ export function coffee(busy = () => false) {
   const cup = document.createElement("div");
   cup.className = "ms-coffee";
   cup.setAttribute("aria-hidden", "true");
-  cup.innerHTML = '<img src="assets/img/manuscript/coffee.webp?v=83" width="480" height="384" draggable="false" alt=""><canvas></canvas>';
+  cup.innerHTML = '<img src="assets/ledge/still-cup.webp?v=83" width="411" height="329" draggable="false" alt=""><canvas></canvas>';
   const canvas = cup.querySelector("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   let steam = null, time = 0, on = false, seen = false, frame = 0, last = 0;
 
@@ -27,15 +28,13 @@ export function coffee(busy = () => false) {
       steam.render(0);
       drawn = true;
       last = now;
-      canvas.classList.add("is-steaming"); // It rises into sight (coffee.css).
+      canvas.classList.add("is-steaming"); // It rises into sight (ledge.css).
     } else if (now - last < 31) {
-      steam.work(time);
-      steam.work(time);
+      for (let i = 0; i < 3; i++) steam.work(time); // None is left for the frame that draws.
     } else {
       time += Math.min(now - last, 50) * 0.001; // After a wait it goes on from where it was.
       last = now;
       steam.render(time);
-      steam.work(time);
     }
   }
   function start() {

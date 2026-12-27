@@ -313,6 +313,20 @@
     }, 480);
   }
 
+  // For the box of records on the ledge in the manuscript (assets/ledge/crate.js). pick() is called inside the click, and
+  // is true when a record is to come: landed() says that it lies on the turntable.
+  button.records = {
+    list: records,
+    current: () => records.indexOf(track),
+    pick: function (i, label) {
+      const other = records[i] !== track;
+      if (other) change(label);
+      choose(records[i]);
+      return other;
+    },
+    landed: land,
+  };
+
   // Without the sleeves: plain rows.
   function rows() {
     const rows = document.createElement("ol");
@@ -387,7 +401,8 @@
       shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
     }
     button.setAttribute("aria-expanded", "true");
-    seat(shelf, button.querySelector(".gr"));
+    // A record lands on the turntable: the one in this drawing, or the 3D one in the manuscript (assets/ledge/).
+    seat(shelf, button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr"));
   }
 
   button.setAttribute("aria-expanded", "false");
