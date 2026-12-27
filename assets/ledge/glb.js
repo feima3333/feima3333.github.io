@@ -19,31 +19,52 @@ export function shape(parts, index) {
 // Where the browser can take a picture apart aside, the page is not held up by it. Older Safaris cannot be trusted with the
 // clear parts of one, so there it is done the plain way.
 const ASIDE = "createImageBitmap" in window && !/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-export async function hand(renderer, map) {
-  const image = map.image, bitmap = ASIDE && (await createImageBitmap(image, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => null));
-  if (bitmap) map.image = bitmap;
-  renderer.initTexture(map);
-  map.image = image;
-  if (bitmap) bitmap.close();
+// wanted() is asked again just before, as taking it apart needs a while.
+export async function hand(renderer, map, wanted) {
+  const { file } = map, bitmap = file && (await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => null));
+  if (file && !bitmap) {
+    map.image = await unpack(file);
+    map.file = null;
+  }
+  if (wanted()) {
+    if (bitmap) map.image = bitmap;
+    renderer.initTexture(map);
+  }
+  if (!bitmap) return;
+  map.image = null; // It is on the graphics card, and is taken from the file again when it has to go there again.
+  bitmap.close();
 }
 
-async function picture(source) {
-  const image = new Image();
-  image.src = source;
+// source: a file, or where it is. Handed over as a file, a picture is taken apart aside; an <img> would be done on the spot.
+async function unpack(source) {
+  const image = new Image(), url = source instanceof Blob ? URL.createObjectURL(source) : source;
+  image.src = url;
   await image.decode();
+  if (url !== source) URL.revokeObjectURL(url);
   return image;
+}
+async function fill(map, source) {
+  if (!ASIDE) map.image = await unpack(source);
+  else if (source instanceof Blob) map.file = source;
+  else {
+    const response = await fetch(source);
+    if (!response.ok) throw new Error(`${source}: ${response.status}`);
+    map.file = await response.blob();
+  }
+  map.needsUpdate = true;
+  return map;
 }
 
 // A picture as a texture. Its first row is at v = 0, as in a .glb, unless it is turned over.
-export const paint = async (source, turned) => cover(await picture(source), turned);
+export const paint = (source, turned) => fill(cover(turned), source);
 // One that is only fetched when map.fetch() is called.
 export function later(source, turned) {
-  const map = cover(undefined, turned);
-  map.fetch = async () => { map.image ||= await picture(source); map.needsUpdate = true; };
+  const map = cover(turned);
+  map.fetch = () => fill(map, source);
   return map;
 }
-function cover(image, turned = false) {
-  const map = new CanvasTexture(image);
+function cover(turned = false) {
+  const map = new CanvasTexture(null);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
   map.flipY = false;
@@ -70,8 +91,7 @@ export async function read(url) {
 
   const pictures = await Promise.all(images.map(({ bufferView, mimeType }) => {
     const view = bufferViews[bufferView];
-    const url = URL.createObjectURL(new Blob([new Uint8Array(file, start + (view.byteOffset || 0), view.byteLength)], { type: mimeType }));
-    return paint(url).finally(() => URL.revokeObjectURL(url));
+    return paint(new Blob([new Uint8Array(file, start + (view.byteOffset || 0), view.byteLength)], { type: mimeType }));
   }));
   // The picture of a material, and whether one sees through it.
   function look(i) {
@@ -174,21 +194,44 @@ export function fine(renderer, samples = 4) {
     fragmentShader: "uniform sampler2D drawn; varying vec2 at; void main() { gl_FragColor = texture2D(drawn, at); }",
   }));
   sheet.frustumCulled = false;
+  const gl = renderer.getContext();
+  let fresh = true, poor = false; // The graphics card had no room for it.
+  function whole() {
+    const { __webglFramebuffer, __webglMultisampledFramebuffer } = renderer.properties.get(target);
+    const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    const good = [__webglFramebuffer, __webglMultisampledFramebuffer].every((one) => {
+      if (!one) return true;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, one);
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+    return good;
+  }
   return {
     // part: left, top, width and height, in pixels of the canvas, which has a size of [wide, high] before its sharpness.
+    // False where it cannot: then it has to be drawn the plain way.
     draw(scene, camera, [left, top, w, h], [wide, high]) {
-      const { view } = camera, sharp = renderer.getPixelRatio(), k = 1 / sharp;
-      if (target.width !== 2 * w || target.height !== 2 * h) target.setSize(2 * w, 2 * h);
+      if (poor) return false;
+      const { view } = camera, sharp = renderer.getPixelRatio(), k = 1 / sharp, W = Math.round(wide * sharp), H = Math.round(high * sharp);
+      if (target.width !== 2 * w || target.height !== 2 * h) { target.setSize(2 * w, 2 * h); fresh = true; }
       eye.copy(camera);
-      eye.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX + left * k, view.offsetY + top * k, w * k, h * k);
+      eye.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX + (left / W) * wide, view.offsetY + (top / H) * high, (w / W) * wide, (h / H) * high);
       renderer.setRenderTarget(target);
+      if (fresh && !whole()) {
+        poor = true;
+        renderer.setRenderTarget(null);
+        target.dispose();
+        return false;
+      }
+      fresh = false;
       renderer.clear();
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);
-      renderer.setViewport(left * k, high - (top + h) * k, w * k, h * k);
+      renderer.setViewport(left * k, (H - top - h) * k, w * k, h * k);
       renderer.render(sheet, eye);
       renderer.setViewport(0, 0, wide, high);
+      return true;
     },
-    leave() { target.dispose(); },
+    leave() { target.dispose(); fresh = true; },
   };
 }

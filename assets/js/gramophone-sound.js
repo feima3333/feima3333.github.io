@@ -132,7 +132,7 @@ export function sound(button) {
   async function listen() {
     measured = {};
     try {
-      const all = await (await fetch("assets/audio/loudness.json?v=91")).json();
+      const all = await (await fetch("assets/audio/loudness.json?v=92")).json();
       for (const [name, text] of Object.entries(all)) measured[name] = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     } catch { /* They are all as deep, then. */ }
   }
