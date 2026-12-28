@@ -1,11 +1,11 @@
 // The files of the ledge. They can be sent for before anything is made of them: bring() is cheap enough for the moment
 // the roll comes down, and ledge.js then finds them here.
 const kept = new Map();
-let second = null; // The first file that is asked for once more.
+let round = {};
 export const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
 export const NEEDED = ["stone.webp", "wall.webp", "ends.webp", "cup-in.webp", "cup-out.webp", "cup-dish.webp", "cup-spoon.webp", "gramophone-shadow.webp", "crate-labels.webp", "cup.glb", "pen.glb"];
 export const BOX = ["crate-wood.webp", "crate-sleeves.webp", "crate-shadow.webp"];
-export const gramophone = () => (PHONE.matches ? "gramophone-small.glb" : "gramophone.glb");
+export const gramophone = (phone = PHONE.matches) => (phone ? "gramophone-small.glb" : "gramophone.glb");
 
 async function send(name) {
   const response = await fetch(new URL(`${name}?v=103`, import.meta.url));
@@ -22,7 +22,7 @@ function call() {
 }
 export function bring() {
   call();
-  second = null;
+  round = {};
   for (const name of [gramophone(), ...NEEDED, ...(PHONE.matches ? [] : BOX)]) {
     if (kept.has(name)) continue;
     const file = send(name);
@@ -31,17 +31,37 @@ export function bring() {
   }
 }
 export async function file(name) {
-  const early = kept.get(name);
+  const early = kept.get(name), mine = round;
   kept.delete(name);
   if (!early) return send(name);
   try {
     return await early;
-  } catch (_) {
+  } catch (error) {
     // One goes ahead. If the site is down, or the line, the others need not ask it again.
-    if (!second) return (second = send(name));
-    await second;
+    if (mine !== round) throw error;
+    if (!mine.second) {
+      const retry = send(name);
+      mine.second = retry.then(() => true, () => false);
+      return retry;
+    }
+    if (!(await mine.second) || mine !== round) throw error;
     return send(name);
   }
 }
 // The picture that stands there first. A phone has its own, with the drawings and the places that its 3D has.
 export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=103` : `assets/ledge/still-${name}.webp?v=103`);
+PHONE.addEventListener("change", () => {
+  // It may turn back while the file is still coming.
+  const spare = gramophone(!PHONE.matches), file = kept.get(spare);
+  const drop = () => { if (spare !== gramophone() && kept.get(spare) === file) kept.delete(spare); };
+  file?.then(drop, drop);
+  for (const name of ["cup", "pen", "gramophone", "gramophone-on"]) {
+    const picture = document.querySelector(`.ms-ledge img[src*="-${name}.webp"]`), src = still(name);
+    if (!picture || picture.getAttribute("src") === src) continue;
+    const old = picture.src, next = new Image();
+    next.src = src;
+    next.decode().then(() => {
+      if (picture.src === old && still(name) === src) picture.src = src;
+    }).catch(() => {});
+  }
+});
