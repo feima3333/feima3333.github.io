@@ -771,7 +771,7 @@ export function createManuscript(rollUpAsked) {
       stock("auto");
       // Once everything has been drawn, the sheet costs more under the pointer than it saves after the click.
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
-      if (!TOUCH && waitForPress()) return; // Keyboard focus would otherwise start both drawings.
+      if (!TOUCH && navigator.connection?.saveData) return; // Keyboard focus would otherwise start both drawings.
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
       else if (!shelf && !$('link[rel="modulepreload"][href*="/bookshelf.js"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=106", import.meta.url).href }));
