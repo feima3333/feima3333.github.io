@@ -475,6 +475,15 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   const COARSE = 0.7;
   // A computer with a weak graphics card works the way a phone does. prepare() finds out.
   let thrifty = LEAN, floor = COARSE;
+  let compact = false, measured = false;
+  const gl = renderer.getContext();
+  // Try the smaller targets only on a Windows desktop with a mouse. A missing adapter name keeps the old path.
+  const desktop = !LEAN && !navigator.maxTouchPoints && navigator.platform === "Win32" && row === real;
+  const debug = desktop && gl.getExtension("WEBGL_debug_renderer_info");
+  const candidate = debug && /Radeon|Intel/.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+  const large = () => screen.w >= 1760 && screen.h >= 1200 && screen.w * screen.h * sharp() ** 2 > 4e6;
+  // A window around the shelf, at one screen pixel per texel. Only the book travelling out of it needs a wider view.
+  const crop = real.viewport.clone().set(0, 0, 1, 1), bookView = crop.clone(), reading = candidate ? target() : null;
   let fine = 1, allowed = 1, pace = 1, late = 0, begun = 0, lately = [];
   const shapeMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
     vertexShader: "varying vec3 n;varying float d;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;d=-p.z;gl_Position=projectionMatrix*p;}",
@@ -483,9 +492,9 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   const depth = new THREE.ShaderMaterial({ vertexShader: "void main(){gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));}", fragmentShader: "void main(){gl_FragColor=vec4(1.);}" });
   const pencil = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor,
-    uniforms: { light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 }, strokes: { value: strokes.texture }, before: { value: before.texture }, part: { value: 0 }, fade: { value: 0 }, fine: { value: 1 } },
+    uniforms: { bookView: { value: bookView }, crop: { value: crop }, light: { value: light.texture }, shape: { value: shape.texture }, real: { value: real.texture }, row: { value: row.texture }, has: { value: new THREE.Vector2() }, px: { value: V(1, 1, 1) }, slide: { value: 0 }, away: { value: 0 }, strokes: { value: strokes.texture }, before: { value: before.texture }, part: { value: 0 }, fade: { value: 0 }, fine: { value: 1 } },
     vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row,strokes,before;uniform vec3 px;uniform float slide,away,fade,fine;uniform int part;uniform vec2 has;
+    fragmentShader: `varying vec2 q;uniform sampler2D light,shape,real,row,strokes,before;uniform vec3 px;uniform vec4 crop,bookView;uniform float slide,away,fade,fine;uniform int part;uniform vec2 has;
   vec4 colour(vec4 R){gl_FragColor=vec4(R.a>.001?R.rgb/R.a:vec3(0.),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -505,14 +514,15 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   float behind(vec2 k,float over){return min(max(k.x*(1.-over),k.y*mix(1.,.8,over)),.94);}
   void main(){
     if(part==2){ // Over the strokes that were kept.
-      vec4 taken=colour(texture2D(real,q*fine)),full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
-      float a=behind(texture2D(strokes,q).rg,full.a)*(1.-taken.a);
-      if(fade<1.)a=mix(behind(texture2D(before,q).rg,full.a)*(1.-taken.a*away),a,fade); // The book's own strokes go as it leaves.
+      vec4 taken=colour(texture2D(real,(q*bookView.zw+bookView.xy)*fine)),full=taken+colour(texture2D(row,q))*has.y*(1.-.88*away)*(1.-taken.a);
+      vec2 u=(q-crop.xy)/crop.zw;
+      float a=behind(texture2D(strokes,u).rg,full.a)*(1.-taken.a);
+      if(fade<1.)a=mix(behind(texture2D(before,u).rg,full.a)*(1.-taken.a*away),a,fade); // The book's own strokes go as it leaves.
       a*=1.-.9*away;
       gl_FragColor=vec4(vec3(.36,.24,.155)*mix(1.,.55,full.a)*a,a)+full*(1.-a);
       return;
     }
-    vec2 p=q/px.xy/px.z; p.y-=slide; // css pixels that travel with the page
+    vec2 p=(q*crop.zw+crop.xy)/(px.xy*crop.zw)/px.z; p.y-=slide; // css pixels that travel with the page
     vec2 j=(vec2(n(p*.045),n(p*.045+31.))-.5)*2.6*px.xy*px.z, j2=(vec2(n(p*.03+77.),n(p*.03+9.))-.5)*4.2*px.xy*px.z;
     vec4 L=texture2D(light,q); float g=L.a>.001?dot(L.rgb/L.a,vec3(.3,.59,.11))*.5:1.;
     float solid=step(.01,texture2D(shape,q).w);
@@ -578,6 +588,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   }
   // The same in two frames, while nobody waits for it: with the book on the shelf, or lying open.
   async function keepSoon(b) {
+    if (compact) frameShelf();
     if (paired && kept === lift) {
       // The empty shelf still fits. Only the book's shadow changes when it leans out.
       if (!LEAN && keptHover !== shelfHover(b)) half(b, true);
@@ -589,17 +600,30 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     await idle();
     if (shown && current === held && !closing && kept === null && lift === from) keep(b, true);
   }
+  // Clip the original projection, leaving hit tests, weight of line and the phase of the hatching alone.
+  function frameShelf() {
+    const x = Math.floor((size.x - real.width) / 2);
+    const centre = (pencil.uniforms.slide.value - shelf.clientHeight / 2) * sharp();
+    const y = clamp(Math.round(centre - real.height / 2), 0, size.y - real.height);
+    crop.set(x / size.x, y / size.y, real.width / size.x, real.height / size.y);
+    for (const t of [light, shape, real]) t.viewport.set(-x, -y, size.x, size.y);
+  }
+  let readAt = null; // The last frame of the turn already drew the open book at full size.
   // Without `show` the passes run and the screen stays as it is.
   function draw(show = true) {
     const taken = all.find((o) => o.p > 0) || settling, others = all.filter((o) => o !== taken);
     pencil.uniforms.away.value = taken ? WAY.away(taken.p) : 0;
     const { has, part, fade } = pencil.uniforms;
+    const small = compact && show;
+    if (small && current?.p === 1 && readAt === current) return;
+    if (small) readAt = current?.p === 1 ? current : null;
+    if (small && (!taken || kept === null || !pictureView)) frameShelf();
     // While the shelf turns out of its picture's angle, the strokes that were kept fade as they are: drawing them anew for
     // every frame is what makes a phone stumble.
     const turning = !!pictureView && kept !== null;
     const sudden = setsOff && kept !== lift && !turning; // Taken before the strokes were there: it sets off first.
     setsOff = false;
-    if (thrifty && taken && !sudden && (LEAN || taken.p < 1)) {
+    if (thrifty && taken && (small || (!sudden && (LEAN || taken.p < 1)))) {
       // While the book is up the shelf hardly shows, so there it can wait until nothing moves.
       if (show && kept !== lift && !turning && ((!LEAN && kept === null) || taken.p < 0.3 || !taken.goal || taken.p === 1)) keep(taken, false);
       // Clicked before idle, or moved since then: never blend in the wrong silhouette.
@@ -615,7 +639,9 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       part.value = 0;
       if (all.length > 1) kept = null; // The row now holds every book.
     }
-    pencil.uniforms.fine.value = fine;
+    const surface = small && taken?.p === 1 ? reading : real;
+    pencil.uniforms.real.value = surface.texture;
+    pencil.uniforms.fine.value = small && taken && surface === real ? 1 : fine;
     // A picture that was not drawn this time still holds an earlier one, so it is left out.
     has.value.set(taken ? 1 : 0, others.length ? 1 : 0);
     if (taken) {
@@ -626,16 +652,31 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       wall.visible = true; wall.material.opacity = 0.16 * pencil.uniforms.away.value;
       furniture.traverse((o) => { o.castShadow = false; });
       renderer.shadowMap.needsUpdate = true;
-      real.viewport.set(0, 0, Math.round(real.width * fine), Math.round(real.height * fine));
-      pass(real);
-      real.viewport.set(0, 0, real.width, real.height);
+      // Match the closed book at first. Widen the view as it comes forward, keeping its centre on the same pixel.
+      if (small && surface === real) {
+        const k = 1 - ease(taken.p, 0.03, 0.24);
+        const x = -Math.round(crop.x * size.x * k), y = -Math.round(crop.y * size.y * k);
+        const w = Math.round(mix(real.width, size.x, k)), h = Math.round(mix(real.height, size.y, k));
+        real.viewport.set(x, y, w, h);
+        bookView.set(x / real.width, y / real.height, w / real.width, h / real.height);
+      } else {
+        bookView.set(0, 0, 1, 1);
+        surface.viewport.set(0, 0, Math.round(surface.width * fine), Math.round(surface.height * fine));
+      }
+      pass(surface);
+      surface.viewport.set(0, 0, surface.width, surface.height);
       furniture.traverse((o) => { o.castShadow = true; });
       wall.material.opacity = drawn;
       others.forEach((o) => { o.root.visible = true; });
     }
     wall.visible = true;
     renderer.setRenderTarget(null);
-    if (show) { renderer.clear(); renderer.render(paint, eye); }
+    if (show) {
+      renderer.clear();
+      if (small && !taken) renderer.setViewport(-real.viewport.x / sharp(), -real.viewport.y / sharp(), real.width / sharp(), real.height / sharp());
+      renderer.render(paint, eye);
+      if (small && !taken) renderer.setViewport(0, 0, screen.w, screen.h);
+    }
   }
 
   // ── one book ─────────────────────────────────────────────────────────────
@@ -1054,6 +1095,14 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     }
     return [part, least];
   }
+  // The compact target covers a quarter of the screen. Recheck it at the same size after startup.
+  async function pairTime() {
+    const from = performance.now();
+    pass(row); pass(row);
+    renderer.setRenderTarget(null);
+    await finished();
+    return performance.now() - from;
+  }
   // A good card can be caught at a bad moment. So it is asked again when all has been quiet for a while.
   async function reconsider(b) {
     const taken = () => !shown || current || closing || document.hidden || stops.signal.aborted;
@@ -1061,8 +1110,12 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       await new Promise((go) => setTimeout(go, wait));
       while (!stops.signal.aborted && (taken() || !b.ready || performance.now() - stirred < 1200)) await new Promise((go) => setTimeout(go, 1000));
       if (stops.signal.aborted || !thrifty) return;
-      const [, took] = await weigh(b, taken, false);
-      if (!taken() && took <= ENOUGH) { thrifty = false; allowed = 1; return; }
+      const small = compact;
+      const took = small ? await pairTime() : (await weigh(b, taken, false))[1];
+      if (taken() || small !== compact || took > (small ? ENOUGH / 2 : ENOUGH)) continue;
+      thrifty = false; allowed = 1;
+      if (small) { measured = false; resize(); }
+      return;
     }
   }
   // When a book is taken its pages are still made, a piece in each frame, before it is open far enough to show them. The
@@ -1130,6 +1183,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       }
     }
     b.ready = true;
+    if (compact) reconsider(b);
     wake(); // Once that is over, the strokes.
   }
   // The fade at the foot of the screen, which comes with an open book, is a new kind of drawing to the browser. Making it
@@ -1344,7 +1398,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     const dt = clamp(past, 0.001, slow > 2 ? 0.1 : LATE);
     last = now;
     // Hover already draws at full cost. A sustained run can disprove a busy startup.
-    if (!LEAN && thrifty && !current && !closing) {
+    if (!LEAN && !compact && thrifty && !current && !closing) {
       quick = past > 0 && past <= 0.017 && !empty ? quick + 1 : 0;
       if (quick >= 10) { thrifty = false; allowed = 1; }
     }
@@ -1367,6 +1421,10 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   let sized = "", room = "";
   // Pictures that are never drawn stay as small as they were made.
   function fit(w, h) {
+    if (compact) {
+      reading.setSize(w, h);
+      w = Math.ceil(w / 2); h = Math.ceil(h / 2);
+    }
     for (const t of [light, shape, real, row, ...(thrifty ? [strokes, before] : [])]) t.setSize(w, h);
     for (const t of [real, row, light]) if (t.samples) share(t);
   }
@@ -1382,10 +1440,14 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       renderer.setSize(screen.w, screen.h, false);
     }
     renderer.getDrawingBufferSize(size);
+    const was = compact;
+    compact = measured && large();
+    if (was && !compact) { crop.set(0, 0, 1, 1); reading.dispose(); thrifty = false; floor = COARSE; allowed = 1; }
+    if (compact) { thrifty = true; floor = allowed = 0.5; }
     fit(size.x, size.y);
-    kept = null; empty = false;
+    kept = readAt = null; empty = false;
     for (const o of [type, ...links]) put(o, ""); // Laid again once the page is at rest, or when the book is open.
-    pencil.uniforms.px.value.set(1 / size.x, 1 / size.y, renderer.getPixelRatio());
+    pencil.uniforms.px.value.set(1 / real.width, 1 / real.height, renderer.getPixelRatio());
     printCamera.aspect = camera.aspect = screen.w / screen.h;
     printCamera.updateProjectionMatrix();
     camera.updateProjectionMatrix();
@@ -1461,14 +1523,42 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     }
     // At full size too before it is shown: a strong card as well needs several frames to make room for these pictures.
     const between = () => { renderer.getContext().flush(); return LEAN || asked() ? rest() : rest.over(finished()); };
-    // Someone who waits for the book is spared drawing all of it twice.
-    if (!LEAN && !asked()) { resize(); await between(); }
-    for (const part of sketch()) await between();
-    pass(row);
-    await between();
-    draw(false);
-    await between();
-    if (!LEAN && asked()) { resize(); await between(); }
+    // A click can interrupt weigh(). Time two quarter-area passes now, before showing even the first frame.
+    // Only if every pair already takes half a frame do we need the smaller targets.
+    if (candidate && large()) {
+      fit(Math.ceil(innerWidth * sharp() / 2), Math.ceil(innerHeight * sharp() / 2));
+      pass(row);
+      await rest.over(finished());
+      let shortest = Infinity;
+      for (let i = 0; i < 3 && shortest > ENOUGH / 2; i++) {
+        shortest = Math.min(shortest, await rest.over(pairTime()));
+      }
+      measured = shortest > ENOUGH / 2;
+    }
+    if (!LEAN && (!asked() || measured)) { resize(); await between(); }
+    if (compact) {
+      await apart(paint, strokes);
+      await between();
+      pass(reading);
+      await between();
+      half(all[0], true);
+      if (asked()) {
+        // Bind the pages while the card finishes the shadow. An early click left no idle time for them.
+        all[0].printed = paperPage(all[0].data);
+        await rest();
+        all[0].bind();
+        await rest.over(finished());
+      } else {
+        await between();
+        half(all[0], false); await between();
+      }
+    }
+    if (!compact || !asked()) {
+      for (const part of sketch()) await between();
+      pass(row); await between();
+      draw(false); await between();
+    }
+    if (!LEAN && asked() && !measured) { resize(); await between(); }
     if (LEAN && all[0].rest) { await apart(paint, strokes); half(all[0], false); await rest(); } // It has no place while the manuscript is closed.
   }
 
