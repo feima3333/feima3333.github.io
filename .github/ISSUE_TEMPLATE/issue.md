@@ -5,7 +5,7 @@ title: ""
 labels: ""
 ---
 
-<!-- Title: one plain sentence that says what is wrong or wanted. -->
+<!-- Title: one plain sentence that says what is wrong or wanted. Write everything in plain words, as a visitor would say it. -->
 
 **What is wrong, or what is wanted**
 

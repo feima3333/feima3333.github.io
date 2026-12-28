@@ -10,6 +10,20 @@
 - Write the commit to go back to in every pull request.
 - Keep keys, private notes and personal data out of issues, pull requests and commits.
 
+## Write in plain words
+
+Someone who has never seen the code should understand an issue or a pull request after one reading.
+
+- Say first what is wrong or what changed, as a visitor would see it.
+- Use short sentences and everyday words. Leave out file and function names unless the reader needs them.
+- Do not defend the work. No disclaimers, no list of everything that was considered. What was not tested gets one sentence.
+- Keep the checks strict and the text short. Long evidence goes in the folded part.
+- If the text still reads like a report, someone else rewrites it before it is posted. The numbers stay as they are.
+
+| Hard to read | Plain |
+| --- | --- |
+| On touch input the shelf's upgrade from the static fallback is gated on completion of the ledge colour transition. No claim is made about other devices, and results may vary with network and thermal state. | On a phone, the bookshelf stays a flat picture until the ledge has its colour. That takes about 5 seconds. Not tested on an iPad. |
+
 ## Who merges
 
 | Merge without asking | Ask the site's owner first |

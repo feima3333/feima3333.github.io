@@ -1,4 +1,4 @@
-<!-- Short and plain, for someone who has not read the code. Delete these comments. -->
+<!-- Plain words, for someone who has never seen the code. No disclaimers. See "Write in plain words" in AGENTS.md. Delete these comments. -->
 
 Closes #
 
