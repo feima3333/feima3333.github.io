@@ -3,6 +3,7 @@
 const kept = new Map();
 export const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
 export const NEEDED = ["stone.webp", "wall.webp", "ends.webp", "cup-in.webp", "cup-out.webp", "cup-dish.webp", "cup-spoon.webp", "gramophone-shadow.webp", "crate-labels.webp", "cup.glb", "pen.glb"];
+export const BOX = ["crate-wood.webp", "crate-sleeves.webp", "crate-shadow.webp"];
 export const gramophone = () => (PHONE.matches ? "gramophone-small.glb" : "gramophone.glb");
 
 async function send(name) {
@@ -10,8 +11,17 @@ async function send(name) {
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return response.blob();
 }
+// What makes them: asked for in one go, not one after another.
+let called = false;
+function call() {
+  if (called) return;
+  called = true;
+  for (const name of ["ledge.js?v=103", "glb.js?v=103", "crate.js?v=103", "pen.js?v=103", "../bookshelf/three.js?v=2"])
+    document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(name, import.meta.url).href }));
+}
 export function bring() {
-  for (const name of [gramophone(), ...NEEDED]) {
+  call();
+  for (const name of [gramophone(), ...NEEDED, ...(PHONE.matches ? [] : BOX)]) {
     if (kept.has(name)) continue;
     const file = send(name);
     file.catch(() => kept.delete(name)); // It is asked for once more when it is needed.

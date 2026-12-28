@@ -668,7 +668,7 @@ export function createManuscript(rollUpAsked) {
       early = true;
       // The homepage has its own files first, and then what the seal needs to answer: on a slow line they would wait for these.
       const loaded = document.readyState === "complete" ? null : new Promise((go) => addEventListener("load", go, { once: true }));
-      Promise.resolve(loaded).then(ready).then(lull).then(loadLedge);
+      Promise.resolve(loaded).then(ready).then(bring).then(lull).then(loadLedge);
     },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
@@ -680,7 +680,7 @@ export function createManuscript(rollUpAsked) {
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
-      else if (!shelf && !$('link[rel="modulepreload"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=103", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"][href*="/bookshelf.js"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=103", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
