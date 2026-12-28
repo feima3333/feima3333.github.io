@@ -2,6 +2,10 @@
 
 A static academic website for Yimiao Yu. The homepage presents a biography and selected work, with direct links to Publications and CV. The blog page stays in `blog/` but is not linked until it has posts.
 
+## Changing the site
+
+Start with [AGENTS.md](AGENTS.md), for people and AI tools alike. [docs/verification.md](docs/verification.md) says how a change is checked before it goes live. GitHub fills in the forms for issues and pull requests.
+
 ## Local preview
 
 From the site directory, start a local server.
