@@ -8,7 +8,7 @@ export const BOX = ["crate-wood.webp", "crate-sleeves.webp", "crate-shadow.webp"
 export const gramophone = (phone = PHONE.matches) => (phone ? "gramophone-small.glb" : "gramophone.glb");
 
 async function send(name) {
-  const response = await fetch(new URL(`${name}?v=103`, import.meta.url));
+  const response = await fetch(new URL(`${name}?v=106`, import.meta.url));
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return response.blob();
 }
@@ -17,7 +17,7 @@ let called = false;
 function call() {
   if (called) return;
   called = true;
-  for (const name of ["ledge.js?v=103", "glb.js?v=103", "crate.js?v=103", "pen.js?v=103", "../bookshelf/three.js?v=2"])
+  for (const name of ["ledge.js?v=106", "glb.js?v=106", "crate.js?v=106", "pen.js?v=106", "../bookshelf/three.js?v=2"])
     document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(name, import.meta.url).href }));
 }
 export function bring() {
@@ -49,7 +49,7 @@ export async function file(name) {
   }
 }
 // The picture that stands there first. A phone has its own, with the drawings and the places that its 3D has.
-export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=103` : `assets/ledge/still-${name}.webp?v=103`);
+export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=106` : `assets/ledge/still-${name}.webp?v=106`);
 PHONE.addEventListener("change", () => {
   // It may turn back while the file is still coming.
   const spare = gramophone(!PHONE.matches), file = kept.get(spare);
