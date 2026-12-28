@@ -250,7 +250,10 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=106");
+  const drawer = () => {
+    if (button.retrySleeves) button.retrySleeves(); // A hand can reach the records before the rehearsal ends.
+    return import("../sleeves/sleeves.js?v=106");
+  };
   const prepare = (soon, unseen) => drawer().then((m) => m.prepare(records, soon, unseen)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {

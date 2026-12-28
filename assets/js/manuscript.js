@@ -725,7 +725,6 @@ export function createManuscript(rollUpAsked) {
       for (const type of stirs) removeEventListener(type, stir, { capture: true });
       removeEventListener("resize", drop);
       drop();
-      if (stocked) retryScripts(true); // The sleeves start at this mark.
       performance.mark("rehearsal over");
     },
     // The seal comes into view under a finger, which gives no other warning. So the ledge is made now, unseen, or its
@@ -754,6 +753,7 @@ export function createManuscript(rollUpAsked) {
       if (document.readyState !== "complete") await new Promise((go) => addEventListener("load", go, { once: true }));
       await ready();
       if (TOUCH || waitForPress()) return;
+      if (gramophone) gramophone.retrySleeves = () => retryScripts(true);
       // First what the pointer on the seal has drawn, and the still shelf. Behind the models they would hold up the press,
       // or leave the place of the shelf empty after the roll.
       pictures();

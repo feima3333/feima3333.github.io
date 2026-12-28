@@ -32,14 +32,15 @@ function call() {
 // where a preloaded module would be read at once.
 const stored = [...SCRIPTS, "wash.js?v=106"];
 // What the pointer on the seal asks for. It goes ahead of all these.
-const SOON = ["../bookshelf/bookshelf.js?v=106", "../sleeves/sleeves.js?v=106"];
+const SLEEVES = "../sleeves/sleeves.js?v=106";
+const SOON = ["../bookshelf/bookshelf.js?v=106", SLEEVES];
 export const soon = () => Promise.allSettled(SOON.map((name) => send(name, "low")));
 function store(priority) {
   for (const name of stored) send(name, priority).catch(() => {});
 }
 // The record sleeves can import three.js first, even before a press. Never hold up the roll for a retry.
 export function retryScripts(sleevesOnly = false) {
-  for (const name of sleevesOnly ? [THREE] : [...SOON, ...stored]) if (missed.has(name)) send(name).catch(() => {});
+  for (const name of sleevesOnly ? [SLEEVES, THREE] : [...SOON, ...stored]) if (missed.has(name)) send(name).catch(() => {});
 }
 export function bring(priority) {
   if (priority) store(priority);
