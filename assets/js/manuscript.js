@@ -410,12 +410,12 @@ export function createManuscript(rollUpAsked) {
   let firstLedge = !calm.matches && !document.hidden, behind = false;
   const pencil = () => firstLedge && !calm.matches && !document.hidden;
   // On a touch screen the shelf's first drawings hold up the wash. Give them turns,
-  // unless somebody has asked for a book. The coffee need not wait for both.
+  // unless somebody has asked for a book.
   const brushing = () => TOUCH && standing?.wash?.moving && !reading();
   const heat = () => {
     if (!isOpen) return;
     opening.hot = true;
-    if (opening.due || brushing()) mug.steam(true);
+    if (opening.due) mug.steam(true); // On a touch screen that is once both drawings stand: see show().
   };
   for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, (event) => {
     stirred = performance.now();
