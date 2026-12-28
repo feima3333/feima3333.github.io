@@ -410,7 +410,7 @@ export function createManuscript(rollUpAsked) {
   const pencil = () => firstLedge && !calm.matches && !document.hidden;
   // On a touch screen the shelf's first drawings hold up the wash. Give them turns,
   // unless somebody has asked for a book. The coffee need not wait for both.
-  const brushing = () => TOUCH && standing?.wash?.moving;
+  const brushing = () => TOUCH && standing?.wash?.moving && !reading();
   const heat = () => {
     if (!isOpen) return;
     opening.hot = true;
