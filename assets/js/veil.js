@@ -110,7 +110,9 @@ function field(n,depth,crisp) {
   const moments = [0,1,2].map(()=>({at:NaN, done:0, d:new Float32Array(w*w)}));
   const tile = document.createElement('canvas');
   tile.width = tile.height = w;
-  const ctx = tile.getContext('2d'), image = ctx.createImageData(w,w), px = image.data;
+  // Keep this scratch tile in CPU memory. Resuming putImageData on a GPU tile after a book
+  // has been open can reset Chrome's Graphite context. The visible canvas still draws as before.
+  const ctx = tile.getContext('2d', {willReadFrequently:true}), image = ctx.createImageData(w,w), px = image.data;
   // A miniature gets a tighter lens, or its curl fills in.
   const r = crisp ? 1 : max(1,round(n*.018)), offset = round(n*.026);
   // A moment of the steam costs too much for one frame, so it is made in four parts of about equal weight.
