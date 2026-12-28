@@ -749,6 +749,11 @@ export function createManuscript(rollUpAsked) {
     async provide() {
       if (document.readyState !== "complete") await new Promise((go) => addEventListener("load", go, { once: true }));
       await ready();
+      // Give the still shelf a head start. Otherwise the models can leave its place empty after the roll.
+      for (const image of $$("img", picture)) {
+        image.fetchPriority = "high";
+        image.loading = "eager";
+      }
       await rest();
       stock("low");
     },
