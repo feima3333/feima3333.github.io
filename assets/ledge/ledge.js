@@ -47,7 +47,7 @@ export async function createLedge(place, given) {
     throw error;
   }
   hold.end = null;
-  return { show: (early) => made?.show(early), hide: () => made?.hide(), get stands() { return !!made?.stands; } };
+  return { show: (unseen) => made?.show(unseen), hide: () => made?.hide(), get stands() { return !!made?.stands; } };
 }
 
 async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false }, hold) {
@@ -610,9 +610,10 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   return {
     // All of it is here, and can be shown at once.
     get stands() { return !lost && !away; },
-    // The manuscript lies open; or early, it is about to be unrolled. Then the pictures are never seen, and it has its
-    // own angle from the start.
-    async show(early = false) {
+    // The manuscript lies open; or it is being unrolled, and unseen() says whether the roll has yet to come past here.
+    // Then the pictures are never seen, and it has its own angle from the start.
+    async show(unseen) {
+      const early = !!unseen;
       wanted = true;
       clearTimeout(leaving);
       if (shown && rolling && !early) {
@@ -646,11 +647,12 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       if (!pen.root.isConnected) canvas.after(pen.root); // Under the lists that open over the ledge.
       heed(true);
       step(performance.now(), 0);
-      opening = resize && !early && !calm.matches ? 0 : 1;
+      const first = early && unseen();
+      opening = resize && !first && !calm.matches ? 0 : 1;
       was = scrollY;
       start = 0;
       draw();
-      place.classList.toggle("is-early", early);
+      place.classList.toggle("is-early", first);
       place.classList.add("is-live"); // It comes up over the pictures (ledge.css).
       after = performance.now() + 400;
       button.sight = sight;

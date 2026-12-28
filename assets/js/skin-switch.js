@@ -358,9 +358,18 @@
       function (entries) {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         near.disconnect();
-        load().then(function (ready) {
-          if (!small) ready.ahead();
-        }).catch(function () {});
+        const ready = load();
+        ready.catch(function () {});
+        if (small) return;
+        // Its files are large. Whoever only looks at the top of the homepage, and leaves again, is spared them.
+        const ahead = function () {
+          window.removeEventListener("scroll", ahead);
+          window.removeEventListener("touchstart", ahead);
+          ready.then((manuscript) => manuscript.ahead()).catch(function () {});
+        };
+        if (window.scrollY > 0 || seal.getBoundingClientRect().top < window.innerHeight) return ahead();
+        window.addEventListener("scroll", ahead, { passive: true });
+        window.addEventListener("touchstart", ahead, { passive: true });
       },
       { rootMargin: "60% 0px" },
     );

@@ -240,7 +240,7 @@ function pace() {
 // Runs step(ms) every frame. The function it returns jumps to the end, and its cancel() stops where it is.
 // It starts once the first drawing is over and the screen keeps up again, which begin() is told. When all of it
 // is new to the browser (fresh), it waits a little longer, and once more with the first picture in place. moves() is
-// told when it really sets off. While held() is true it does not begin, but nobody waits for that for long.
+// told when it really sets off. While held() is true it does not begin, but for a quarter of a second at the most: the seal has to answer.
 // A long frame holds the movement up instead of skipping a part of it.
 function play(length, step, done, begin, moves = () => {}, fresh = false, held = () => false) {
   let at = -1, frame = 0, ended = false, since = 0, last = 0, before = 0, even = pace();
@@ -252,7 +252,7 @@ function play(length, step, done, begin, moves = () => {}, fresh = false, held =
   }
   function steady(now, frames) {
     since ||= now;
-    return (even(now) >= frames && !held()) || now - since > (fresh ? 2500 : 700);
+    return (even(now) >= frames && !(held() && now - since < 250)) || now - since > (fresh ? 2500 : 700);
   }
   function tick(now) {
     // On a screen that is slow all the time it follows the clock, or the roll would take twice as long. Longer frames
@@ -666,9 +666,9 @@ export function createManuscript(rollUpAsked) {
     ahead() {
       if (!TOUCH || calm.matches || early) return;
       early = true;
-      // The homepage has its own files first.
+      // The homepage has its own files first, and then what the seal needs to answer: on a slow line they would wait for these.
       const loaded = document.readyState === "complete" ? null : new Promise((go) => addEventListener("load", go, { once: true }));
-      Promise.resolve(loaded).then(lull).then(loadLedge);
+      Promise.resolve(loaded).then(ready).then(lull).then(loadLedge);
     },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
@@ -697,12 +697,14 @@ export function createManuscript(rollUpAsked) {
       loadLedge();
       loadShelf();
       sketch();
+      let sets = false; // Until the roll sets off there is nothing to see of the sheet.
+      const unseen = () => !isOpen && (!sets || revealed < table.getBoundingClientRect().top - 40);
       let held = TOUCH && !!standing?.stands;
-      if (held) standing.show(true).catch(() => {}).then(() => { held = false; });
+      if (held) standing.show(unseen).catch(() => {}).then(() => { held = false; });
       // Made behind the roll, it takes its place before the roll has come past it, or else once the sheet lies open.
       let rolls = true;
       if (TOUCH && !held) loadLedge().then((made) => {
-        if (rolls && $("body.archive-entering") && revealed < table.getBoundingClientRect().top - 40) return made?.show(true);
+        if (rolls && $("body.archive-entering") && unseen()) return made?.show(unseen);
       }).catch(() => {});
       const first = fresh;
       fresh = false;
@@ -716,7 +718,7 @@ export function createManuscript(rollUpAsked) {
         faint(false);
         if (first) peep();
         begin();
-      }, moves, first, () => held);
+      }, () => { sets = true; moves(); }, first, () => held);
       const { cancel } = end;
       end.cancel = () => {
         rolls = false;
