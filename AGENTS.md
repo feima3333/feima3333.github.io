@@ -6,7 +6,7 @@
 - Fix only what the issue names. Anything else you find becomes a new issue.
 - A bug fix shows the same example before and after.
 - Check the change as [docs/verification.md](docs/verification.md) says, and write down what was measured, what is a guess and what was not tested.
-- The author does not review their own code. A different AI tool or another person does. Wording and other tiny changes need no review.
+- Someone other than the author reviews every change before its pull request is opened: a different AI tool or another person. That includes documentation. Only a typo, a link or something as small needs no review.
 - Write the commit to go back to in every pull request.
 - Keep keys, private notes and personal data out of issues, pull requests and commits.
 
