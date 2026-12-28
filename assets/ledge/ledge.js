@@ -47,7 +47,7 @@ export async function createLedge(place, given) {
     throw error;
   }
   hold.end = null;
-  return { show: (unseen) => made?.show(unseen), hide: () => made?.hide(), get stands() { return !!made?.stands; }, get painting() { return !!made?.painting; } };
+  return { show: (unseen) => made?.show(unseen), hide: () => made?.hide(), get stands() { return !!made?.stands; }, get wash() { return made?.wash; } };
 }
 
 async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false, pencil, heat }, hold) {
@@ -638,7 +638,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   return {
     // All of it is here, and can be shown at once.
     get stands() { return !lost && !away; },
-    get painting() { return shown && !!wash; },
+    get wash() { return shown ? wash : null; },
     // The manuscript lies open; or it is being unrolled, and unseen() says whether the roll has yet to come past here.
     // Then the pictures are never seen, and it has its own angle from the start.
     async show(unseen) {

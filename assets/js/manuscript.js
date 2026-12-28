@@ -318,7 +318,7 @@ export function createManuscript(rollUpAsked) {
   // the page has come to rest. Someone who has asked for the book is not kept waiting.
   const rest = async () => {
     do await new Promise((go) => { if (asked) setTimeout(go); else if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else requestAnimationFrame(() => setTimeout(go)); }); // Right after a frame, the whole of the next one is left.
-    while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]"));
+    while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]") || (!asked && brushing()));
   };
   let renewed = null; // When new ones were begun after the first.
   function loadShelf() {
@@ -408,11 +408,13 @@ export function createManuscript(rollUpAsked) {
   // Only the first opening, and only if the roll can hide the whole change.
   let firstLedge = !calm.matches && !document.hidden, behind = false;
   const pencil = () => firstLedge && !calm.matches && !document.hidden;
-  // The cup needs its colour and, on a phone, the shelf still needs its turn.
+  // On a touch screen the shelf's first drawings hold up the wash. Give them turns,
+  // unless somebody has asked for a book. The coffee need not wait for both.
+  const brushing = () => TOUCH && standing?.wash?.moving;
   const heat = () => {
     if (!isOpen) return;
     opening.hot = true;
-    if (opening.due) mug.steam(true);
+    if (opening.due || brushing()) mug.steam(true);
   };
   for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, (event) => {
     stirred = performance.now();
@@ -830,7 +832,7 @@ export function createManuscript(rollUpAsked) {
       const opened = (opening = {}), rise = () => {
         if (!isOpen || opened !== opening) return;
         opened.due = true;
-        if (opened.hot || !standing?.painting) mug.steam(true);
+        if (opened.hot || !standing?.wash) mug.steam(true);
       };
       const drawn = [loadLedge().then((made) => isOpen && made?.show()), draw()];
       stone = null; // The sheet has it now.

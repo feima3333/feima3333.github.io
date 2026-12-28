@@ -112,6 +112,7 @@ export function prepare(groups, phone) {
   let frame, timer, view, warm, began = 0;
   const events = new AbortController();
   return {
+    get moving() { return !!began; },
     colour() { for (const p of pieces) p.mesh.material = p.original; },
     lay(scale, shift) {
       this.lay = null;
