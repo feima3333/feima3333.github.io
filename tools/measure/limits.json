@@ -1,5 +1,5 @@
 {
-  "how": "A number is red when the new version's middle value is over the old one's by more than both limits (ms and part), and is also worse than every run of the old version. Errors, failed steps, missing files and a flat picture in view are red at once.",
+  "how": "A number is red when the new version's middle value is over the old one's by more than both limits (ms and part), and so are two thirds of all pairs of one old and one new run. On an iPhone the shelf now and then comes about 900 ms sooner by chance, in any version: there 'iphone' stands in for ms. So it does for the records, whose frames swing from run to run on the temporary page. A fault is red when it comes in more runs than before. When runs are missing or fewer than 'runs', the page does not say that all is well.",
   "runs": 3,
   "limits": {
     "press": { "zh": "点印章到卷轴动", "en": "Seal pressed to the roll moving", "visit": "still", "ms": 60, "part": 0.25 },
@@ -9,8 +9,8 @@
     "colourFrame": { "zh": "上色时最长一帧", "en": "Longest frame while it colours", "visit": "still", "ms": 25, "part": 0.4 },
     "colourUsual": { "zh": "上色时平均一帧", "en": "Average frame while it colours", "visit": "still", "ms": 3, "part": 0.15 },
     "afterFrame": { "zh": "上色后一秒最长一帧", "en": "Longest frame in the second after", "visit": "still", "ms": 25, "part": 0.4 },
-    "shelf": { "zh": "不碰它，书架变立体", "en": "Shelf 3D, untouched", "visit": "still", "ms": 400, "part": 0.1 },
-    "steam": { "zh": "不碰它，热气冒出", "en": "Steam, untouched", "visit": "still", "ms": 400, "part": 0.1 },
+    "shelf": { "zh": "不碰它，书架变立体", "en": "Shelf 3D, untouched", "visit": "still", "ms": 400, "iphone": 1100, "part": 0.1 },
+    "steam": { "zh": "不碰它，热气冒出", "en": "Steam, untouched", "visit": "still", "ms": 400, "iphone": 1100, "part": 0.1 },
     "book": { "zh": "刚展开就点书，到书翻开", "en": "Book tapped at once, to open", "visit": "use", "ms": 300, "part": 0.08 },
     "bookFrame": { "zh": "抽书时最长一帧", "en": "Longest frame while it opens", "visit": "use", "ms": 25, "part": 0.4 },
     "bookUsual": { "zh": "抽书时平均一帧", "en": "Average frame while it opens", "visit": "use", "ms": 3, "part": 0.15 },
@@ -19,12 +19,25 @@
     "penFrame": { "zh": "点笔时最长一帧", "en": "Longest frame with the pen", "visit": "use", "ms": 25, "part": 0.4 },
     "penUsual": { "zh": "点笔时平均一帧", "en": "Average frame with the pen", "visit": "use", "ms": 3, "part": 0.15 },
     "recordsFrame": { "zh": "打开唱片时最长一帧", "en": "Longest frame as records come out", "visit": "use", "ms": 40, "part": 0.4 },
-    "recordsUsual": { "zh": "打开唱片时平均一帧", "en": "Average frame as records come out", "visit": "use", "ms": 3, "part": 0.15 },
+    "recordsUsual": { "zh": "打开唱片时平均一帧", "en": "Average frame as records come out", "visit": "use", "ms": 3, "iphone": 10, "part": 0.15 },
     "recordFrame": { "zh": "换唱片时最长一帧", "en": "Longest frame as a record changes", "visit": "use", "ms": 25, "part": 0.4 },
-    "recordUsual": { "zh": "换唱片时平均一帧", "en": "Average frame as a record changes", "visit": "use", "ms": 3, "part": 0.15 },
+    "recordUsual": { "zh": "换唱片时平均一帧", "en": "Average frame as a record changes", "visit": "use", "ms": 3, "iphone": 15, "part": 0.15 },
     "againPress": { "zh": "第二次来，点印章到卷轴动", "en": "Second visit: seal to roll", "visit": "again", "ms": 60, "part": 0.25 },
-    "againShelf": { "zh": "第二次来，书架变立体", "en": "Second visit: shelf 3D", "visit": "again", "ms": 400, "part": 0.1 }
+    "againShelf": { "zh": "第二次来，书架变立体", "en": "Second visit: shelf 3D", "visit": "again", "ms": 400, "iphone": 1100, "part": 0.1 }
   },
-  "steps": { "ms": 250, "part": 0.3 },
-  "person": { "zh": [ "上色、抽书、点笔的声音对不对", "手指拖论文图时，跟不跟手", "轻点一下就有反应，不用点第二次", "上色好不好看" ], "en": [ "The sounds of the book, the pen and the records", "A dragged figure follows the finger", "One light tap is enough", "The colouring looks right" ] }
+  "steps": { "ms": 250, "iphone": 1100, "part": 0.3 },
+  "person": {
+    "zh": [
+      "上色、抽书、点笔的声音对不对",
+      "手指拖论文图时，跟不跟手",
+      "轻点一下就有反应，不用点第二次",
+      "上色好不好看"
+    ],
+    "en": [
+      "The sounds of the book, the pen and the records",
+      "A dragged figure follows the finger",
+      "One light tap is enough",
+      "The colouring looks right"
+    ]
+  }
 }

@@ -7,8 +7,16 @@
   tools/measure/measure.py mac abc123 --old def456   two commits of your choice
   tools/measure/measure.py mac --check               checks the tool itself: a version against itself, then against a slowed one
 
-The two versions take turns, three runs each. The limits are in limits.json. Results go to results/ (not in git)."""
-import argparse, base64, datetime, glob, html, json, os, re, shutil, signal, statistics, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+The two versions take turns, three runs each. The limits are in limits.json. Results go to results/ (not in git).
+Only what is committed is measured. origin/main is fetched first, so that it is the version that is online.
+Ends with 0 when nothing got worse, 1 when something did, 2 when it cannot tell: runs missing, too few, or one version twice.
+
+What it needs: a Mac with Python 3 and git.
+  mac         Google Chrome (another place: CHROME=/path/to/App.app). The screen has to be on.
+  iphone      Xcode. On the iPhone: Settings > Apps > Safari > Advanced > Remote Automation, on. On the Mac, once: safaridriver --enable.
+              The cable, the phone unlocked, both on the same Wi-Fi. Safari on the phone is taken over while it runs.
+  simulator   Xcode with an iPhone Simulator. It takes the newest plain iPhone, also when that one is open: close it first."""
+import argparse, base64, datetime, glob, html, json, os, pathlib, re, secrets, shutil, signal, socket, statistics, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import serve
 LIMITS = json.load(open(f"{HERE}/limits.json"))
@@ -26,7 +34,7 @@ def steps(text):
     return "\n".join(out)
 def colouring(text):
     return re.sub(r"(wash\.value = sweep\([^;]*\);)", r"\1 window.__wash?.push([performance.now(), wash.value]);", text, count=1)
-PATCHES = {"index.html": lambda t: t.replace("<head>", "<head><script>" + open(f"{HERE}/visit.js").read() + "</script>", 1),
+PATCHES = {"index.html": lambda t: t.replace("<head>", "<head><script>" + pathlib.Path(HERE, "visit.js").read_text() + "</script>", 1),
            "assets/bookshelf/bookshelf.js": steps, "assets/ledge/wash.js": colouring}
 STEPS = [("(before)", "还没开始做书架", "Before the shelf is begun"), ("(colouring)", "等桌子上完色", "Waiting for the ledge to take its colour"), ("y % 8", "画皮革和纸张的纹理", "Painting the leather and the paper"), ("initTexture", "把贴图交给显卡", "Handing pictures to the graphics card"), ("await turn()", "逐样试画一遍", "Drawing each thing once, unseen"), ("turn = async", "逐样试画一遍", "Drawing each thing once, unseen"),
          ("rest.over(done)", "等显卡编译", "Waiting for the graphics card to compile"), ("rest.over(finished())", "等显卡画完", "Waiting for the graphics card to finish"), ("getUniforms", "读取着色器", "Reading the shaders"),
@@ -36,7 +44,8 @@ STEPS = [("(before)", "还没开始做书架", "Before the shelf is begun"), ("(
 class Mac:
     speed, net = True, "100,15"
     def __init__(self):
-        self.app = os.environ.get("CHROME", "/Applications/Google Chrome.app"); self.exe = next(f for f in glob.glob(self.app + "/Contents/MacOS/*") if os.access(f, os.X_OK)); self.proc = None
+        self.app = os.environ.get("CHROME", "/Applications/Google Chrome.app"); self.exe = next((f for f in glob.glob(self.app + "/Contents/MacOS/*") if os.access(f, os.X_OK)), None); self.proc = None
+        if not self.exe: sys.exit(f"Google Chrome is not at {self.app}. Install it, or say where it is with CHROME=/path/to/App.app")
         self.name = "Mac, " + sh(self.exe, "--version").stdout.strip() + ", hidden, 1440 x 900"
     def ready(self): return "Graphics" in sh("pmset", "-g", "systemstate").stdout # Asleep, with the screen off, its numbers mean nothing.
     good = ready
@@ -50,9 +59,12 @@ class Mac:
     def picture(self, path): return False
     end = close
 class Phone:
-    speed, net, port = True, "0,0", 4791
+    speed, net = True, "0,0"
     name = "iPhone, Safari"
-    def __init__(self): self.driver = subprocess.Popen(["safaridriver", "-p", str(self.port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); self.sid = None; self.said = ""; time.sleep(1.5)
+    def __init__(self):
+        if not shutil.which("safaridriver"): sys.exit("safaridriver is missing. It comes with Safari on a Mac.")
+        with socket.socket() as free: free.bind(("127.0.0.1", 0)); self.port = free.getsockname()[1]
+        self.driver = subprocess.Popen(["safaridriver", "-p", str(self.port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); self.sid = None; self.said = ""; time.sleep(1.5)
     def call(self, method, path, body=None):
         r = urllib.request.Request(f"http://localhost:{self.port}{path}", method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         try: return json.loads(urllib.request.urlopen(r, timeout=60).read().decode(), strict=False)["value"]
@@ -86,7 +98,10 @@ class Phone:
 class Simulator:
     speed, net = False, "0,0"
     def __init__(self):
-        all_ = [(os_, d) for os_, ds in json.loads(sh("xcrun", "simctl", "list", "devices", "available", "-j").stdout)["devices"].items() if "iOS" in os_ for d in ds if re.fullmatch(r"iPhone \d+", d["name"])]
+        listed = sh("xcrun", "simctl", "list", "devices", "available", "-j")
+        if listed.returncode: sys.exit("The iPhone Simulator is not there. Install Xcode and open it once.")
+        all_ = [(os_, d) for os_, ds in json.loads(listed.stdout)["devices"].items() if "iOS" in os_ for d in ds if re.fullmatch(r"iPhone \d+", d["name"])]
+        if not all_: sys.exit("Xcode has no iPhone Simulator yet. Add one in Xcode > Settings > Components.")
         os_, d = max(all_, key=lambda x: ([int(n) for n in re.findall(r"\d+", x[0])], x[1]["name"])); self.id = d["udid"]; self.mine = d["state"] != "Booted"
         self.name = f"{d['name']} Simulator, iOS {'.'.join(re.findall(r'[0-9]+', os_))}, Safari"; self.tool = tempfile.mktemp(prefix="turn-")
         made = sh("xcrun", "--sdk", "macosx", "clang", "-fobjc-arc", "-framework", "Foundation", f"{HERE}/turn.m", "-o", self.tool)
@@ -104,23 +119,31 @@ class Simulator:
         if self.mine: sh("xcrun", "simctl", "shutdown", self.id)
 
 # ── The visits ──
+PICTURES = ("homepage", "book", "ledge", "records", "side", "upright")
+VISITS = {"still": ("第一次来", "First visit"), "again": ("第二次来", "Second visit"), "use": ("走一遍全程", "Every step")}
 class Session:
     def __init__(self, device, refs, runs, deadline, folder, slow=0):
         self.device, self.refs, self.runs, self.deadline, self.folder, self.slow = device, refs, runs, deadline, folder, slow; self.box = {}; self.got = threading.Event(); self.waiting = None; self.next = None; self.shots = {}
-        self.sites = {n: serve.start(r, PATCHES, on_post=self.heard, net=device.net) for n, r in refs.items()}
-        self.host = sh("ipconfig", "getifaddr", "en0").stdout.strip() or sh("ipconfig", "getifaddr", "en1").stdout.strip() if isinstance(device, Phone) else "localhost"
+        # Only an iPhone needs the network. The key keeps others on it from reading along, turning the screen or sending results.
+        self.key = secrets.token_hex(16); self.host = "127.0.0.1"
+        if isinstance(device, Phone):
+            self.host = next((ip for ip in (sh("ipconfig", "getifaddr", n).stdout.strip() for n in ("en0", "en1")) if ip), None)
+            if not self.host: sys.exit("This Mac is not on a network. The iPhone and the Mac have to be on the same Wi-Fi.")
+        self.sites = {n: serve.start(r, PATCHES, on_post=self.heard, net=device.net, host=self.host, key=self.key) for n, r in refs.items()}
         self.results = []
     def heard(self, m):
-        if m.get("id") != self.waiting: return {} # A page that was given up.
+        if not isinstance(m, dict) or m.get("id") != self.waiting: return {} # A page that was given up.
         if "picture" in m:
+            if m["picture"] not in PICTURES: return {}
             path = f"{self.folder}/{self.now[0]}-{m['picture']}.png"
             if self.device.picture(path): self.shots.setdefault(m["picture"], {})[self.now[0]] = path
             return {"done": True}
-        if "turn" in m: return {"done": self.device.turn(m["turn"])}
+        if "turn" in m: return {"done": m["turn"] in ("side", "upright") and self.device.turn(m["turn"])}
+        if not isinstance(m.get("result"), dict): return {}
         self.box = m["result"]; self.got.set(); return {}
     def once(self, name, what, prefix, run, attempt):
         self.waiting = f"{name}-{what}-{run}-{attempt}"; self.now = (name, what); self.got.clear()
-        url = f"http://{self.host}:{self.sites[name].server_port}/{prefix}/?visit={what}&id={self.waiting}&phone={0 if isinstance(self.device, Mac) else 1}&slow={self.slow if name == 'new' else 0}"
+        url = f"http://{self.host}:{self.sites[name].server_port}/r-{self.key}-{prefix}/?visit={what}&id={self.waiting}&phone={0 if isinstance(self.device, Mac) else 1}&slow={self.slow if name == 'new' else 0}"
         try:
             self.device.open(url, keep=True) if what == "again" and isinstance(self.device, Mac) else self.device.open(url)
             return self.got.wait(130)
@@ -134,33 +157,34 @@ class Session:
             # A browser that was opened anew has an empty cache: before a second visit it needs the first one again.
             ok = (what != "again" or not attempt or self.once(name, "still", prefix, run, f"{attempt}-first")) and self.once(name, what, prefix, run, attempt)
             if ok and self.device.good():
+                if isinstance(self.device, Simulator) and any(m[0] == "not turned" for m in self.box["marks"]): self.box["problems"].append("the screen did not turn")
                 self.results.append({"version": name, "run": run, "redone": attempt, "missing": self.sites[name].missing[missing:], **self.box}); say(f"{name} {what} {run + 1}/{self.runs}", self.box["failed"] or "done"); return True
             say(f"{name} {what}: no answer, once more" if not ok else "the Mac was asleep, once more"); self.device.close()
         self.results.append({"version": name, "run": run, "redone": 4, "what": what, "failed": "the page never answered", "problems": [], "said": [], "marks": [], "frames": [], "seen": [], "steps": [], "wash": [], "missing": []}); return False
     def all(self):
         if isinstance(self.device, Mac): # The first visits after a pause are slower whatever the version, so they do not count.
-            for what in ("still", "use"): self.visit("old", what, f"r-warm-{what}", 0); self.device.close()
+            for what in ("still", "use"): self.visit("old", what, f"warm-{what}", 0); self.device.close()
             self.results.clear(); say("warm; now it counts")
         for run in range(self.runs):
             for name in (["old", "new"] if run % 2 == 0 else ["new", "old"]):
-                stamp = f"r-{int(time.time() * 1000)}"
+                stamp = str(int(time.time() * 1000))
                 if self.visit(name, "still", stamp, run): self.visit(name, "again", stamp, run)
                 self.device.close() if isinstance(self.device, Mac) else None
                 self.visit(name, "use", f"{stamp}u", run); self.device.close() if isinstance(self.device, Mac) else None
             if isinstance(self.device, Phone) and run + 1 < self.runs: say("a short rest, so that the phone stays cool"); time.sleep(30)
         if isinstance(self.device, Phone):
             self.device.looking = True; counted = len(self.results); say("measured; now the pictures")
-            for name in ("old", "new"): self.visit(name, "use", f"r-{int(time.time() * 1000)}", 0)
+            for name in ("old", "new"): self.visit(name, "use", str(int(time.time() * 1000)), 0)
             del self.results[counted:]
         return self.results
 # ── What the numbers say ──
 def numbers(v):
     M = v["marks"]; F = v["frames"]; at = lambda n: next((m[1] for m in M if m[0] == n), None); out = {}
-    longest = lambda a, b: round(max((q - p for p, q in zip(F, F[1:]) if q > a and p < b), default=0)) if a and b else None
+    def longest(a, b): n = [q - p for p, q in zip(F, F[1:]) if a and b and q > a and p < b]; return round(max(n)) if n else None # No frames is not a short frame.
     def usual(a, b): n = [f for f in F if a and b and a <= f <= b]; return round((n[-1] - n[0]) / (len(n) - 1), 1) if len(n) > 5 else None
     seal, landed = at("seal"), at("landed")
     if not seal or not landed: return out, {}
-    go = next((m[1] for m in M if m[0] == "phase" and m[2] == "unroll" and m[1] >= seal), None); S = v["seen"]
+    go = at("moves"); S = v["seen"]
     first = lambda k: next((s[0] for s in S if s[k]), None)
     shelf, steam = first(2), first(3); W = v["wash"] if len(v["wash"]) > 5 else []
     stop = at("turn") or at("end") or 1e12; ledge = first(1)
@@ -186,57 +210,98 @@ def numbers(v):
             if ms: parts[k] = parts.get(k, 0) + ms
     return out, parts
 def middle(x): x = [y for y in x if y is not None]; return statistics.median(x) if x else None
-def judge(old, new, limit):
-    a, b = middle(old), middle(new)
-    if a is None and b is None: return None
-    if b is None: return "red"
-    if a is None: return None
-    return "red" if b - a > limit["ms"] and b - a > limit["part"] * a and b > max(x for x in old if x is not None) else "ok"
-def compare(results, speed):
-    N = {n: [(v, *numbers(v)) for v in results if v["version"] == n] for n in ("old", "new")}; rows, parts, wrong = [], [], []
+def judge(old, new, limit, runs, phone=False):
+    """red: the middle value is over the limit, and so are two thirds of all pairs of an old and a new run. Then one odd run on
+    either side neither hides a slower version nor makes one up. short: too little was measured to say."""
+    a, b = [x for x in old if x is not None], [x for x in new if x is not None]; ms = limit.get("iphone", limit["ms"]) if phone else limit["ms"]
+    if len(a) >= runs and not b: return "red"
+    over = lambda p, q: q - p > ms and q - p > limit["part"] * p
+    if a and b and over(middle(a), middle(b)) and sum(over(p, q) for p in a for q in b) * 3 >= len(a) * len(b) * 2: return "red"
+    return "ok" if min(len(a), len(b)) >= runs else "short"
+def compare(results, kind, runs, slowed=0, same=False):
+    speed, phone = kind != "simulator", kind == "iphone"
+    N = {n: [(v, *numbers(v)) for v in results if v["version"] == n] for n in ("old", "new")}; rows, parts, wrong, gaps = [], [], [], []
+    clean = lambda t: re.sub(r"https?://[^/\s]+/(r-[^/\s]+/)?", "", t) # The same fault has another address in every visit.
     def faults(n):
-        out = {}
+        out, undone = {}, set()
         for v, num, _ in N[n]:
-            for f in ([v["failed"]] if v["failed"] else []) + v["problems"] + [t for k, t in v["said"] if k == "error"] + [f"missing file: {m}" for m in v["missing"]]: out[f] = out.get(f, 0) + 1
-        for k, text in (("flat", "the flat picture was in view"), ("gone", "something 3D went away")):
-            if speed and (middle([num.get(k) for _, num, _ in N[n]]) or 0) > 0: out[text] = sum(1 for _, num, _ in N[n] if num.get(k))
-        return out
-    before = faults("old")
-    for f, count in faults("new").items(): wrong.append({"what": f, "runs": count, "before": before.get(f, 0), "red": not before.get(f)})
+            mine = ([v["failed"]] if v["failed"] else []) + v["problems"]; undone.update(mine)
+            mine = mine + [clean(t) for k, t in v["said"] if k == "error"] + [f"missing file: {m}" for m in v["missing"]]
+            for k, text in (("flat", "the flat picture was in view"), ("gone", "something 3D went away")):
+                if speed and num.get(k): mine.append(f"{text} ({VISITS[v['what']][1]})")
+            for f in set(mine): out[f] = out.get(f, 0) + 1
+        return out, undone
+    (before, undone), (after, undone_) = faults("old"), faults("new")
+    for f, count in after.items(): wrong.append({"what": f, "runs": count, "before": before.get(f, 0), "red": count > before.get(f, 0)})
+    for f, count in before.items():
+        if f not in after: wrong.append({"what": f, "runs": 0, "before": count, "red": False})
+    # A step that failed was not measured, in whichever version.
+    for n in N:
+        for what in VISITS:
+            done = sum(v["what"] == what and not v["failed"] for v, *_ in N[n])
+            if done < runs: gaps.append({"version": n, "visit": what, "done": done})
+    if undone | undone_: gaps.append({"steps": sorted(undone | undone_)})
+    if speed and runs < LIMITS["runs"]: gaps.append({"few": runs})
     if speed:
         for key, limit in LIMITS["limits"].items():
             old, new = ([num.get(key) for v, num, _ in N[n] if v["what"] == limit["visit"]] for n in ("old", "new"))
-            rows.append({"key": key, "old": old, "new": new, "verdict": judge(old, new, limit)})
-        total = {n: {} for n in N}
+            rows.append({"key": key, "old": old, "new": new, "verdict": judge(old, new, limit, runs, phone)})
+            if rows[-1]["verdict"] == "short": gaps.append({"key": key})
+        # The lines of the shelf, under a plain name. A line that only one version has was moved or renamed: it goes with the rest.
+        lines = {n: {k for v, _, p in N[n] for k in p} for n in N}; rest = STEPS[-1][1:]
+        def named(line): return next((x[1:] for x in STEPS if x[0] in line), None) or ((line, line) if all(line in lines[n] for n in N) else rest)
+        each = {n: [] for n in N}
         for n in N:
             for v, _, p in N[n]:
-                if v["what"] == "still":
-                    mine = {}
-                    for line, ms in p.items(): name = next((s for s in STEPS if s[0] in line), ("", line, line)); mine[name[1:]] = mine.get(name[1:], 0) + ms
-                    for k, ms in mine.items(): total[n].setdefault(k, []).append(round(ms))
-        for k in {**total["old"], **total["new"]}:
-            old, new = total["old"].get(k, [0]), total["new"].get(k, [0])
-            if max(middle(old), middle(new)) >= 60: parts.append({"name": k, "old": old, "new": new, "verdict": judge(old, new, LIMITS["steps"])})
-        parts.sort(key=lambda p: -max(middle(p["old"]), middle(p["new"])))
-    turned = [any(m[0] == "turned back" for m in v["marks"]) for v, *_ in N["new"] if v["what"] == "use"]
-    return {"rows": rows, "steps": parts, "wrong": wrong, "turned": bool(turned) and all(turned), "red": sum(r["verdict"] == "red" for r in rows) + sum(w["red"] for w in wrong)}
+                if v["what"] != "still" or v["failed"]: continue
+                mine = {}
+                for line, ms in p.items(): mine[named(line)] = mine.get(named(line), 0) + ms
+                each[n].append(mine)
+                if not mine and not any("shelfSteps" in g for g in gaps): gaps.append({"shelfSteps": n})
+        for k in {k for n in N for mine in each[n] for k in mine}:
+            old, new = ([round(mine.get(k, 0)) for mine in each[n]] for n in ("old", "new"))
+            if max(middle(old) or 0, middle(new) or 0) >= 60: parts.append({"name": k, "old": old, "new": new, "verdict": judge(old, new, LIMITS["steps"], runs, phone)})
+        parts.sort(key=lambda p: -max(middle(p["old"]) or 0, middle(p["new"]) or 0))
+    red = sum(x["verdict"] == "red" for x in rows + parts) + sum(w["red"] for w in wrong)
+    skipped = [any(m[0] == "not turned" for m in v["marks"]) for v, *_ in N["new"] if v["what"] == "use"]
+    state = "red" if red else "unsure" if gaps else "ok"
+    if same: state = {"red": "slowed" if slowed else "false alarm", "unsure": "unsure", "ok": "missed" if slowed else "self"}[state]
+    return {"state": state, "red": red, "gaps": gaps, "rows": rows, "steps": parts, "wrong": wrong, "not_done": ["turn"] if phone and any(skipped) else []}
 from page import page
 
-def run(kind, refs, runs, wait, slow=0, lang="zh", label=""):
-    stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M") + f"-{kind}{label}"; folder = f"{HERE}/results/{stamp}"; os.makedirs(folder, exist_ok=True)
-    device = {"mac": Mac, "iphone": Phone, "simulator": Simulator}[kind](); awake = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())]); begun = time.time(); s = None
+def run(kind, refs, runs, wait, slow=0, lang="zh", label="", dirty=False):
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S") + f"-{kind}{label}"; folder = f"{HERE}/results/{stamp}"; os.makedirs(folder)
+    device = {"mac": Mac, "iphone": Phone, "simulator": Simulator}[kind](); awake = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())]); begun = time.time()
     try: s = Session(device, refs, runs, time.time() + wait, folder, slow); results = s.all()
     finally: device.end(); awake.terminate()
     commits = {n: serve.git("log", "-1", "--format=%h %s", site.commit).stdout.decode().strip() for n, site in s.sites.items()}
-    found = compare(results, device.speed); found.update(redone=sum(v["redone"] > 0 for v in results), device=device.name, kind=kind, runs=runs, old=commits["old"], new=commits["new"], when=stamp[:15], minutes=round((time.time() - begun) / 60), slowed=slow, how=LIMITS["how"])
+    found = compare(results, kind, runs, slow, s.sites["old"].commit == s.sites["new"].commit)
+    found.update(redone=sum(v["redone"] > 0 for v in results), device=device.name, kind=kind, runs=runs, old=commits["old"], new=commits["new"], when=stamp[:15], minutes=round((time.time() - begun) / 60), slowed=slow, dirty=dirty, how=LIMITS["how"])
     json.dump({**found, "visits": [{**{k: v[k] for k in ("version", "run", "redone", "what", "failed", "problems", "missing")}, "numbers": numbers(v)[0]} for v in results]}, open(f"{folder}/result.json", "w"), ensure_ascii=False, indent=1); json.dump(results, open(f"{folder}/raw.json", "w"))
-    open(f"{folder}/index.html", "w").write(page(found, s.shots, LIMITS, lang)); say("red:", found["red"], "|", f"{folder}/index.html")
+    open(f"{folder}/index.html", "w").write(page(found, s.shots, LIMITS, VISITS, lang)); say(f"{found['state']}, red: {found['red']} | {folder}/index.html")
     return found
-if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("device", choices=["iphone", "mac", "simulator"]); p.add_argument("new", nargs="?", default="HEAD"); p.add_argument("--old", default="origin/main"); p.add_argument("--runs", type=int); p.add_argument("--wait", default="10m", help="how long to wait for the device: 20m, 9h"); p.add_argument("--slow", type=int, default=0, help="make the new version this many ms slower in every frame"); p.add_argument("--check", action="store_true"); p.add_argument("--lang", default="zh", choices=["zh", "en"])
+def commit(ref):
+    """The newest state of a branch on GitHub, not what this computer last heard of it."""
+    if ref.startswith("origin/") and serve.git("fetch", "-q", "origin", ref[7:]).returncode: sys.exit(f"Could not fetch {ref} from GitHub, so it may not be the version that is online. Try again, or name a commit with --old.")
+    found = serve.git("rev-parse", "--verify", "-q", ref + "^{commit}").stdout.decode().strip()
+    return found or sys.exit(f"There is no commit {ref} here.")
+def whole(text):
+    if int(text) < 1: raise argparse.ArgumentTypeError("at least 1")
+    return int(text)
+def span(text):
+    if not re.fullmatch(r"\d+(\.\d+)?[mh]", text): raise argparse.ArgumentTypeError("20m or 9h")
+    return float(text[:-1]) * {"m": 60, "h": 3600}[text[-1]]
+def main(args=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("device", choices=["iphone", "mac", "simulator"]); p.add_argument("new", nargs="?", default="HEAD"); p.add_argument("--old", default="origin/main"); p.add_argument("--runs", type=whole); p.add_argument("--wait", type=span, default="10m", help="how long to wait for the device: 20m, 9h"); p.add_argument("--slow", type=whole, default=0, help="make the new version this many ms slower in every frame"); p.add_argument("--check", action="store_true"); p.add_argument("--lang", default="zh", choices=["zh", "en"])
+    a = p.parse_args(args)
+    if a.check and a.device == "simulator": p.error("the simulator says nothing about speed, so there is nothing to check")
+    if sys.platform != "darwin": sys.exit("This needs a Mac.")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped")) # So that the browser it started is closed too.
-    a = p.parse_args(); wait = float(a.wait[:-1]) * {"m": 60, "h": 3600}[a.wait[-1]]; runs = a.runs or (LIMITS["runs"] if a.device != "simulator" else 1)
+    runs = a.runs or (LIMITS["runs"] if a.device != "simulator" else 1); old = commit(a.old)
     if a.check:
-        same = run(a.device, {"old": a.old, "new": a.old}, runs, wait, lang=a.lang, label="-same"); slowed = run(a.device, {"old": a.old, "new": a.old}, runs, wait, slow=a.slow or 20, lang=a.lang, label="-slowed")
-        ok = same["red"] == 0 and slowed["red"] > 0; print("The tool", "works: nothing red for the same version, red for the slowed one." if ok else f"does NOT work: same version {same['red']} red, slowed version {slowed['red']} red."); sys.exit(not ok)
-    sys.exit(1 if run(a.device, {"old": a.old, "new": a.new}, runs, wait, a.slow, a.lang)["red"] else 0)
+        same = run(a.device, {"old": old, "new": old}, runs, a.wait, lang=a.lang, label="-same"); slowed = run(a.device, {"old": old, "new": old}, runs, a.wait, slow=a.slow or 20, lang=a.lang, label="-slowed")
+        ok = same["state"] == "self" and slowed["state"] == "slowed"; print("The tool", "works: nothing red for the same version, red for the slowed one." if ok else f"did NOT pass: same version: {same['state']}, {same['red']} red; slowed version: {slowed['state']}, {slowed['red']} red."); return 0 if ok else 1
+    dirty = a.new == "HEAD" and bool(serve.git("status", "--porcelain").stdout.strip())
+    if dirty: say("There are changes that are not committed. They are not measured.")
+    return {"ok": 0, "red": 1, "false alarm": 1}.get(run(a.device, {"old": old, "new": commit(a.new)}, runs, a.wait, a.slow, a.lang, dirty=dirty)["state"], 2)
+if __name__ == "__main__": sys.exit(main())
