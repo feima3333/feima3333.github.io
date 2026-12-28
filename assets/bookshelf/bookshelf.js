@@ -69,6 +69,8 @@ export async function createBookshelf(container, { rest = () => Promise.resolve(
   };
   // For long work: rests only when a good part of a frame has gone.
   pause.often = () => (performance.now() - since > 5 ? pause() : null);
+  // Once the shelf is shown, wait for the page without counting time against its construction.
+  pause.whenQuiet = rest;
   // Waiting, for the network or for the graphics card, is not work.
   pause.over = async (promise) => { worked += performance.now() - since; const value = await Promise.race([dropped, promise]); since = performance.now(); return value; };
   container.append(shelf);
@@ -1198,11 +1200,13 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     const made = rest.over(renderer.compileAsync(b.root, camera, scene)).then(() => true, () => false);
     renderer.setRenderTarget(null);
     if (!(await made) || stop()) return;
-    await idle(); if (stop()) return;
     if (LEAN) {
+      // On return the wash resumes too. Only the optional timing draws must wait for it, never the pages.
+      await rest.whenQuiet(); if (stop()) return;
       // How long the open book takes tells how finely it can be drawn while it moves.
       at(b, 0.85); draw(false); at(b, 0);
-      await idle(); if (stop()) return;
+      await finished(); if (stop()) return; // The timing read need not wait for both drawings.
+      await rest.whenQuiet(); if (stop()) return;
       const time = () => { const from = performance.now(); draw(false); settle(); return performance.now() - from; };
       at(b, 0.85); settle();
       let took = time();
@@ -1211,13 +1215,14 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
         const first = took;
         at(b, 0);
         await new Promise((go) => setTimeout(go, 250));
-        await idle(); if (stop()) return;
+        await rest.whenQuiet(); if (stop()) return;
         at(b, 0.85); settle();
         took = Math.min(time(), first);
       }
       allowed = clamp(Math.sqrt(10 / took), floor, 1);
       at(b, 0);
     } else {
+      await idle(); if (stop()) return;
       glance(b, 0.5);
       if (!thrifty) {
         const [part, took] = await weigh(b, stop, true);
