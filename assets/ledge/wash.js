@@ -144,7 +144,9 @@ export function prepare(groups, phone) {
         return visible >= .5*Math.min(innerHeight, foot - r.top);
       }
       function begin() {
-        if (!half() || document.hidden || calm.matches) return finish(true);
+        if (document.hidden || calm.matches) return finish(true);
+        timer = 0;
+        if (!half()) return;
         events.abort();
         frame = requestAnimationFrame(paint);
       }
@@ -158,9 +160,12 @@ export function prepare(groups, phone) {
         }, 120);
       }
       function look() {
-        if (!timer) {
-          if (half()) timer = setTimeout(sample, 120);
-        } else if (!half()) finish(true); // A flick took it straight past.
+        // Part of it may still be in sight after a flick, or when the reader turns back.
+        // It stays a drawing then and waits, rather than turning to colour at a stroke.
+        if (!half()) {
+          clearTimeout(timer);
+          timer = 0;
+        } else timer ||= setTimeout(sample, 120);
       }
       view = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting && (began || entry.boundingClientRect.bottom <= 0)) finish(true);
