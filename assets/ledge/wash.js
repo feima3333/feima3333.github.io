@@ -1,5 +1,7 @@
 // Project each surface into the drawing's original view, once. The real lens
 // can then turn freely. Neither the wash nor the fibres use screen coordinates.
+const TIME = 2600; // Milliseconds from the first colour to the last.
+
 const vertex = `
   uniform mat4 drawing;
   varying vec3 paper;
@@ -128,7 +130,7 @@ export function prepare(groups, phone) {
       function paint(now) {
         if (document.hidden || calm.matches) return finish(true);
         began ||= now;
-        const t = (now - began) / 2600;
+        const t = (now - began) / TIME;
         if (t >= 1) return finish();
         wash.value = sweep(t, phone ? narrow : ledge);
         if (warm && wash.value >= .49) { warm(); warm = null; }
