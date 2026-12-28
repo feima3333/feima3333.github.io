@@ -721,7 +721,9 @@ function make(records) {
       thing.d ??= goal;
       if (Math.abs(goal - thing.d) > count / 2) thing.d += Math.sign(goal - thing.d) * count; // Round the back, where none is seen.
       let moves = spring(thing, "d", goal, dt, 0.001, pressed ? 34 : 11) || enter < 1;
-      const p = place(thing.d);
+      const distance = Math.abs(thing.d);
+      const correction = Math.min(distance, 0.001) * ease((0.04 - distance) / 0.035);
+      const p = place(thing.d - Math.sign(thing.d) * correction);
       if (spring(thing, "lift", i === near ? 0.13 : 0, dt, 0.002)) moves = true;
       thing.seen = p.seen;
       thing.sleeve.scale.setScalar(side);
