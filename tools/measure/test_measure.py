@@ -58,6 +58,12 @@ class Judging(unittest.TestCase):
     def test_one_slow_new_run_is_chance(self): self.assertEqual(measure.judge([20] * 3, [20, 20, 200], {"ms": 25, "part": .4}, 3), "ok")
     def test_two_slow_new_runs_are_not(self): self.assertEqual(measure.judge([20] * 3, [20, 150, 150], {"ms": 25, "part": .4}, 3), "yellow")
     def test_runs_that_overlap_prove_nothing(self): self.assertEqual(measure.judge([20, 30, 60], [20, 60, 90], {"ms": 25, "part": .4}, 3), "ok")
+    def test_the_lines_hold_for_any_number_of_runs(self):
+        limit = {"ms": 25, "part": .4}
+        for slow, said in ((11, "red"), (10, "red"), (9, "yellow"), (8, "yellow"), (7, "ok")): self.assertEqual(measure.judge([20] * 11, [20] * (11 - slow) + [150] * slow, limit, 11), said, slow)
+        self.assertEqual(measure.judge([20] * 9, [20] + [150] * 8, limit, 9), "red"); self.assertEqual(measure.judge([20] * 9, [20] * 3 + [150] * 6, limit, 9), "yellow")
+        # 107 of 121 pairs is 0.884: over 0.88, but not eight of nine.
+        self.assertEqual(measure.judge([100] * 10 + [120], [200] * 7 + [150] * 3 + [100], {"ms": 25, "part": .4}, 11), "yellow")
     def test_shelf_that_comes_early_by_chance(self):
         limit = measure.LIMITS["limits"]["shelf"]; self.assertEqual(measure.judge([7000, 7000, 7900], [7900] * 3, limit, 3, phone=True), "ok"); self.assertEqual(measure.judge([7000] * 3, [8000] * 3, limit, 3, phone=True), "yellow"); self.assertEqual(measure.judge([7000, 7000, 7900], [9100] * 3, limit, 3, phone=True), "red"); self.assertEqual(measure.judge([7000] * 3, [8200] * 3, limit, 3, phone=True), "red")
     def test_yellow_is_in_the_title(self):
@@ -85,6 +91,13 @@ class Judging(unittest.TestCase):
     def test_phone_that_cannot_be_turned(self):
         f = look(sitting(turned=False), kind="iphone"); self.assertEqual((f["state"], f["not_done"]), ("ok", ["turn"]))
         text = page({**f, "device": "x", "kind": "iphone", "runs": 3, "old": "a", "new": "b", "when": "", "minutes": 1, "slowed": 0, "dirty": False, "redone": 0}, {}, measure.LIMITS, measure.VISITS, "en"); self.assertNotIn("every step worked", text); self.assertIn("Shelf 3D, untouched: 1100 ms", text)
+    def test_only_the_old_version_skipped_the_turn(self): self.assertEqual(look(sitting(old=lambda w, r: {"turned": False}), kind="iphone")["not_done"], ["turn"])
+    def test_a_little_shorter_is_not_called_slower(self):
+        R = sitting()
+        for v in R:
+            if v["version"] == "new": v["wash"] = [[3750 + i * 15.6, i / 100] for i in range(100)]
+        f = look(R); self.assertEqual(next(x["verdict"] for x in f["rows"] if x["key"] == "colour"), "yellow")
+        text = page({**f, "device": "x", "kind": "mac", "runs": 3, "old": "a", "new": "b", "when": "", "minutes": 1, "slowed": 0, "dirty": False, "redone": 0}, {}, measure.LIMITS, measure.VISITS, "en"); self.assertIn("<td>shorter, please look</td>", text); self.assertNotIn("<td>a little slower", text)
     # 8. One version against itself
     def test_self_check_is_called_that(self):
         self.assertEqual(title(look(sitting(), same=True)), "Self-check passed: nothing red for the same version")

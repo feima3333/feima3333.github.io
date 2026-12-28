@@ -222,9 +222,9 @@ def judge(old, new, limit, runs, phone=False):
     over = lambda p, q, part=1: worse(p, q) > ms * part and worse(p, q) > limit["part"] * p * part
     found = "ok"
     if a and b:
-        pairs = sum(over(p, q) for p in a for q in b) / (len(a) * len(b)); apart = min(b) > max(a) or bool(limit.get("both")) and max(b) < min(a)
-        if over(middle(a), middle(b)) and pairs > .88: return "red"
-        if over(middle(a), middle(b)) and pairs > .66 or apart and over(middle(a), middle(b), .5): found = "yellow"
+        pairs, all_ = sum(over(p, q) for p in a for q in b), len(a) * len(b); apart = min(b) > max(a) or bool(limit.get("both")) and max(b) < min(a)
+        if over(middle(a), middle(b)) and pairs * 9 >= all_ * 8: return "red"
+        if over(middle(a), middle(b)) and pairs * 9 >= all_ * 6 or apart and over(middle(a), middle(b), .5): found = "yellow"
     return found if min(len(a), len(b)) >= runs else "short"
 def compare(results, kind, runs, slowed=0, same=False):
     speed, phone = kind != "simulator", kind == "iphone"
@@ -271,7 +271,7 @@ def compare(results, kind, runs, slowed=0, same=False):
             if max(middle(old) or 0, middle(new) or 0) >= 60: parts.append({"name": k, "old": old, "new": new, "verdict": judge(old, new, LIMITS["steps"], runs, phone)})
         parts.sort(key=lambda p: -max(middle(p["old"]) or 0, middle(p["new"]) or 0))
     red = sum(x["verdict"] == "red" for x in rows + parts) + sum(w["red"] for w in wrong)
-    skipped = [any(m[0] == "not turned" for m in v["marks"]) for v, *_ in N["new"] if v["what"] == "use"]
+    skipped = [any(m[0] == "not turned" for m in v["marks"]) for n in N for v, *_ in N[n] if v["what"] == "use"]
     state = "red" if red else "unsure" if gaps else "ok"
     if same: state = {"red": "slowed" if slowed else "false alarm", "unsure": "unsure", "ok": "missed" if slowed else "self"}[state]
     return {"state": state, "red": red, "yellow": sum(x["verdict"] == "yellow" for x in rows + parts), "gaps": gaps, "rows": rows, "steps": parts, "wrong": wrong, "not_done": ["turn"] if phone and any(skipped) else []}
