@@ -423,10 +423,11 @@ export function createManuscript(rollUpAsked) {
     loadLedge().then(() => { done = true; });
     do await rest(); while (!done && !asked && performance.now() - since < 6000);
   };
-  // On a slow line the stone and the shelf would otherwise wait behind the models.
+  // On a slow line the stone and the shelf would otherwise wait behind the models. Only on a phone: on a tablet the ledge
+  // is in the first view, and has to stand there in 3D.
   let stone;
   function pictures() {
-    if (stone) return;
+    if (stone || !PHONE.matches) return;
     const src = getComputedStyle($(".ms-ledge__front", table), "::before").backgroundImage.match(/^url\("(.+)"\)$/);
     if (src) stone = Object.assign(new Image(), { fetchPriority: "high", src: src[1] });
     for (const image of $$("img", picture)) {
@@ -435,6 +436,7 @@ export function createManuscript(rollUpAsked) {
     }
   }
   async function sendForLedge() {
+    if (!PHONE.matches) return bring();
     pictures();
     // If even the first pictures ran out of time, give the shelf the time of the roll.
     if (images.some((image) => !image.complete)) {
