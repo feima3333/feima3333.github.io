@@ -7,25 +7,33 @@ export const NEEDED = ["stone.webp", "wall.webp", "ends.webp", "cup-in.webp", "c
 export const BOX = ["crate-wood.webp", "crate-sleeves.webp", "crate-shadow.webp"];
 export const gramophone = (phone = PHONE.matches) => (phone ? "gramophone-small.glb" : "gramophone.glb");
 
-async function send(name) {
-  const response = await fetch(new URL(`${name}?v=106`, import.meta.url));
+async function send(name, priority) {
+  const response = await fetch(new URL(`${name}?v=106`, import.meta.url), { priority });
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return response.blob();
 }
 // What makes them: asked for in one go, not one after another.
 let called = false;
+const SCRIPTS = ["ledge.js?v=106", "glb.js?v=106", "crate.js?v=106", "pen.js?v=106", "../bookshelf/three.js?v=2"];
 function call() {
   if (called) return;
   called = true;
-  for (const name of ["ledge.js?v=106", "glb.js?v=106", "crate.js?v=106", "pen.js?v=106", "../bookshelf/three.js?v=2"])
+  for (const name of SCRIPTS)
     document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(name, import.meta.url).href }));
 }
-export function bring() {
-  call();
+// With a mouse they are sent for on the homepage, long before anything runs: the scripts go to the browser's cache only,
+// where a preloaded module would be read at once.
+function store(priority) {
+  for (const name of [...SCRIPTS, "wash.js?v=106"])
+    fetch(new URL(name, import.meta.url), { priority }).then((response) => response.blob()).catch(() => {});
+}
+export function bring(priority) {
+  if (priority) store(priority);
+  else call();
   round = {};
   for (const name of [gramophone(), ...NEEDED, ...(PHONE.matches ? [] : BOX)]) {
     if (kept.has(name)) continue;
-    const file = send(name);
+    const file = send(name, priority);
     file.catch(() => {}); // It is asked for once more when it is needed.
     kept.set(name, file);
   }

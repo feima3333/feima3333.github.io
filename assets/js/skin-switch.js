@@ -371,6 +371,7 @@
   if (!saver && !small && hover.matches && !calm.matches && !urlIsOpen()) {
     window.setTimeout(function () {
       load().then(function (manuscript) {
+        manuscript.provide().catch(function () {});
         if (state === "standard") manuscript.rehearse();
         else performance.mark("rehearsal over");
       }).catch(function () {

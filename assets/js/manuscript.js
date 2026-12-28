@@ -456,6 +456,14 @@ export function createManuscript(rollUpAsked) {
     } else await Promise.resolve();
     bring();
   }
+  // With a mouse nothing is made ahead, but the files are there when the seal is pressed. Or the 3D would come after the
+  // roll has passed, and then it is not seen as a drawing first.
+  let stocked = false;
+  function stock(priority) {
+    if (stocked || ledge || TOUCH || calm.matches || navigator.connection?.saveData) return;
+    stocked = true;
+    bring(priority);
+  }
   function loadLedge() {
     if (ledge) return ledge;
     const sent = TOUCH && (brought || sendForLedge());
@@ -737,12 +745,20 @@ export function createManuscript(rollUpAsked) {
         loadLedge();
       });
     },
+    // With a mouse: only the files, once the homepage has its own and is left alone.
+    async provide() {
+      if (document.readyState !== "complete") await new Promise((go) => addEventListener("load", go, { once: true }));
+      await ready();
+      await rest();
+      stock("low");
+    },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
       wanted = touching;
       bare();
       $$("img", picture).forEach((img) => (img.loading = "eager"));
       await ready();
+      stock("auto");
       // Once everything has been drawn, the sheet costs more under the pointer than it saves after the click.
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
