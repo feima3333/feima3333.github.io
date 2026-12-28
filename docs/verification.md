@@ -37,6 +37,7 @@ Touch, sound, loading, 3D and animation are not merged without a real phone: lea
 - **Start cold.** Measure the first visit with an empty cache, then a second visit.
 - **A local http page can be much slower than the live https site on a phone.** Use it only to compare two versions. Take absolute numbers from the live site.
 - **Report the longest pause as well as the frame rate.** One long pause is what people notice, and an average hides it.
+- **One command does the measuring.** `tools/measure/measure.py mac`, `iphone` or `simulator` runs the same steps on both versions, by turns, and makes one page of results with everything that got worse in red. The limits are in `tools/measure/limits.json`. The simulator checks layout and turning the screen, not smoothness.
 - **A tool cannot feel.** Whether a tap needs two tries, or a movement follows the finger, needs a person's hand.
 
 ## Reporting
