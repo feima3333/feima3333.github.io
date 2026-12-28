@@ -1,6 +1,7 @@
 // The files of the ledge. They can be sent for before anything is made of them: bring() is cheap enough for the moment
 // the roll comes down, and ledge.js then finds them here.
 const kept = new Map();
+let second = null; // The first file that is asked for once more.
 export const PHONE = matchMedia("(max-width: 520px)"); // No box of records there (ledge.css), and the gramophone with its drawings at half the size.
 export const NEEDED = ["stone.webp", "wall.webp", "ends.webp", "cup-in.webp", "cup-out.webp", "cup-dish.webp", "cup-spoon.webp", "gramophone-shadow.webp", "crate-labels.webp", "cup.glb", "pen.glb"];
 export const BOX = ["crate-wood.webp", "crate-sleeves.webp", "crate-shadow.webp"];
@@ -21,17 +22,26 @@ function call() {
 }
 export function bring() {
   call();
+  second = null;
   for (const name of [gramophone(), ...NEEDED, ...(PHONE.matches ? [] : BOX)]) {
     if (kept.has(name)) continue;
     const file = send(name);
-    file.catch(() => kept.delete(name)); // It is asked for once more when it is needed.
+    file.catch(() => {}); // It is asked for once more when it is needed.
     kept.set(name, file);
   }
 }
 export async function file(name) {
   const early = kept.get(name);
   kept.delete(name);
-  return (early && (await early.catch(() => null))) || send(name);
+  if (!early) return send(name);
+  try {
+    return await early;
+  } catch (_) {
+    // One goes ahead. If the site is down, or the line, the others need not ask it again.
+    if (!second) return (second = send(name));
+    await second;
+    return send(name);
+  }
 }
 // The picture that stands there first. A phone has its own, with the drawings and the places that its 3D has.
 export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=103` : `assets/ledge/still-${name}.webp?v=103`);

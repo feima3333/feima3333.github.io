@@ -403,7 +403,7 @@ export function createManuscript(rollUpAsked) {
   // A finger moves the page whatever goes on here, and is at the ledge in two flicks: there it is made on the way.
   // Some have a pointer as well as a finger: the last one counts. On the homepage nobody waits for it, so there it is
   // made only while the page is left alone.
-  let ledge = null, standing = null, early = false, stirred = 0, finger = TOUCH;
+  let ledge = null, standing = null, failed = null, brought = false, unrolled = false, early = false, stirred = 0, finger = TOUCH;
   for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, (event) => {
     stirred = performance.now();
     if (type !== "scroll") finger = type === "touchmove" || event.pointerType === "touch";
@@ -424,17 +424,23 @@ export function createManuscript(rollUpAsked) {
   };
   function loadLedge() {
     if (ledge) return ledge;
-    if (TOUCH) bring(); // The roll takes three seconds to come down.
+    if (TOUCH && !brought) bring(); // The roll takes three seconds to come down.
+    brought = false;
     const mine = (ledge = lull()
       .then(() => import("../ledge/ledge.js?v=103"))
       .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early }))
       .then((made) => (standing = made))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
-        if (ledge === mine) ledge = null; // The line may have been down for a moment: the next opening tries again.
+        failed = mine;
         return null;
       }));
     return ledge;
+  }
+  // The line may have been down for a moment. So the next opening tries again, once.
+  function afresh() {
+    if (failed && failed === ledge) ledge = null;
+    failed = null;
   }
   // The graphics card dropped it and has room again. Three times in a minute is enough: then the pictures stay until the
   // manuscript is opened another time.
@@ -671,7 +677,16 @@ export function createManuscript(rollUpAsked) {
       early = true;
       // The homepage has its own files first, and then what the seal needs to answer: on a slow line they would wait for these.
       const loaded = document.readyState === "complete" ? null : new Promise((go) => addEventListener("load", go, { once: true }));
-      Promise.resolve(loaded).then(ready).then(() => ledge || bring()).then(lull).then(loadLedge);
+      Promise.resolve(loaded).then(ready).then(() => {
+        if (ledge) return;
+        bring();
+        brought = true;
+      }).then(lull).then(loadLedge);
+      addEventListener("online", () => {
+        if (isOpen || unrolled || !failed || failed !== ledge) return;
+        afresh();
+        loadLedge();
+      });
     },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
@@ -695,6 +710,8 @@ export function createManuscript(rollUpAsked) {
     },
     // begin() is told when the first picture is there, moves() when the roll starts to move.
     unroll(begin, moves, done) {
+      unrolled = true;
+      afresh();
       wanted = false;
       bare();
       loadLedge();
@@ -741,6 +758,8 @@ export function createManuscript(rollUpAsked) {
       }, done, () => {});
     },
     show() {
+      if (!unrolled) afresh();
+      unrolled = false;
       wanted = false;
       bare();
       lower();
@@ -773,6 +792,7 @@ export function createManuscript(rollUpAsked) {
       carry(true);
     },
     hide() {
+      unrolled = false;
       standing?.hide(); // It may have been called off before the roll set off.
       lower();
       sheet.hidden = true;
