@@ -59,7 +59,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
   // A slow or missing wash never holds up the ledge.
   let prepare, wash;
-  if (pencil?.()) import("./wash.js").then((module) => { prepare = module.prepare; }).catch(() => {});
+  if (pencil?.()) import("./wash.js?v=103").then((module) => { prepare = module.prepare; }).catch(() => {});
   // Ask while the card has nothing to finish, or the first picture may have to wait for every shader.
   renderer.capabilities.getMaxAnisotropy();
   renderer.extensions.has("KHR_parallel_shader_compile");
