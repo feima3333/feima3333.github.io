@@ -2,7 +2,7 @@
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
 import { coffee } from "./coffee.js?v=106";
-import { bring, PHONE, still as pictured } from "../ledge/files.js?v=106";
+import { bring, PHONE, retryScripts, still as pictured } from "../ledge/files.js?v=106";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -322,6 +322,7 @@ export function createManuscript(rollUpAsked) {
   };
   let renewed = null; // When new ones were begun after the first.
   function loadShelf() {
+    if (stocked && !shelf) retryScripts();
     if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
     shelf ||= (TOUCH ? ledgeFirst() : rest())
       .then(() => import("../bookshelf/bookshelf.js?v=106"))
@@ -467,6 +468,7 @@ export function createManuscript(rollUpAsked) {
   }
   function loadLedge() {
     if (ledge) return ledge;
+    if (stocked) retryScripts();
     const sent = TOUCH && (brought || sendForLedge());
     brought = false;
     const mine = (ledge = Promise.resolve(sent).then(lull)
@@ -723,6 +725,7 @@ export function createManuscript(rollUpAsked) {
       for (const type of stirs) removeEventListener(type, stir, { capture: true });
       removeEventListener("resize", drop);
       drop();
+      if (stocked) retryScripts(true); // The sleeves start at this mark.
       performance.mark("rehearsal over");
     },
     // The seal comes into view under a finger, which gives no other warning. So the ledge is made now, unseen, or its

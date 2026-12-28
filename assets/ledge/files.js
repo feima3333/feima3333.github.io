@@ -7,14 +7,21 @@ export const NEEDED = ["stone.webp", "wall.webp", "ends.webp", "cup-in.webp", "c
 export const BOX = ["crate-wood.webp", "crate-sleeves.webp", "crate-shadow.webp"];
 export const gramophone = (phone = PHONE.matches) => (phone ? "gramophone-small.glb" : "gramophone.glb");
 
+// An error page can have the same cache lifetime as a good file. Bypass it once on demand.
+const missed = new Set();
 async function send(name, priority) {
-  const response = await fetch(new URL(`${name}?v=106`, import.meta.url), { priority });
-  if (!response.ok) throw new Error(`${name}: ${response.status}`);
+  const url = new URL(name.includes("?") ? name : `${name}?v=106`, import.meta.url);
+  const response = await fetch(url, missed.delete(name) ? { cache: "reload" } : { priority });
+  if (!response.ok) {
+    if (priority && !/\bno-store\b/i.test(response.headers.get("Cache-Control"))) missed.add(name);
+    throw new Error(`${name}: ${response.status}`);
+  }
   return response.blob();
 }
 // What makes them: asked for in one go, not one after another.
 let called = false;
-const SCRIPTS = ["ledge.js?v=106", "glb.js?v=106", "crate.js?v=106", "pen.js?v=106", "../bookshelf/three.js?v=2"];
+const THREE = "../bookshelf/three.js?v=2";
+const SCRIPTS = ["ledge.js?v=106", "glb.js?v=106", "crate.js?v=106", "pen.js?v=106", THREE];
 function call() {
   if (called) return;
   called = true;
@@ -23,9 +30,13 @@ function call() {
 }
 // With a mouse they are sent for on the homepage, long before anything runs: the scripts go to the browser's cache only,
 // where a preloaded module would be read at once.
+const stored = [...SCRIPTS, "wash.js?v=106"];
 function store(priority) {
-  for (const name of [...SCRIPTS, "wash.js?v=106"])
-    fetch(new URL(name, import.meta.url), { priority }).then((response) => response.blob()).catch(() => {});
+  for (const name of stored) send(name, priority).catch(() => {});
+}
+// The record sleeves can import three.js first, even before a press. Never hold up the roll for a retry.
+export function retryScripts(sleevesOnly = false) {
+  for (const name of sleevesOnly ? [THREE] : stored) if (missed.has(name)) send(name).catch(() => {});
 }
 export function bring(priority) {
   if (priority) store(priority);
