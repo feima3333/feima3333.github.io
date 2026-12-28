@@ -689,7 +689,8 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
         const scale = surface === reading ? 1 : mix(1, MOTION, k);
         const w = Math.round(size.x * scale), h = Math.round(size.y * scale);
         const x = Math.round((surface.width - w) / 2);
-        const centre = 0.5 + (taken.root.position.y / view.h) * 6 / (6 - taken.root.position.z);
+        // The picture's camera can still be shifted towards a shelf near the edge of the window.
+        const centre = 0.5 + 0.5 * taken.root.position.clone().sub(camera.position).applyMatrix4(camera.projectionMatrix).y;
         const y = Math.round(clamp(surface.height / 2 - h * centre, surface.height - h, 0));
         surface.viewport.set(x, y, w, h);
         bookView.set(x / surface.width, y / surface.height, w / surface.width, h / surface.height);
