@@ -71,6 +71,7 @@
     await glide(to($(".ms-music"), 0.75), 400);
     await until(bothStand, 25000, "the shelf or the steam did not come");
     await until(() => !window.__wash.length || now() - window.__wash.at(-1)[0] > 1300, 8000); // The second after the colouring counts too.
+    if (window.__wash.length && window.__wash.at(-1)[1] < 0.98) problems.push("the colouring did not finish");
     await sleep(700); mark("end");
   }
   async function use() {

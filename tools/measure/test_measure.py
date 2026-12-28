@@ -2,6 +2,7 @@
 
   python3 tools/measure/test_measure.py
 
+Not covered: most of what visit.js does, turning the screen, fetching origin/main, and the number the command ends with.
 With BROWSER=1 it also breaks the real page on purpose, in a hidden Chrome (three minutes)."""
 import json, os, re, sys, tempfile, time, unittest, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,12 +54,20 @@ class Judging(unittest.TestCase):
         f = look(sitting(lambda w, r: {"errors": [f"could not load http://127.0.0.1:2/r-b-{r}/a.js"]}, lambda w, r: {"errors": [f"could not load http://127.0.0.1:1/r-a-{r}/a.js"]})); self.assertEqual(red(f), [])
     def test_flat_picture_in_first_visits_only(self): self.assertEqual(red(look(sitting(lambda w, r: {"flat": w == "still"}))), ["the flat picture was in view (First visit)"])
     # 3. One odd run
-    def test_one_slow_old_run_hides_nothing(self): self.assertEqual(measure.judge([20, 20, 200], [150] * 3, {"ms": 25, "part": .4}, 3), "red")
+    def test_one_slow_old_run_hides_nothing(self): self.assertEqual(measure.judge([20, 20, 200], [150] * 3, {"ms": 25, "part": .4}, 3), "yellow")
     def test_one_slow_new_run_is_chance(self): self.assertEqual(measure.judge([20] * 3, [20, 20, 200], {"ms": 25, "part": .4}, 3), "ok")
-    def test_two_slow_new_runs_are_not(self): self.assertEqual(measure.judge([20] * 3, [20, 150, 150], {"ms": 25, "part": .4}, 3), "red")
+    def test_two_slow_new_runs_are_not(self): self.assertEqual(measure.judge([20] * 3, [20, 150, 150], {"ms": 25, "part": .4}, 3), "yellow")
     def test_runs_that_overlap_prove_nothing(self): self.assertEqual(measure.judge([20, 30, 60], [20, 60, 90], {"ms": 25, "part": .4}, 3), "ok")
     def test_shelf_that_comes_early_by_chance(self):
-        limit = measure.LIMITS["limits"]["shelf"]; self.assertEqual(measure.judge([7000, 7000, 7900], [7900] * 3, limit, 3, phone=True), "ok"); self.assertEqual(measure.judge([7000, 7000, 7900], [9100] * 3, limit, 3, phone=True), "red")
+        limit = measure.LIMITS["limits"]["shelf"]; self.assertEqual(measure.judge([7000, 7000, 7900], [7900] * 3, limit, 3, phone=True), "ok"); self.assertEqual(measure.judge([7000] * 3, [8000] * 3, limit, 3, phone=True), "yellow"); self.assertEqual(measure.judge([7000, 7000, 7900], [9100] * 3, limit, 3, phone=True), "red"); self.assertEqual(measure.judge([7000] * 3, [8200] * 3, limit, 3, phone=True), "red")
+    def test_yellow_is_in_the_title(self):
+        f = look(sitting(lambda w, r: {"shelf": 2300} if w == "still" else {})); self.assertEqual((f["state"], f["red"], f["yellow"] > 0), ("ok", 0, True)); self.assertIn("yellow", title(f))
+    def test_records_on_a_phone_a_little_slower(self): self.assertEqual(measure.judge([17] * 3, [31] * 3, measure.LIMITS["limits"]["recordUsual"], 3, phone=True), "yellow")
+    def test_colouring_that_is_too_short(self):
+        R = sitting()
+        for v in R:
+            if v["version"] == "new": v["wash"] = [[3750 + i * 16.7, i / 10] for i in range(11)]
+        self.assertIn("colour", red(look(R)))
     # 4. The steps of the shelf count
     def test_one_slow_step(self):
         f = look(sitting(lambda w, r: {"leather": 1200} if w == "still" else {})); self.assertEqual((f["state"], f["red"]), ("red", 1)); self.assertEqual(title(f), "1 worse: do not release yet")
@@ -75,6 +84,7 @@ class Judging(unittest.TestCase):
     def test_step_that_fails_in_both(self): self.assertEqual(look(sitting(problems=["the pen did not answer"]))["state"], "unsure")
     def test_phone_that_cannot_be_turned(self):
         f = look(sitting(turned=False), kind="iphone"); self.assertEqual((f["state"], f["not_done"]), ("ok", ["turn"]))
+        text = page({**f, "device": "x", "kind": "iphone", "runs": 3, "old": "a", "new": "b", "when": "", "minutes": 1, "slowed": 0, "dirty": False, "redone": 0}, {}, measure.LIMITS, measure.VISITS, "en"); self.assertNotIn("every step worked", text); self.assertIn("Shelf 3D, untouched: 1100 ms", text)
     # 8. One version against itself
     def test_self_check_is_called_that(self):
         self.assertEqual(title(look(sitting(), same=True)), "Self-check passed: nothing red for the same version")

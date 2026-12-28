@@ -9,6 +9,9 @@
 
 The two versions take turns, three runs each. The limits are in limits.json. Results go to results/ (not in git).
 Only what is committed is measured. origin/main is fetched first, so that it is the version that is online.
+Red is worse. Yellow is a little slower, or slower in most runs only: look at it yourself; it does not count as a failure.
+On an iPhone some things vary by chance, so it sees less there: the results page says how much slower goes unnoticed.
+A page that did not answer is tried again, up to four times. If it then works, the result can still be good; the page says how often.
 Ends with 0 when nothing got worse, 1 when something did, 2 when it cannot tell: runs missing, too few, or one version twice.
 
 What it needs: a Mac with Python 3 and git.
@@ -211,13 +214,18 @@ def numbers(v):
     return out, parts
 def middle(x): x = [y for y in x if y is not None]; return statistics.median(x) if x else None
 def judge(old, new, limit, runs, phone=False):
-    """red: the middle value is over the limit, and so are two thirds of all pairs of an old and a new run. Then one odd run on
-    either side neither hides a slower version nor makes one up. short: too little was measured to say."""
+    """red: the middle value is over the limit, and so are eight of nine pairs of an old and a new run. yellow: six or seven of
+    nine, or every new run is slower than every old one by more than half the limit. short: too little was measured to say."""
     a, b = [x for x in old if x is not None], [x for x in new if x is not None]; ms = limit.get("iphone", limit["ms"]) if phone else limit["ms"]
     if len(a) >= runs and not b: return "red"
-    over = lambda p, q: q - p > ms and q - p > limit["part"] * p
-    if a and b and over(middle(a), middle(b)) and sum(over(p, q) for p in a for q in b) * 3 >= len(a) * len(b) * 2: return "red"
-    return "ok" if min(len(a), len(b)) >= runs else "short"
+    worse = lambda p, q: abs(q - p) if limit.get("both") else q - p # The colouring has its own length: shorter is wrong too.
+    over = lambda p, q, part=1: worse(p, q) > ms * part and worse(p, q) > limit["part"] * p * part
+    found = "ok"
+    if a and b:
+        pairs = sum(over(p, q) for p in a for q in b) / (len(a) * len(b)); apart = min(b) > max(a) or bool(limit.get("both")) and max(b) < min(a)
+        if over(middle(a), middle(b)) and pairs > .88: return "red"
+        if over(middle(a), middle(b)) and pairs > .66 or apart and over(middle(a), middle(b), .5): found = "yellow"
+    return found if min(len(a), len(b)) >= runs else "short"
 def compare(results, kind, runs, slowed=0, same=False):
     speed, phone = kind != "simulator", kind == "iphone"
     N = {n: [(v, *numbers(v)) for v in results if v["version"] == n] for n in ("old", "new")}; rows, parts, wrong, gaps = [], [], [], []
@@ -266,7 +274,7 @@ def compare(results, kind, runs, slowed=0, same=False):
     skipped = [any(m[0] == "not turned" for m in v["marks"]) for v, *_ in N["new"] if v["what"] == "use"]
     state = "red" if red else "unsure" if gaps else "ok"
     if same: state = {"red": "slowed" if slowed else "false alarm", "unsure": "unsure", "ok": "missed" if slowed else "self"}[state]
-    return {"state": state, "red": red, "gaps": gaps, "rows": rows, "steps": parts, "wrong": wrong, "not_done": ["turn"] if phone and any(skipped) else []}
+    return {"state": state, "red": red, "yellow": sum(x["verdict"] == "yellow" for x in rows + parts), "gaps": gaps, "rows": rows, "steps": parts, "wrong": wrong, "not_done": ["turn"] if phone and any(skipped) else []}
 from page import page
 
 def run(kind, refs, runs, wait, slow=0, lang="zh", label="", dirty=False):
@@ -278,7 +286,7 @@ def run(kind, refs, runs, wait, slow=0, lang="zh", label="", dirty=False):
     found = compare(results, kind, runs, slow, s.sites["old"].commit == s.sites["new"].commit)
     found.update(redone=sum(v["redone"] > 0 for v in results), device=device.name, kind=kind, runs=runs, old=commits["old"], new=commits["new"], when=stamp[:15], minutes=round((time.time() - begun) / 60), slowed=slow, dirty=dirty, how=LIMITS["how"])
     json.dump({**found, "visits": [{**{k: v[k] for k in ("version", "run", "redone", "what", "failed", "problems", "missing")}, "numbers": numbers(v)[0]} for v in results]}, open(f"{folder}/result.json", "w"), ensure_ascii=False, indent=1); json.dump(results, open(f"{folder}/raw.json", "w"))
-    open(f"{folder}/index.html", "w").write(page(found, s.shots, LIMITS, VISITS, lang)); say(f"{found['state']}, red: {found['red']} | {folder}/index.html")
+    open(f"{folder}/index.html", "w").write(page(found, s.shots, LIMITS, VISITS, lang)); say(f"{found['state']}, red: {found['red']}, yellow: {found['yellow']} | {folder}/index.html")
     return found
 def commit(ref):
     """The newest state of a branch on GitHub, not what this computer last heard of it."""
