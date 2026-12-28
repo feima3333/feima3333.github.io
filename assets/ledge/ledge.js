@@ -647,7 +647,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       clearTimeout(leaving);
       if (shown && rolling && !early) {
         rolling = false;
-        wash?.open(music, calm, heat, redraw, finish);
+        wash?.open(music, calm, heat, redraw, finish, busy);
         was = scrollY; // It has gone from the homepage's to the manuscript's.
         dirty = true;
         wake();

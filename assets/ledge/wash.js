@@ -126,10 +126,19 @@ export function prepare(groups, phone) {
     },
     // Only after the roll has gone. Count from the bell to the foot of the
     // stone, or as much of that height as fits in a short window.
-    open(music, calm, heat, redraw, finish) {
+    open(music, calm, heat, redraw, finish, busy) {
       warm = heat;
+      let paused = 0;
       function paint(now) {
         if (document.hidden || calm.matches) return finish(true);
+        // The ledge stops drawing while a book is out. Resume at the same stroke.
+        if (busy()) {
+          paused ||= now;
+          frame = requestAnimationFrame(paint);
+          return;
+        }
+        if (paused && began) began += now - paused;
+        paused = 0;
         began ||= now;
         const t = (now - began) / TIME;
         if (t >= 1) return finish();
