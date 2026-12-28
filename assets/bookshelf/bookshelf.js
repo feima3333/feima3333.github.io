@@ -168,6 +168,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     for (const { done } of all) await rest.over(done);
     // Its first use asks the card about it, which waits for all that the card has been given by then. So that is asked now.
     await rest.over(finished());
+    if (LEAN) await rest(); // The reader may have reached the wash while the card was busy.
     for (const { materials } of all) for (const m of materials) { renderer.properties.get(m).currentProgram?.getUniforms(); await rest.often(); }
   };
   const apart = (...all) => end(begin(...all));
@@ -572,8 +573,8 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   }` });
   const paint = new THREE.Scene(), eye = new THREE.Camera();
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pencil); m.frustumCulled = false; paint.add(m); }
-  // When the reader is waiting, compile both pencil programs while the book is built.
-  const early = [], ink = hurry();
+  // On a touch screen, or when the reader is waiting, compile both pencil programs while the book is built.
+  const early = [], ink = LEAN || hurry();
   if (ink) early.push(begin(paint, strokes), begin(paint));
   let coat = "";
   function dress(which) {
@@ -1549,8 +1550,8 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     const caster = all[0].spine;
     Object.assign(depth, { side: THREE.DoubleSide, map: caster.material.map }); // three.js gives it these of what it draws first, and the shader depends on them.
     // Now and then the card is a second late to say that a shader is done. These two have the longest time for it.
-    // When someone waits for the book, all are made at once.
-    const soon = async (one) => { if (asked()) early.push(one); else await end(one); };
+    // On a touch screen, or when someone waits for the book, start them all before waiting for any.
+    const soon = async (one) => { if (LEAN || asked()) early.push(one); else await end(one); };
     for (const material of [depth, shapeMat]) { await rest(); early.push(begin(new THREE.Mesh(spineGeo, material), shape, scene)); }
     const pause = () => hurry() ? rest.often() : rest();
     for (const map of maps) { await pause(); renderer.initTexture(map); }
@@ -1633,6 +1634,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       draw(false); await between();
     }
     if (!LEAN && asked() && !measured) { resize(); await between(); }
+    // Both pencil programs share a material. Check the one for the strokes again now that it is its turn.
     if (LEAN && all[0].rest) { await apart(paint, strokes); half(all[0], false); await rest(); } // It has no place while the manuscript is closed.
   }
 
