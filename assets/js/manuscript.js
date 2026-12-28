@@ -442,6 +442,16 @@ export function createManuscript(rollUpAsked) {
     if (failed && failed === ledge) ledge = null;
     failed = null;
   }
+  // The attempt of the homepage may still be on its way, and fail after the press: then this opening has its own.
+  function pressed() {
+    afresh();
+    const mine = ledge;
+    mine?.then((made) => {
+      if (made || ledge !== mine || !(isOpen || unrolled)) return;
+      afresh();
+      loadLedge().then((made) => isOpen && made?.show());
+    });
+  }
   // The graphics card dropped it and has room again. Three times in a minute is enough: then the pictures stay until the
   // manuscript is opened another time.
   let relaid = [];
@@ -711,7 +721,7 @@ export function createManuscript(rollUpAsked) {
     // begin() is told when the first picture is there, moves() when the roll starts to move.
     unroll(begin, moves, done) {
       unrolled = true;
-      afresh();
+      pressed();
       wanted = false;
       bare();
       loadLedge();
@@ -758,7 +768,7 @@ export function createManuscript(rollUpAsked) {
       }, done, () => {});
     },
     show() {
-      if (!unrolled) afresh();
+      if (!unrolled) pressed();
       unrolled = false;
       wanted = false;
       bare();
