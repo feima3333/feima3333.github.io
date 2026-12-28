@@ -634,7 +634,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   // Clip the original projection, leaving hit tests, weight of line and the phase of the hatching alone.
   function frameShelf() {
     const x = Math.floor((size.x - real.width) / 2);
-    const centre = (pencil.uniforms.slide.value - shelf.clientHeight / 2) * sharp();
+    const centre = (pencil.uniforms.slide.value - shelf.clientHeight / 2) * renderer.getPixelRatio();
     const y = clamp(Math.round(centre - real.height / 2), 0, size.y - real.height);
     crop.set(x / size.x, y / size.y, real.width / size.x, real.height / size.y);
     for (const t of [light, shape, real]) t.viewport.set(-x, -y, size.x, size.y);
@@ -715,7 +715,10 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     renderer.setRenderTarget(null);
     if (show) {
       renderer.clear();
-      if (small && !taken) renderer.setViewport(-real.viewport.x / sharp(), -real.viewport.y / sharp(), real.width / sharp(), real.height / sharp());
+      if (small && !taken) {
+        const ratio = renderer.getPixelRatio();
+        renderer.setViewport(-real.viewport.x / ratio, -real.viewport.y / ratio, real.width / ratio, real.height / ratio);
+      }
       if (small && taken) {
         const reach = mix(0.315, 0.73, ease(taken.p, 0.22, 0.54)) * screen.h;
         renderer.setScissor(screen.w / 2 - reach, 0, reach * 2, screen.h);
@@ -1504,6 +1507,14 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     layout(); wake();
   }
   listen(window, "resize", resize);
+  // Moving between displays can change the pixel ratio without changing the window's CSS size.
+  function watchScale() {
+    listen(matchMedia(`(resolution: ${devicePixelRatio}dppx)`), "change", () => {
+      watchScale();
+      if (shown && renderer.getPixelRatio() !== sharp()) resize();
+    }, { once: true });
+  }
+  if (candidate) watchScale();
   // A phone that is turned can say so before the page has its new shape, so the shelf is measured again when it has.
   const again = () => { if (shown && shelf.clientWidth && room !== now()) resize(); };
   listen(narrow, "change", again);
