@@ -123,8 +123,8 @@ export function prepare(groups, phone) {
         mesh.material = pencil;
       }
     },
-    // Only after the roll has gone. Wait for the foot of the horn as well as
-    // its rim, and let a single flick take the reader past without starting.
+    // Only after the roll has gone. Count from the bell to the foot of the
+    // stone, or as much of that height as fits in a short window.
     open(music, calm, heat, redraw, finish) {
       warm = heat;
       function paint(now) {
@@ -137,22 +137,36 @@ export function prepare(groups, phone) {
         redraw();
         frame = requestAnimationFrame(paint);
       }
-      function settle() {
-        clearTimeout(timer);
+      function half(ahead = 0) {
+        const r = music.getBoundingClientRect(), foot = r.bottom + .15*r.height;
+        const visible = Math.min(innerHeight, foot - ahead) - Math.max(0, r.top - ahead);
+        return visible >= .5*Math.min(innerHeight, foot - r.top);
+      }
+      function begin() {
+        if (!half() || document.hidden || calm.matches) return finish(true);
+        events.abort();
+        frame = requestAnimationFrame(paint);
+      }
+      // Judge a flick by its second tenth or so. A finger may have all but
+      // stopped after a long first sweep. Leave time for the first pale wash.
+      function sample() {
+        const from = scrollY;
         timer = setTimeout(() => {
-          const r = music.getBoundingClientRect();
-          if (r.bottom <= 0 || innerHeight < .86*r.height || calm.matches) return finish(true);
-          if (r.top < -r.height*.1 || r.bottom > innerHeight + r.height*.04) return;
-          events.abort();
-          frame = requestAnimationFrame(paint);
+          if (!half((scrollY - from) / 2)) timer = setTimeout(begin, 50);
+          else begin();
         }, 120);
+      }
+      function look() {
+        if (!timer) {
+          if (half()) timer = setTimeout(sample, 120);
+        } else if (!half()) finish(true); // A flick took it straight past.
       }
       view = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting && (began || entry.boundingClientRect.bottom <= 0)) finish(true);
-        else if (!began) settle();
       });
       view.observe(music);
-      for (const type of ["scroll", "resize"]) addEventListener(type, settle, { passive: true, signal: events.signal });
+      for (const type of ["scroll", "resize"]) addEventListener(type, look, { passive: true, signal: events.signal });
+      look();
     },
     end() {
       events.abort();
