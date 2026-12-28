@@ -6,7 +6,8 @@
 .sleeves__caption { position: absolute; inset: auto 0 0; height: 46px; margin: 0; overflow: hidden; text-align: center; font-family: "EB Garamond", Georgia, serif; font-size: 14.5px; font-style: italic; line-height: 1.25; color: var(--ink-2); pointer-events: none; }
 .sleeves__caption :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sleeves__caption b { font-size: 18px; font-style: normal; font-weight: 500; color: var(--ink); }
-.sleeves__canvas { position: fixed; inset: 0; z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.16s; }
+.sleeves__drawing, .sleeves__canvas { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.sleeves__drawing { opacity: 0; transition: opacity 0.16s; }
 .sleeves__words { position: fixed; z-index: 61; pointer-events: none; }
 .sleeves svg, .sleeves__words svg { display: block; width: 100%; height: 100%; overflow: visible; text-anchor: middle; }
 
@@ -26,7 +27,7 @@
 .sleeves__flyer { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; }
 .sleeves__plain .is-out .sleeves__disc { transform: translateY(-56.4%); }
 .sleeves__plain .is-empty .sleeves__disc { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { .sleeves__plain *, .sleeves__canvas { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sleeves__plain *, .sleeves__drawing { transition: none !important; } }
 
 /* One back, one on, at the ends of the title's line. */
 .sleeves .sleeves__step { top: auto; bottom: 19px; z-index: 30; width: 30px; height: 30px; color: var(--ink-3); }
