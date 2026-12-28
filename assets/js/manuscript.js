@@ -2,7 +2,7 @@
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
 import { coffee } from "./coffee.js?v=106";
-import { bring, PHONE, retryScripts, still as pictured } from "../ledge/files.js?v=106";
+import { bring, PHONE, retryScripts, soon, still as pictured } from "../ledge/files.js?v=106";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -322,7 +322,7 @@ export function createManuscript(rollUpAsked) {
   };
   let renewed = null; // When new ones were begun after the first.
   function loadShelf() {
-    if (stocked && !shelf) retryScripts();
+    if (!TOUCH && !shelf) retryScripts();
     if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
     shelf ||= (TOUCH ? ledgeFirst() : rest())
       .then(() => import("../bookshelf/bookshelf.js?v=106"))
@@ -436,11 +436,11 @@ export function createManuscript(rollUpAsked) {
     loadLedge().then(() => { done = true; });
     do await rest(); while (!done && !asked && performance.now() - since < 6000);
   };
-  // On a slow line the stone and the shelf would otherwise wait behind the models. Only on a phone: on a tablet the ledge
+  // On a slow line the stone and the shelf would otherwise wait behind the models. Not on a tablet, where the ledge
   // is in the first view, and has to stand there in 3D.
   let stone;
   function pictures() {
-    if (stone || !PHONE.matches) return;
+    if (stone || (TOUCH && !PHONE.matches)) return;
     const src = getComputedStyle($(".ms-ledge__front", table), "::before").backgroundImage.match(/^url\("(.+)"\)$/);
     if (src) stone = Object.assign(new Image(), { fetchPriority: "high", src: src[1] });
     for (const image of $$("img", picture)) {
@@ -754,11 +754,11 @@ export function createManuscript(rollUpAsked) {
       if (document.readyState !== "complete") await new Promise((go) => addEventListener("load", go, { once: true }));
       await ready();
       if (TOUCH || waitForPress()) return;
-      // Give the still shelf a head start. Otherwise the models can leave its place empty after the roll.
-      for (const image of $$("img", picture)) {
-        image.fetchPriority = "high";
-        image.loading = "eager";
-      }
+      // First what the pointer on the seal has drawn, and the still shelf. Behind the models they would hold up the press,
+      // or leave the place of the shelf empty after the roll.
+      pictures();
+      const first = [soon(), ...[stone, $("img", picture)].map((image) => image?.decode())];
+      await Promise.race([Promise.allSettled(first), new Promise((go) => setTimeout(go, 3000))]);
       await rest();
       stock("low");
     },
