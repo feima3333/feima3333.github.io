@@ -483,6 +483,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   const debug = desktop && gl.getExtension("WEBGL_debug_renderer_info");
   const candidate = debug && /Radeon|Intel/.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
   const large = () => screen.w >= 1760 && screen.h >= 1200 && screen.w * screen.h * sharp() ** 2 > 4e6;
+  const hurry = () => candidate && large() && asked();
   // A window around the shelf, at one screen pixel per texel. Only the book travelling out of it needs a wider view.
   const crop = real.viewport.clone().set(0, 0, 1, 1), bookView = crop.clone(), reading = candidate ? target() : null;
   const moving = candidate ? target(0) : null;
@@ -569,6 +570,9 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   }` });
   const paint = new THREE.Scene(), eye = new THREE.Camera();
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pencil); m.frustumCulled = false; paint.add(m); }
+  // When the reader is waiting, compile both pencil programs while the book is built.
+  const early = [], ink = hurry();
+  if (ink) early.push(begin(paint, strokes), begin(paint));
   let coat = "";
   function dress(which) {
     if (coat === which) return;
@@ -1468,7 +1472,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
   }
   function wake() { if (!raf && shown) { raced = false; quick = 0; last = performance.now(); raf = requestAnimationFrame(frameLoop); } }
   // As fine as the screen, up to three pixels to one; beyond two only while the whole stays under 4K.
-  const sharp = () => Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h)))));
+  function sharp() { return Math.min(devicePixelRatio || 1, LEAN ? 2 : Math.max(2, Math.min(3, Math.sqrt(8.3e6 / (screen.w * screen.h))))); }
   let sized = "", room = "";
   // Pictures that are never drawn stay as small as they were made.
   function fit(w, h) {
@@ -1495,6 +1499,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     renderer.getDrawingBufferSize(size);
     const was = compact;
     compact = measured && large();
+    if (was !== compact) layer.classList.toggle("is-compact", compact);
     if (was && !compact) { crop.set(0, 0, 1, 1); reading.dispose(); moving.dispose(); thrifty = false; floor = COARSE; allowed = 1; }
     if (compact) { thrifty = true; floor = allowed = MOTION; }
     fit(size.x, size.y);
@@ -1536,20 +1541,21 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     for (const side of [THREE.FrontSide, THREE.BackSide]) { const m = both(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paperMat(edgeLinesFlat, side)), cardPlain); m.receiveShadow = true; paper.add(m); }
     scene.add(paper);
     scene.traverse((o) => { for (const m of [o.material, o.userData.real, o.userData.pencil].flat()) for (const key of ["map", "metalnessMap", "bumpMap"]) if (m?.[key]) maps.add(m[key]); });
-    const caster = all[0].spine, early = [];
+    const caster = all[0].spine;
     Object.assign(depth, { side: THREE.DoubleSide, map: caster.material.map }); // three.js gives it these of what it draws first, and the shader depends on them.
     // Now and then the card is a second late to say that a shader is done. These two have the longest time for it.
     // When someone waits for the book, all are made at once.
     const soon = async (one) => { if (asked()) early.push(one); else await end(one); };
     for (const material of [depth, shapeMat]) { await rest(); early.push(begin(new THREE.Mesh(spineGeo, material), shape, scene)); }
-    for (const map of maps) { await rest(); renderer.initTexture(map); }
+    const pause = () => hurry() ? rest.often() : rest();
+    for (const map of maps) { await pause(); renderer.initTexture(map); }
     for (const [coat, to] of [["pencil", light], ["real", row]]) {
       await rest();
       dress(coat);
       await soon(begin(scene, to));
     }
     await rest();
-    await soon(begin(paint));
+    if (!ink) await soon(begin(paint));
     await end(...early);
     await rest();
     // Large enough to be seen: some drivers finish a shader only when it colours a pixel.
@@ -1558,7 +1564,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     // The first drawing with a shader takes long on some cards, even when it has been made. So each has a frame of its own,
     // or, when someone waits for the book, at least a turn of its own.
     {
-      const things = [], turn = async () => { renderer.getContext().flush(); if (!asked()) await nextFrame(); await rest(); };
+      const things = [], turn = async () => { renderer.getContext().flush(); if (!asked()) await nextFrame(); await pause(); };
       scene.traverse((o) => { if (o.isMesh) things.push(o); });
       const alone = (one) => { for (const o of things) o.layers.set(o === one ? 0 : 1); };
       const looks = new THREE.PerspectiveCamera(); // The other way, where there is nothing: only the shadows are drawn.
@@ -1584,29 +1590,29 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     }
     // At full size too before it is shown: a strong card as well needs several frames to make room for these pictures.
     const between = () => { renderer.getContext().flush(); return LEAN || asked() ? rest() : rest.over(finished()); };
-    // A click can interrupt weigh(). Time two quarter-area passes now, before showing even the first frame.
-    // Only if every pair already takes half a frame do we need the smaller targets.
-    if (candidate && large()) {
+    // Don't keep a reader waiting for a test. Start small and let reconsider() check after put-back.
+    if (hurry()) measured = true;
+    else if (candidate && large()) {
       fit(Math.ceil(innerWidth * sharp() / 2), Math.ceil(innerHeight * sharp() / 2));
       pass(row);
       await rest.over(finished());
       let shortest = Infinity;
-      for (let i = 0; i < 3 && shortest > ENOUGH / 2; i++) {
+      for (let i = 0; !asked() && i < 3 && shortest > ENOUGH / 2; i++) {
         shortest = Math.min(shortest, await rest.over(pairTime()));
       }
       measured = shortest > ENOUGH / 2;
     }
     if (!LEAN && (!asked() || measured)) { resize(); await between(); }
     if (compact) {
-      await apart(paint, strokes);
+      if (!ink) await apart(paint, strokes);
       await between();
       pass(moving);
       await between();
       pass(reading);
       await between();
-      half(all[0], true);
+      half(all[0], !asked());
       if (asked()) {
-        // Bind the pages while the card finishes the shadow. An early click left no idle time for them.
+        // An early click left no idle time for the pages.
         all[0].printed = paperPage(all[0].data);
         await rest();
         all[0].bind();
