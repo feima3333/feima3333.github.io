@@ -238,18 +238,20 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   }
 
   // ── Where things are ──
-  let u = 0, box = null, height = 0, axes = [], dirty = true, sized = "";
+  let u = 0, box = null, width = 0, height = 0, ratio = 0, axes = [], dirty = true, sized = "";
   function layout() {
     const wide = place.clientWidth;
     if (!wide) return false;
+    width = innerWidth;
     height = innerHeight;
+    ratio = devicePixelRatio;
     u = music.getBoundingClientRect().width / 1.85;
     // To a part of a pixel, as the pictures lie: a whole one is seen when the 3D takes their place.
     const from = place.getBoundingClientRect(), front = place.querySelector(".ms-ledge__front").getBoundingClientRect().top - from.top;
     box = { w: wide + 2 * ROOM.side, h: Math.round((ROOM.above + ROOM.below) * u), top: Math.round(front - ROOM.above * u) };
     box.front = front - box.top;
     canvas.style.cssText = `left: ${-ROOM.side}px; top: ${box.top}px; width: ${box.w}px; height: ${box.h}px`;
-    const sharp = Math.min(devicePixelRatio || 1, 3), size = [box.w, box.h, sharp].join();
+    const sharp = Math.min(ratio || 1, 3), size = [box.w, box.h, sharp].join();
     if (size !== sized) {
       sized = size;
       renderer.setDrawingBufferSize(box.w, box.h, sharp);
@@ -482,11 +484,9 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   calm.addEventListener("change", () => { opening = 1; dirty = true; wake(); }, { signal });
   const view = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; if (!seen) crate.close(); wake(); }, { rootMargin: "80px" });
   view.observe(place);
-  // The bars of a phone come and go while it scrolls. Only a new width is a new layout there.
-  let wide = 0;
+  // The bars of a phone come and go while it scrolls. A change of height alone does not count there.
   const measure = () => {
-    if (!shown || (innerWidth === wide && matchMedia("(pointer: coarse)").matches)) return;
-    wide = innerWidth;
+    if (!shown || (innerWidth === width && devicePixelRatio === ratio && matchMedia("(pointer: coarse)").matches)) return;
     if (layout()) wake();
   };
   addEventListener("resize", measure, { signal });
@@ -629,7 +629,6 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       if (lost || !wanted || renderer.getContext().isContextLost()) return;
       const resize = !sized;
       if (!layout()) return;
-      wide = innerWidth;
       if (resize) {
         for (const one of finer.values()) if (used(one)) one.reserve(...detail(one, u / 100 * renderer.getPixelRatio()));
         const gone = () => lost || !wanted || shown || renderer.getContext().isContextLost();
@@ -638,7 +637,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
         for (const one of finer.values()) if (used(one)) one.check();
         await nextFrame(); // Leave the first drawing a frame to itself.
         if (gone()) return;
-        if (wide !== innerWidth || height !== innerHeight) layout();
+        if (width !== innerWidth || height !== innerHeight || ratio !== devicePixelRatio) layout();
       }
       shown = true;
       rolling = early;

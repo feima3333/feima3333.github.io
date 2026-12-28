@@ -167,7 +167,16 @@
     unfold();
   });
   button.addEventListener("dragstart", (event) => event.preventDefault());
-  window.addEventListener("resize", () => place());
+  // On another screen the canvases may need more pixels even if the window is just as wide.
+  let ratio = window.devicePixelRatio;
+  window.addEventListener("resize", () => { ratio = window.devicePixelRatio; place(); });
+  function watchScale() {
+    window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener("change", function () {
+      watchScale();
+      if (ratio !== window.devicePixelRatio) window.dispatchEvent(new Event("resize"));
+    }, { once: true });
+  }
+  watchScale();
 
   // Phones only: in the manuscript the record follows the reader away from the
   // gramophone while it plays, and a tap on it opens a small player.
