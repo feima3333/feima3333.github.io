@@ -10,7 +10,7 @@ Closes #
 
 **Go back to:** <!-- The commit on main before this change. -->
 
-**Written by:** <!-- person, AI --> **Reviewed by:** <!-- filled in by the reviewer; empty means not reviewed -->
+**Written by:** <!-- person, AI --> **Reviewed by:** <!-- who really read this change, before the pull request was opened. For a typo, a link or one line that keeps its meaning: "not needed" -->
 
 <details><summary>Evidence</summary>
 

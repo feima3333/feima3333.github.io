@@ -6,7 +6,9 @@
 - Fix only what the issue names. Anything else you find becomes a new issue.
 - A bug fix shows the same example before and after.
 - Check the change as [docs/verification.md](docs/verification.md) says, and write down what was measured, what is a guess and what was not tested.
-- The author does not review their own code. A different AI tool or another person does. Wording and other tiny changes need no review.
+- Someone other than the author reviews every change before its pull request is opened. Only a typo, a link or one line of text that keeps its meaning needs no review.
+  - Code, and everything not named in the next line: a different AI tool than the one that made the change, or another person.
+  - A few lines of documentation: a fresh session of the same AI tool is enough, if it took no part in the work and is shown only the issue, the change and what to check.
 - Write the commit to go back to in every pull request.
 - Keep keys, private notes and personal data out of issues, pull requests and commits.
 
@@ -34,4 +36,4 @@ Someone who has never seen the code should understand an issue or a pull request
 | | Speed gained by giving up something a visitor can see or hear |
 | | Changes to these rules, and anything you are unsure about |
 
-The left column holds only when the change has been reviewed, measured where [docs/verification.md](docs/verification.md) asks for it, and looks and feels the same as before. If one pull request has something from each column, ask first.
+The left column holds only when the change has been reviewed (where a review is needed), measured where [docs/verification.md](docs/verification.md) asks for it, and looks and feels the same as before. If one pull request has something from each column, ask first.

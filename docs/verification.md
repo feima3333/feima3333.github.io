@@ -47,8 +47,9 @@ Touch, sound, loading, 3D and animation are not merged without a real phone: lea
 
 ## Review
 
-- The reviewer starts from the issue and the change, not from the author's summary, and repeats the main check.
-- Findings come in two kinds: **must fix before the merge**, and **can wait**. Those that can wait become issues.
+- The review is finished before the pull request is opened. If the change is edited after that, the reviewer looks at the edit too.
+- The reviewer starts from the issue and the change, not from the author's summary, and repeats the main check as far as the devices at hand allow.
+- Findings come in two kinds: **must fix before the pull request is opened** (or, for a later edit, before the merge), and **can wait**. Those that can wait become issues.
 - If nothing is wrong, the reviewer says what was checked.
 
 ## Release
