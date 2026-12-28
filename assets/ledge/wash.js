@@ -168,7 +168,8 @@ export function prepare(groups, phone) {
         } else timer ||= setTimeout(sample, 120);
       }
       view = new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting && (began || entry.boundingClientRect.bottom <= 0)) finish(true);
+        // A jump to the shelf can cross the entire drawing before its first stroke.
+        if (began && !entry.isIntersecting) finish(true);
       });
       view.observe(music);
       for (const type of ["scroll", "resize"]) addEventListener(type, look, { passive: true, signal: events.signal });
