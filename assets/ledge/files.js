@@ -10,7 +10,7 @@ export const gramophone = (phone = PHONE.matches) => (phone ? "gramophone-small.
 // An error page can have the same cache lifetime as a good file. Bypass it once on demand.
 const missed = new Set();
 async function send(name, priority) {
-  const url = new URL(name.includes("?") ? name : `${name}?v=106`, import.meta.url);
+  const url = new URL(name.includes("?") ? name : `${name}?v=107`, import.meta.url);
   const response = await fetch(url, missed.delete(name) ? { cache: "reload" } : { priority });
   if (!response.ok) {
     if (priority && !/\bno-store\b/i.test(response.headers.get("Cache-Control"))) missed.add(name);
@@ -21,7 +21,7 @@ async function send(name, priority) {
 // What makes them: asked for in one go, not one after another.
 let called = false;
 const THREE = "../bookshelf/three.js?v=2";
-const SCRIPTS = ["ledge.js?v=106", "glb.js?v=106", "crate.js?v=106", "pen.js?v=106", THREE];
+const SCRIPTS = ["ledge.js?v=107", "glb.js?v=107", "crate.js?v=107", "pen.js?v=107", THREE];
 function call() {
   if (called) return;
   called = true;
@@ -30,10 +30,10 @@ function call() {
 }
 // With a mouse they are sent for on the homepage, long before anything runs: the scripts go to the browser's cache only,
 // where a preloaded module would be read at once.
-const stored = [...SCRIPTS, "wash.js?v=106"];
+const stored = [...SCRIPTS, "wash.js?v=107"];
 // What the pointer on the seal asks for. It goes ahead of all these.
-const SLEEVES = "../sleeves/sleeves.js?v=106";
-const SOON = ["../bookshelf/bookshelf.js?v=106", SLEEVES];
+const SLEEVES = "../sleeves/sleeves.js?v=107";
+const SOON = ["../bookshelf/bookshelf.js?v=107", SLEEVES];
 export const soon = () => Promise.allSettled(SOON.map((name) => send(name, "low")));
 function store(priority) {
   for (const name of stored) send(name, priority).catch(() => {});
@@ -72,7 +72,7 @@ export async function file(name) {
   }
 }
 // The picture that stands there first. A phone has its own, with the drawings and the places that its 3D has.
-export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=106` : `assets/ledge/still-${name}.webp?v=106`);
+export const still = (name) => (PHONE.matches ? `assets/ledge/stills/phone-${name}.webp?v=107` : `assets/ledge/still-${name}.webp?v=107`);
 PHONE.addEventListener("change", () => {
   // It may turn back while the file is still coming.
   const spare = gramophone(!PHONE.matches), file = kept.get(spare);
