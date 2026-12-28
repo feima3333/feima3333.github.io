@@ -11,27 +11,24 @@ This site has 3D, touch and sound, and it has to run smoothly on old and new mac
 
 ## Which devices
 
-| | Class | What it shows |
-| --- | --- | --- |
-| A | A real iPhone | Touch, sound, Safari, a small screen |
-| B | A real iPad | A large touch screen that shows more at once. It is not a big iPhone |
-| C | A Mac | The first drawing in a desktop browser, which is often the slowest |
-| D | A computer with a strong graphics card | The best case. Passing here alone proves little |
-| E | A computer with integrated graphics | The weak end of real computers |
-| F | A weak device, simulated: processor slowed 4 times, network at 20 and at 1.6 Mbit/s, empty cache | Download order, and what a visitor sees while waiting. It does not show how a real phone draws |
+**Two by default: one phone and one computer.** At present these are an iPhone and a Mac. If a change does well on both, and it is of the kind that [needs no asking](../AGENTS.md#who-merges), it can go live.
 
-Run only what the change can break.
+Add another device only when the change touches what that device is there for.
+
+| Device | Add it when the change touches |
+| --- | --- |
+| A real iPad | The tablet layout, or what only a large touch screen does |
+| A computer with a strong graphics card | Drawing that only strong cards get |
+| A computer with integrated graphics | The lighter drawing made for weak cards |
+| A weak device, simulated: slowed processor, slow network, empty cache | Lowest priority. Run it when there is time. It never holds up a release |
 
 | Change | Check | Devices |
 | --- | --- | --- |
 | A typo, a link, one line of text | Open the page once | Any one |
-| Layout or style | Before and after pictures, wide and narrow, light and dark | Any computer. A as well if it changes the phone layout |
-| Scripts without 3D, touch or sound | The steps from the issue | C, D or E, and A |
-| Touch or sound | The same, tried by hand | A, B and one computer |
-| Loading or download order | First visit and second visit | A, one computer, and F |
-| 3D or animation | Side by side with the live version, first visit included | A, B, C, D and E. F as well if files or their order change |
+| Layout or style | Before and after pictures, wide and narrow, light and dark | The computer, and the phone if its layout changes |
+| Scripts, touch, sound, loading, 3D or animation | The steps from the issue, side by side with the live version, first visit included. Touch and sound are tried by hand | The phone and the computer |
 
-A class that was needed but not at hand is listed as **not tested**. Touch, sound, loading, 3D and animation are not merged without a real phone: leave the pull request open and say what is missing.
+Touch, sound, loading, 3D and animation are not merged without a real phone: leave the pull request open and say what is missing. Any other device that was needed but not at hand is listed as **not tested**.
 
 ## Measuring
 
