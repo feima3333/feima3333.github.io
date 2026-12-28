@@ -241,7 +241,7 @@
 
   // They stand in their sleeves (sleeves.js), which load with the first opening.
   let sleeves = null; // a promise of what draws them
-  const drawer = () => import("../sleeves/sleeves.js?v=102");
+  const drawer = () => import("../sleeves/sleeves.js?v=103");
   const prepare = (soon, unseen) => drawer().then((m) => m.prepare(records, soon, unseen)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
   ["pointerenter", "focus"].forEach(function (type) {
@@ -558,7 +558,7 @@
     audio = spare.shift() || fresh();
     audio.src = track.src;
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=102").then(function () {
+    import("./page-turn.js?v=103").then(function () {
       turning = true;
     }, function () {});
   }

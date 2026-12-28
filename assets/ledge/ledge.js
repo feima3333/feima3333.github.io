@@ -4,10 +4,10 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
-import { createCrate } from "./crate.js?v=102";
-import { createPen, ROOM as SHEET } from "./pen.js?v=102";
-import { gramophone as player, PHONE } from "./files.js?v=102";
-import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=102";
+import { createCrate } from "./crate.js?v=103";
+import { createPen, ROOM as SHEET } from "./pen.js?v=103";
+import { gramophone as player, PHONE } from "./files.js?v=103";
+import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=103";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
