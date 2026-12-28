@@ -2,7 +2,7 @@
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
 import { coffee } from "./coffee.js?v=103";
-import { bring, still as pictured } from "../ledge/files.js?v=103";
+import { bring, PHONE, still as pictured } from "../ledge/files.js?v=103";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -70,7 +70,7 @@ function write(home) {
       </section>
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
-        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=103" draggable="false" alt="">
+        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=103" loading="${PHONE.matches ? "lazy" : "eager"}" draggable="false" alt="">
         <img class="ms-ledge__pen" src="${pictured("pen")}" draggable="false" alt="">
         <img class="ms-ledge__gramophone" src="${pictured("gramophone")}" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
@@ -304,7 +304,7 @@ export function createManuscript(rollUpAsked) {
   let opening = null; // This time that the manuscript lies open.
   const table = $(".ms-ledge", sheet), corner = $(".ms-music", sheet);
   corner.before(mug.cup);
-  images.push($(".ms-face", sheet), ...$$("img", table));
+  images.push($(".ms-face", sheet), ...$$("img:not([loading=lazy])", table));
   const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
   const dim = document.createElement("div"); // The homepage darkens a little under the roll.
   dim.className = "ms-dim";
@@ -423,11 +423,30 @@ export function createManuscript(rollUpAsked) {
     loadLedge().then(() => { done = true; });
     do await rest(); while (!done && !asked && performance.now() - since < 6000);
   };
+  // On a slow line the stone and the shelf would otherwise wait behind the models.
+  let stone;
+  function pictures() {
+    if (stone) return;
+    const src = getComputedStyle($(".ms-ledge__front", table), "::before").backgroundImage.match(/^url\("(.+)"\)$/);
+    if (src) stone = Object.assign(new Image(), { fetchPriority: "high", src: src[1] });
+    for (const image of $$("img", picture)) {
+      image.fetchPriority = "high";
+      image.loading = "eager";
+    }
+  }
+  async function sendForLedge() {
+    pictures();
+    // If even the first pictures ran out of time, give the shelf the time of the roll.
+    if (images.some((image) => !image.complete)) {
+      await Promise.race([$("img", picture).decode().catch(() => {}), new Promise((go) => setTimeout(go, 3000))]);
+    } else await Promise.resolve();
+    bring();
+  }
   function loadLedge() {
     if (ledge) return ledge;
-    if (TOUCH && !brought) bring(); // The roll takes three seconds to come down.
+    const sent = TOUCH && (brought || sendForLedge());
     brought = false;
-    const mine = (ledge = lull()
+    const mine = (ledge = Promise.resolve(sent).then(lull)
       .then(() => import("../ledge/ledge.js?v=103"))
       .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early }))
       .then((made) => (standing = made))
@@ -688,10 +707,13 @@ export function createManuscript(rollUpAsked) {
       early = true;
       // The homepage has its own files first, and then what the seal needs to answer: on a slow line they would wait for these.
       const loaded = document.readyState === "complete" ? null : new Promise((go) => addEventListener("load", go, { once: true }));
-      Promise.resolve(loaded).then(ready).then(() => {
+      Promise.resolve(loaded).then(async () => {
+        const timer = setTimeout(pictures, 2000);
+        await ready();
+        clearTimeout(timer);
+      }).then(() => {
         if (ledge) return;
-        bring();
-        brought = true;
+        brought = sendForLedge();
       }).then(lull).then(loadLedge);
       addEventListener("online", () => {
         if (isOpen || unrolled || !failed || failed !== ledge) return;
@@ -784,6 +806,7 @@ export function createManuscript(rollUpAsked) {
       quiet = performance.now() + 600;
       const opened = (opening = {}), rise = () => isOpen && opened === opening && mug.steam(true);
       const drawn = [loadLedge().then((made) => isOpen && made?.show()), draw()];
+      stone = null; // The sheet has it now.
       if (!TOUCH) setTimeout(rise, 600);
       else {
         // On a phone the steam and the making of the two drawings hold each other up: the page stumbles, and the shelf takes
