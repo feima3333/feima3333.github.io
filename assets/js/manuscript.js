@@ -340,11 +340,12 @@ export function createManuscript(rollUpAsked) {
   // book comes forward, and is taken down when it can be, if the shelf is still in view. After a long wait there is a
   // plain link as well, and where there can be no drawing the picture is one.
   const picture = $(".bookshelf__still", place), note = $(".bookshelf__note", place);
+  const WAIT = 8000;
   let stays = false, patience = 0;
   function ask(on) {
     asked = on ? performance.now() : 0;
     clearTimeout(patience);
-    if (on) patience = setTimeout(() => { note.hidden = false; }, 8000);
+    if (on) patience = setTimeout(() => { note.hidden = false; }, WAIT);
     picture.classList.toggle("is-asked", on);
   }
   function giveUp() {
@@ -412,7 +413,7 @@ export function createManuscript(rollUpAsked) {
     // Under a finger it goes on behind the roll, but not while the first picture of the opening is made.
     const rolls = () => finger && $("body.archive-entering");
     do await (finger && !isOpen ? new Promise((go) => requestAnimationFrame(() => setTimeout(go))) : rest());
-    while (asked || $("[data-skin-toggle][aria-busy]") || (!(finger && (isOpen || rolls())) && performance.now() - stirred < 500));
+    while ((asked && performance.now() - asked < WAIT) || $("[data-skin-toggle][aria-busy]") || (!(finger && (isOpen || rolls())) && performance.now() - stirred < 500));
   };
   // On the way down the ledge comes first. Someone who asks for the book does not wait for it, and nobody does for long:
   // its files may hang.
