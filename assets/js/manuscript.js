@@ -423,21 +423,24 @@ export function createManuscript(rollUpAsked) {
     do await rest(); while (!done && !asked && performance.now() - since < 6000);
   };
   function loadLedge() {
-    if (TOUCH && !ledge) bring(); // The roll takes three seconds to come down.
-    ledge ||= lull()
+    if (ledge) return ledge;
+    if (TOUCH) bring(); // The roll takes three seconds to come down.
+    const mine = (ledge = lull()
       .then(() => import("../ledge/ledge.js?v=103"))
-      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: relay, keep: () => early }))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early }))
       .then((made) => (standing = made))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
+        if (ledge === mine) ledge = null; // The line may have been down for a moment: the next opening tries again.
         return null;
-      });
+      }));
     return ledge;
   }
   // The graphics card dropped it and has room again. Three times in a minute is enough: then the pictures stay until the
   // manuscript is opened another time.
   let relaid = [];
-  function relay() {
+  function relay(last) {
+    if (ledge && ledge !== last) return; // The seal was pressed meanwhile, and another is there or on its way.
     const now = performance.now();
     relaid = relaid.filter((time) => now - time < 60000);
     ledge = standing = null;
@@ -668,7 +671,7 @@ export function createManuscript(rollUpAsked) {
       early = true;
       // The homepage has its own files first, and then what the seal needs to answer: on a slow line they would wait for these.
       const loaded = document.readyState === "complete" ? null : new Promise((go) => addEventListener("load", go, { once: true }));
-      Promise.resolve(loaded).then(ready).then(bring).then(lull).then(loadLedge);
+      Promise.resolve(loaded).then(ready).then(() => ledge || bring()).then(lull).then(loadLedge);
     },
     // The reader may be about to open it. touching: the pointer is on the seal.
     async near(touching) {
