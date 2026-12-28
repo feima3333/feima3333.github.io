@@ -12,6 +12,7 @@ const BOOKS = [{
   about: "We study transfer between memorization tasks. We find two surprising patterns, equivalent and non-equivalent transfer, and partially localize them in the weight covariance.",
   spine: "Localizing Transfer",
   year: "2026",
+  number: "I", // Its place in the order of publication, in gilt on the spine and at the foot of the cover.
   tint: "#8a241a",
   links: [
     ["arXiv", "https://arxiv.org/abs/2610.00771"],
@@ -332,6 +333,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       lines(g, b.title, FONT(68, "500"), w / 2, h * 0.47, w * 0.66, 78);
       lines(g, b.by, FONT(38, "italic"), w / 2, h * 0.72, w * 0.7, 44);
       device(g, w / 2, h * 0.27, 330);
+      g.font = FONT(46, "500"); g.fillText(b.number, w / 2, h * 0.872);
     };
   }
   const BANDS = [0.13, 0.31, 0.79, 0.91];
@@ -343,6 +345,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       g.save(); g.translate(w / 2, h * 0.55); g.rotate(PI / 2);
       g.font = FONT(74, "600"); g.fillText(b.spine, 0, 3, h * 0.42); g.restore();
       g.font = FONT(50, "600"); g.fillText(b.year, w / 2, h * 0.852);
+      g.font = FONT(52, "600"); g.fillText(b.number, w / 2, h * 0.0705);
       g.textBaseline = "alphabetic";
     };
   }

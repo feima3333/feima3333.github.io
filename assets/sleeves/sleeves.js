@@ -721,7 +721,9 @@ function make(records) {
       thing.d ??= goal;
       if (Math.abs(goal - thing.d) > count / 2) thing.d += Math.sign(goal - thing.d) * count; // Round the back, where none is seen.
       let moves = spring(thing, "d", goal, dt, 0.001, pressed ? 34 : 11) || enter < 1;
-      const p = place(thing.d);
+      const distance = Math.abs(thing.d);
+      const correction = Math.min(distance, 0.001) * ease((0.04 - distance) / 0.035);
+      const p = place(thing.d - Math.sign(thing.d) * correction);
       if (spring(thing, "lift", i === near ? 0.13 : 0, dt, 0.002)) moves = true;
       thing.seen = p.seen;
       thing.sleeve.scale.setScalar(side);
@@ -813,34 +815,71 @@ function make(records) {
         seat(thing, thing.up);
         disc.position.copy(home); disc.quaternion.copy(facing); disc.scale.setScalar(size.side);
       });
-      letter(!moving && !busy && !lean, cx, cy);
+      letter(cx, cy);
       if (shade || shaded) renderer.shadowMap.needsUpdate = true;
       shaded = shade;
       renderer.render(world, camera);
       arrived.forEach((flight) => flight.done()); // The turntable shows its own record from here on.
-      canvas.style.opacity = light;
+      layer.style.opacity = light;
       // The plain sleeves go once the drawing covers them.
       if (fresh) { fresh = false; const visit = shown; setTimeout(() => { if (shown === visit && scene) root.classList.add("is-drawn"); }, 260); }
       if (moving) raf = requestAnimationFrame(frame);
     }
     let shaded = true;
-    // Once the sleeve in hand is still, its words are set by the page itself, which no picture can match.
-    let sheetOf = -1;
-    const type = document.createElement("div");
+    // The canvas and its page lettering fade as one picture.
+    const layer = document.createElement("div"), type = document.createElement("div");
+    layer.className = "sleeves__drawing";
     type.className = "sleeves__words";
-    function letter(still, cx, cy) {
-      things.forEach((thing, i) => { thing.ink.visible = !(still && i === selected); });
-      type.hidden = !still;
-      if (!still) return;
-      if (sheetOf !== selected) { sheetOf = selected; type.replaceChildren(printed(records[selected], selected)); }
-      const { sleeve } = things[selected], spot = (x, y) => {
-        at.set(x, y, THICK / 2).applyMatrix4(sleeve.matrixWorld);
-        const k = FAR / (FAR - at.z);
-        return [cx + at.x * k, cy - at.y * k];
-      };
+    let sheetOf = -1;
+    const face = new Vector3(), normal = new Vector3();
+    // Leave depth testing to the drawing if a box could cover the printed square.
+    // Use the box for depth. For a disc, also test its round outline against the print.
+    function covers(group, paper, x, y, half) {
+      if (!group.visible) return false;
+      group.updateWorldMatrix(true, false);
+      let behind = true, left = true, right = true, above = true, below = true;
+      for (let j = 0; j < 8; j++) {
+        const u = j & 1, v = (j >> 1) & 1, sign = j & 4 ? 1 : -1;
+        if (paper) at.set(u, v, sign * (THICK / 2 + 0.002));
+        else at.set((2 * u - 1) * R, (2 * v - 1) * R, sign * 0.006);
+        at.applyMatrix4(group.matrixWorld);
+        const k = FAR / (FAR - at.z), dx = at.x * k - x, dy = -at.y * k - y;
+        behind &&= at.sub(face).dot(normal) < 0;
+        left &&= dx < -half; right &&= dx > half;
+        above &&= dy < -half; below &&= dy > half;
+      }
+      if (behind || left || right || above || below) return false;
+      if (paper) return true;
+      // Bound the projected disc by a circle, including perspective and the rim.
+      const r = Math.hypot(R, 0.006) * group.scale.x, p = group.position;
+      const k = FAR / (FAR - p.z), u = p.x * k, v = -p.y * k;
+      const radius = r * Math.hypot(FAR, u, v) / (FAR - p.z - r);
+      const dx = Math.max(0, Math.abs(u - x) - half * 0.90);
+      const dy = Math.max(0, y - half * 0.81 - v, v - y - half * 0.96);
+      return Math.hypot(dx, dy) <= radius;
+    }
+    function letter(cx, cy) {
+      type.hidden = true;
+      for (const t of things) t.ink.visible = true;
+      const i = things.findIndex((t) => t.sleeve.visible && Math.abs(t.d) < 0.08);
+      if (i < 0) return;
+      const { sleeve, ink } = things[i], { side, stage } = size;
       sleeve.updateWorldMatrix(true, false);
-      const [x0, y0] = spot(0, 1), [x1, y1] = spot(1, 0);
-      type.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;opacity:${light}`;
+      face.set(0.5, 0.5, THICK / 2).applyMatrix4(sleeve.matrixWorld);
+      normal.setFromMatrixColumn(sleeve.matrixWorld, 2).normalize();
+      const scale = FAR / (FAR - face.z), x = face.x * scale, y = -face.y * scale;
+      // The box stays at the original resting bounds. Only its child follows the current centre.
+      const k = FAR / (FAR - side * (0.16 * Math.cos(TILT) + THICK / 2));
+      const w = side * k, top = cy - (7 - stage / 2 + side * (1 - 0.16 * Math.sin(TILT))) * k;
+      for (const t of things) {
+        if (t.sleeve !== sleeve && covers(t.sleeve, true, x, y, w / 2)) return;
+        if (covers(t.disc, false, x, y, w / 2)) return;
+      }
+      if (sheetOf !== i) { sheetOf = i; type.replaceChildren(printed(records[i], i)); }
+      type.style.cssText = `left:${cx - w / 2}px;top:${top}px;width:${w}px;height:${w}px;isolation:isolate`;
+      type.firstChild.style.cssText = `position:absolute;inset:0;will-change:transform;transform:translate3d(${x}px,${cy + y - top - w / 2}px,0)`;
+      ink.visible = false;
+      type.hidden = false;
     }
     const send = (i, to, time, wait) => new Promise((done) => {
       const thing = things[i];
@@ -867,24 +906,24 @@ function make(records) {
       light = clear;
       born = settled ? -1e4 : 0; sheetOf = -1; fresh = true;
       things.forEach((thing, i) => Object.assign(thing, { d: null, lift: 0, way: 0, speed: { d: 0, lift: 0, way: 0 }, flight: null }));
-      document.body.append(canvas, type);
+      layer.append(canvas, type);
+      document.body.append(layer);
       wake();
     }
     // Drawing stops, and the large picture is given back; what was made stays.
     function shut(now) {
       cancelAnimationFrame(raf); raf = 0;
       things.forEach((t) => { t.flight?.done(); t.flight = null; });
-      canvas.style.opacity = 0;
-      type.remove();
+      layer.style.opacity = 0;
       light = 1;
-      const gone = () => { canvas.remove(); width = height = 0; renderer.setPixelRatio(1); renderer.setSize(2, 2); };
+      const gone = () => { layer.remove(); width = height = 0; renderer.setPixelRatio(1); renderer.setSize(2, 2); };
       clearTimeout(leaving);
       if (now) gone(); else leaving = setTimeout(gone, 180);
     }
     // All of it that is on the screen is its last pixel, where nothing is drawn.
     function peep() {
       type.remove();
-      canvas.style.opacity = 1;
+      layer.style.opacity = 1;
       canvas.style.transform = `translate(${1 - width}px, ${1 - height}px)`;
     }
     return (drawing = { wake, fly, open, shut, peep });
