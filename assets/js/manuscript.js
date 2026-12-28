@@ -459,8 +459,9 @@ export function createManuscript(rollUpAsked) {
   // With a mouse nothing is made ahead, but the files are there when the seal is pressed. Or the 3D would come after the
   // roll has passed, and then it is not seen as a drawing first.
   let stocked = false;
+  const waitForPress = () => calm.matches || navigator.connection?.saveData;
   function stock(priority) {
-    if (stocked || ledge || TOUCH || calm.matches || navigator.connection?.saveData) return;
+    if (stocked || ledge || TOUCH || waitForPress()) return;
     stocked = true;
     bring(priority);
   }
@@ -749,6 +750,7 @@ export function createManuscript(rollUpAsked) {
     async provide() {
       if (document.readyState !== "complete") await new Promise((go) => addEventListener("load", go, { once: true }));
       await ready();
+      if (TOUCH || waitForPress()) return;
       // Give the still shelf a head start. Otherwise the models can leave its place empty after the roll.
       for (const image of $$("img", picture)) {
         image.fetchPriority = "high";
@@ -766,6 +768,7 @@ export function createManuscript(rollUpAsked) {
       stock("auto");
       // Once everything has been drawn, the sheet costs more under the pointer than it saves after the click.
       if (wanted && sheet.hidden && fresh && !calm.matches) sketch();
+      if (!TOUCH && waitForPress()) return; // Keyboard focus would otherwise start both drawings.
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
       else if (!shelf && !$('link[rel="modulepreload"][href*="/bookshelf.js"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=106", import.meta.url).href }));
