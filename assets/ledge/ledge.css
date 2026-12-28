@@ -316,6 +316,12 @@
   visibility: hidden;
   transition: visibility 0s 0.4s;
 }
+/* Under the roll even the first frame must have nothing behind the pencil. */
+.is-early.is-live > img,
+.is-early.is-live .ms-coffee img,
+.is-early.is-live > .ms-ledge__front::before {
+  transition: none;
+}
 
 /* Less room: the ledge stands clear of the text, and the list keeps between the cup and the gramophone. */
 @media (max-width: 1060px) {

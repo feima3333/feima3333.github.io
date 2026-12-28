@@ -405,6 +405,15 @@ export function createManuscript(rollUpAsked) {
   // Some have a pointer as well as a finger: the last one counts. On the homepage nobody waits for it, so there it is
   // made only while the page is left alone.
   let ledge = null, standing = null, failed = null, brought = false, unrolled = false, early = false, stirred = 0, finger = TOUCH;
+  // Only the first opening, and only if the roll can hide the whole change.
+  let firstLedge = !calm.matches && !document.hidden;
+  const pencil = () => firstLedge && !calm.matches && !document.hidden;
+  // The cup needs its colour and, on a phone, the shelf still needs its turn.
+  const heat = () => {
+    if (!isOpen) return;
+    opening.hot = true;
+    if (opening.due) mug.steam(true);
+  };
   for (const type of ["scroll", "wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, (event) => {
     stirred = performance.now();
     if (type !== "scroll") finger = type === "touchmove" || event.pointerType === "touch";
@@ -412,7 +421,7 @@ export function createManuscript(rollUpAsked) {
   const lull = async () => {
     // Under a finger it goes on behind the roll, but not while the first picture of the opening is made.
     const rolls = () => finger && $("body.archive-entering");
-    do await (finger && !isOpen ? new Promise((go) => requestAnimationFrame(() => setTimeout(go))) : rest());
+    do await ((finger || (unrolled && firstLedge)) && !isOpen ? new Promise((go) => requestAnimationFrame(() => setTimeout(go))) : rest());
     while ((asked && performance.now() - asked < WAIT) || $("[data-skin-toggle][aria-busy]") || (!(finger && (isOpen || rolls())) && performance.now() - stirred < 500));
   };
   // On the way down the ledge comes first. Someone who asks for the book does not wait for it, and nobody does for long:
@@ -450,10 +459,11 @@ export function createManuscript(rollUpAsked) {
     brought = false;
     const mine = (ledge = Promise.resolve(sent).then(lull)
       .then(() => import("../ledge/ledge.js?v=103"))
-      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early }))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early, pencil, heat }))
       .then((made) => (standing = made))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);
+        firstLedge = false;
         failed = mine;
         return null;
       }));
@@ -479,6 +489,7 @@ export function createManuscript(rollUpAsked) {
   let relaid = [];
   function relay(last) {
     if (ledge && ledge !== last) return; // The seal was pressed meanwhile, and another is there or on its way.
+    firstLedge = false;
     const now = performance.now();
     relaid = relaid.filter((time) => now - time < 60000);
     ledge = standing = null;
@@ -753,13 +764,14 @@ export function createManuscript(rollUpAsked) {
       loadShelf();
       sketch();
       let sets = false; // Until the roll sets off there is nothing to see of the sheet.
-      const unseen = () => !isOpen && (!sets || revealed < table.getBoundingClientRect().top - 40);
+      // The bell rises above the box of the ledge on a wide page.
+      const unseen = () => rolls && !isOpen && (!sets || revealed < corner.getBoundingClientRect().top - 32);
+      let rolls = true;
       let held = TOUCH && !!standing?.stands;
       if (held) standing.show(unseen).catch(() => {}).then(() => { held = false; });
       // Made behind the roll, it takes its place before the roll has come past it, or else once the sheet lies open.
-      let rolls = true;
-      if (TOUCH && !held) loadLedge().then((made) => {
-        if (rolls && $("body.archive-entering") && unseen()) return made?.show(unseen);
+      if ((TOUCH || firstLedge) && !held) loadLedge().then((made) => {
+        if (unseen()) return made?.show(unseen);
       }).catch(() => {});
       const first = fresh;
       fresh = false;
@@ -773,7 +785,11 @@ export function createManuscript(rollUpAsked) {
         faint(false);
         if (first) peep();
         begin();
-      }, () => { sets = true; moves(); }, first, () => held);
+      }, () => {
+        sets = true;
+        if (!finger && firstLedge) stirred = performance.now(); // Leave the first drop to the roll.
+        moves();
+      }, first, () => held);
       const { cancel } = end;
       end.cancel = () => {
         rolls = false;
@@ -794,6 +810,7 @@ export function createManuscript(rollUpAsked) {
     },
     show() {
       if (!unrolled) pressed();
+      firstLedge = false;
       unrolled = false;
       wanted = false;
       bare();
@@ -806,7 +823,11 @@ export function createManuscript(rollUpAsked) {
       stays = false;
       note.hidden = true;
       quiet = performance.now() + 600;
-      const opened = (opening = {}), rise = () => isOpen && opened === opening && mug.steam(true);
+      const opened = (opening = {}), rise = () => {
+        if (!isOpen || opened !== opening) return;
+        opened.due = true;
+        if (opened.hot || !standing?.painting) mug.steam(true);
+      };
       const drawn = [loadLedge().then((made) => isOpen && made?.show()), draw()];
       stone = null; // The sheet has it now.
       if (!TOUCH) setTimeout(rise, 600);
@@ -828,6 +849,7 @@ export function createManuscript(rollUpAsked) {
       carry(true);
     },
     hide() {
+      firstLedge = false;
       unrolled = false;
       standing?.hide(); // It may have been called off before the roll set off.
       lower();

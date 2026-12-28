@@ -92,13 +92,11 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
   }
   // The labels lie on the turntable where there is no box, too, so they have a picture of their own.
   const label = (i) => { const x = (i % 5) * 256, y = Math.floor(i / 5) * 256; return round(LABEL, 0.05, [x, y, x + 256, y + 256], 0.39, got.labels, 1280, 512); };
-  const labels = {};
-  // The label of the record on the turntable.
+  // Change the face of the label, keeping its pencil and the way it turns.
+  const onTable = label(current()), labels = { [current()]: onTable.geometry };
+  record.add(onTable);
   function name(i) {
-    const mesh = (labels[i] ||= label(i));
-    if (mesh.parent === record) return;
-    for (const other of Object.values(labels)) if (other.parent === record) record.remove(other);
-    record.add(mesh);
+    onTable.geometry = labels[i] ||= label(i).geometry;
   }
   function lifted(i) {
     const disc = new Group();

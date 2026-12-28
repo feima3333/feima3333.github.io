@@ -47,16 +47,19 @@ export async function createLedge(place, given) {
     throw error;
   }
   hold.end = null;
-  return { show: (unseen) => made?.show(unseen), hide: () => made?.hide(), get stands() { return !!made?.stands; } };
+  return { show: (unseen) => made?.show(unseen), hide: () => made?.hide(), get stands() { return !!made?.stands; }, get painting() { return !!made?.painting; } };
 }
 
-async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false }, hold) {
+async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false, pencil, heat }, hold) {
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
   const steam = cup.querySelector("canvas");
   await rest();
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  // A slow or missing wash never holds up the ledge.
+  let prepare, wash;
+  if (pencil?.()) import("./wash.js").then((module) => { prepare = module.prepare; }).catch(() => {});
   // Ask while the card has nothing to finish, or the first picture may have to wait for every shader.
   renderer.capabilities.getMaxAnisotropy();
   renderer.extensions.has("KHR_parallel_shader_compile");
@@ -319,6 +322,10 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     const show = (one) => { for (const o of all.children) o.visible = (WITH.get(o) || o) === one; };
     [coffee, gramophone, records, writing].forEach((one, i) => { one.position.x = axes[i] / scale; });
     if (roomy) crate.pose(all, record, [axes[2], axes[1]], far);
+    if (!scene.matrixWorldAutoUpdate) {
+      all.updateMatrixWorld(true); // One pose for all the views.
+      wash.lay?.(scale, top + box.front - tall / 2);
+    }
     // Where a point of a thing is seen on the canvas.
     const seen = (thing, x, y, z) => {
       thing.localToWorld(point.set(x, y, z)).project(camera);
@@ -480,6 +487,17 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     last = performance.now();
     frame = requestAnimationFrame(tick);
   }
+  function redraw() { dirty = true; wake(); }
+  function finish(now = false) {
+    if (!wash) return;
+    wash.end();
+    wash = null;
+    if (lost || scene.matrixWorldAutoUpdate) return;
+    scene.matrixWorldAutoUpdate = true;
+    // If it is put away, the last picture stays on the canvas until it is seen again.
+    if (now || !seen) draw();
+    else redraw();
+  }
   addEventListener("scroll", wake, { passive: true, signal });
   calm.addEventListener("change", () => { opening = 1; dirty = true; wake(); }, { signal });
   const view = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; if (!seen) crate.close(); wake(); }, { rootMargin: "80px" });
@@ -492,6 +510,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   addEventListener("resize", measure, { signal });
 
   drop = () => {
+    finish();
     watch.disconnect();
     view.disconnect();
     clearTimeout(landing);
@@ -555,9 +574,11 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       part.traverse((mesh) => {
         if (!mesh.isMesh) return;
         // What is clear and has two faces has a program for each.
-        const programs = [...renderer.properties.get(mesh.material).programs.values()];
-        if (programs.some((one) => !known.has(one))) first.push([mesh, finer.get(part)]);
-        for (const one of programs) known.add(one);
+        for (const material of [mesh.material].flat()) {
+          const programs = [...renderer.properties.get(material).programs.values()];
+          if (programs.some((one) => !known.has(one))) first.push([{ geometry: mesh.geometry, material }, finer.get(part)]);
+          for (const one of programs) known.add(one);
+        }
       });
     }
     // Both faces, with the brass's colours and the burin's direction. A shader must actually colour a pixel.
@@ -599,10 +620,12 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   carve(STONE.long); // The shaders depend on what the stone is made of.
   await pause();
   if (!lost) {
+    if (prepare && pencil()) wash = prepare([coffee, writing, records, gramophone], PHONE.matches);
     const sheets = Array.from(finer.values(), (one) => one.sheet);
     const compiled = Promise.all([renderer.compileAsync(scene, camera), ...sheets.map((sheet) => renderer.compileAsync(sheet, camera))]);
     await hand(renderer, got.labels, () => !lost);
     if (!lost) await Promise.all([load(got.labels), compiled.then(() => !lost && rehearse())]);
+    wash?.colour();
     if (!lost) await dip();
   }
   await pause();
@@ -610,6 +633,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   return {
     // All of it is here, and can be shown at once.
     get stands() { return !lost && !away; },
+    get painting() { return shown && !!wash; },
     // The manuscript lies open; or it is being unrolled, and unseen() says whether the roll has yet to come past here.
     // Then the pictures are never seen, and it has its own angle from the start.
     async show(unseen) {
@@ -618,6 +642,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       clearTimeout(leaving);
       if (shown && rolling && !early) {
         rolling = false;
+        wash?.open(music, calm, heat, redraw, finish);
         was = scrollY; // It has gone from the homepage's to the manuscript's.
         dirty = true;
         wake();
@@ -647,6 +672,14 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       heed(true);
       step(performance.now(), 0);
       const first = early && unseen();
+      if (wash) {
+        if (!first || !pencil()) finish();
+        else {
+          scene.matrixWorldAutoUpdate = false;
+          document.addEventListener("visibilitychange", finish, { once: true, signal });
+          calm.addEventListener("change", finish, { once: true, signal });
+        }
+      }
       opening = resize && !first && !calm.matches ? 0 : 1;
       was = scrollY;
       start = 0;
@@ -658,6 +691,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       wake();
     },
     hide() {
+      finish(true);
       shown = wanted = rolling = false;
       button.sight = plain;
       clearTimeout(leaving);
