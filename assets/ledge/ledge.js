@@ -569,6 +569,10 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   }
   // Even a compiled program can keep the page waiting on its first draw. Try each on the unseen canvas.
   async function rehearse() {
+    // The reader may have pressed the seal while we waited for the card.
+    const pressed = () => wash && document.querySelector("[data-skin-toggle][aria-busy]");
+    if (pressed()) await rest();
+    if (lost) return;
     const first = [], known = new Set();
     for (const part of [writing, ...all.children]) { // The pen first, so that its shaders are tried where it is drawn.
       part.traverse((mesh) => {
@@ -593,6 +597,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       await rest();
       if (lost) break;
       await ready();
+      if (pressed()) await rest();
       if (lost) break;
       // The presence of normals selects a different program, even on the unlit brass.
       if (geometry.attributes.normal) square.setAttribute("normal", square.attributes.pen);
