@@ -637,7 +637,10 @@ window.yyRetry = function (job, load, address) {
       const next = records[records.indexOf(track) + 1];
       put(next || records[0]);
       if (next) play();
-      else show("idle");
+      else {
+        show("idle");
+        metadata();
+      }
     });
     // Headphones unplugged, a phone call, or the system media keys.
     on("pause", function () {
@@ -649,7 +652,8 @@ window.yyRetry = function (job, load, address) {
       }, 600);
     });
     on("play", function () {
-      if (button.dataset.state === "paused" && !mine.paused) show("loading");
+      const state = button.dataset.state;
+      if ((state === "paused" || state === "idle") && !mine.paused) show("loading");
     });
     on("timeupdate", function () {
       // Safari does not always say "playing" again after a wait.
@@ -718,6 +722,10 @@ window.yyRetry = function (job, load, address) {
       });
     // While the record is on its way, the click only earns the right to play; land() starts it.
     if (changing) current.pause();
+    metadata();
+  }
+
+  function metadata() {
     if ("mediaSession" in navigator && window.MediaMetadata)
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
