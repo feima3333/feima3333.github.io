@@ -592,6 +592,8 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     renderer.setSize(1, 1, false);
     sized = "";
     drawnCrate = false;
+    crate.root.remove();
+    pen.root.remove();
     place.classList.remove("is-live", "has-crate", "crate-joined"); // The pictures stand there again when it is opened.
   }
   // Asking about a program or a framebuffer would also wait for earlier work from the bookshelf.
