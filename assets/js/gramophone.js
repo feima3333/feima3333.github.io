@@ -297,6 +297,8 @@ window.yyRetry = function (job, load, address) {
     const mine = (sleeves = drawer()
       .then(function (m) {
         if (mine !== sleeves) return null;
+        stage.querySelector("ol")?.remove();
+        box.classList.remove("is-list");
         return m.createSleeves(stage, {
           records: records,
           current: records.indexOf(track),
@@ -313,7 +315,8 @@ window.yyRetry = function (job, load, address) {
       })
       .catch(function (error) {
         console.info("The records are shown as a list.", error);
-        if (mine === sleeves) stage.replaceChildren(rows());
+        if (mine !== sleeves) return null;
+        stage.replaceChildren(rows());
         box.classList.add("is-list");
         return null;
       }));
