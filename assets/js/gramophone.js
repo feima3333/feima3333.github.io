@@ -1,3 +1,21 @@
+// Keep each download until it fails. The next request can then try a fresh module address.
+window.yyRetry = function (job, load, address) {
+  if (job.work) return job.work;
+  if (address && job.missed) {
+    const url = new URL(address);
+    url.searchParams.set("again", job.missed);
+    address = url.href;
+  }
+  const work = (job.work = load(address).catch(function (error) {
+    if (job.work === work) {
+      job.work = null;
+      job.missed = (job.missed || 0) + 1;
+    }
+    throw error;
+  }));
+  return work;
+};
+
 /* A small gramophone at the lower right, which can be dragged. Nothing is downloaded or played until it is clicked.
    A click plays, and opens the records; everything else is done there. */
 (function () {

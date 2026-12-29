@@ -110,34 +110,60 @@ function write(home) {
   return sheet;
 }
 
-// The draggable figure is written once, on the publications page, where its style and script are
-// named too. Without it the paper stands alone.
-async function borrowFigure(sheet) {
+function download(job, load, address) {
+  if (window.yyRetry) return window.yyRetry(job, load, address);
+  // A direct link can get here before the deferred gramophone.
+  return job.work ||= load(address).catch((error) => {
+    job.work = null;
+    job.missed = 1;
+    throw error;
+  });
+}
+
+// The draggable figure is written once, on the publications page, where its style and script are named too.
+async function findFigure(sheet) {
   const response = await fetch("publications.html");
   if (!response.ok) throw new Error("No publications page");
   const from = new DOMParser().parseFromString(await response.text(), "text/html");
   const figure = $("[data-transfer-figure]", from);
-  const title = $(".paper__title a", figure.closest(".paper")).textContent;
+  const title = figure?.closest(".paper")?.querySelector(".paper__title a")?.textContent;
   const paper = $$(".ms-paper", sheet).find((item) => $(".ms-title a", item)?.textContent === title);
-  if (!paper) return;
-  const style = $('link[href*="transfer-figure"]', from).getAttribute("href");
-  const script = $('script[src*="transfer-figure"]', from).getAttribute("src");
+  const style = $('link[href*="transfer-figure"]', from)?.getAttribute("href");
+  const script = $('script[src*="transfer-figure"]', from)?.getAttribute("src");
+  const parts = ["[data-say]", "[data-plot]", ".tf__range", ".tf__drag", "#tf-shape", "[role=status]"];
+  if (!title || !paper || !style || !script || parts.some((part) => !$(part, figure))) throw new Error("No figure for this paper");
+  return { figure, paper, style, script };
+}
+
+async function borrowFigure(sheet, source, drawing) {
+  const { figure, paper, style, script } = await download(source, () => findFigure(sheet));
   if (!$(`link[href="${style}"]`)) {
     const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: style });
     await new Promise((resolve, reject) => {
       link.onload = resolve;
-      link.onerror = reject;
+      link.onerror = (error) => { link.remove(); reject(error); };
       document.head.append(link);
     });
   }
-  const { mount } = await import(new URL(script, document.baseURI).href);
-  // A form of its own keeps its choices apart from those on the publications page.
-  const form = document.createElement("form");
-  form.className = "ms-figure";
-  form.addEventListener("submit", (event) => event.preventDefault());
-  form.append(document.adoptNode(figure));
-  paper.append(form);
-  mount(figure);
+  const { mount } = await download(drawing, async (url) => {
+    const module = await import(url);
+    if (typeof module.mount !== "function") throw new Error("No figure script");
+    return module;
+  }, new URL(script, document.baseURI).href);
+  return () => {
+    // A form of its own keeps its choices apart from those on the publications page.
+    const form = document.createElement("form");
+    form.className = "ms-figure";
+    form.addEventListener("submit", (event) => event.preventDefault());
+    form.append(document.adoptNode(figure));
+    paper.append(form);
+    try {
+      mount(figure);
+    } catch (error) {
+      form.remove();
+      console.info("The manuscript has no figure here.", error);
+    }
+  };
 }
 
 // ── The roll ──
@@ -305,7 +331,20 @@ export function createManuscript(rollUpAsked) {
   const table = $(".ms-ledge", sheet), corner = $(".ms-music", sheet);
   corner.before(mug.cup);
   images.push($(".ms-face", sheet), ...$$("img:not([loading=lazy])", table));
-  const figure = borrowFigure(sheet).catch((error) => console.info("The manuscript has no figure here.", error));
+  const source = {}, drawing = {};
+  let figure = null, fitted = false, wantsFigure = true;
+  function fitFigure() {
+    figure ||= borrowFigure(sheet, source, drawing).catch((error) => {
+      figure = null;
+      console.info("The manuscript has no figure here.", error);
+    });
+    return figure.then((fit) => {
+      if (!fit || fitted || !wantsFigure || !$(".page .hero--profile")) return;
+      fit();
+      fitted = true;
+    });
+  }
+  const prepared = fitFigure();
   const dim = document.createElement("div"); // The homepage darkens a little under the roll.
   dim.className = "ms-dim";
   $(".page").after(dim, sheet, roll.box);
@@ -321,19 +360,31 @@ export function createManuscript(rollUpAsked) {
     while (performance.now() < quiet || $("body.archive-entering, [data-skin-toggle][aria-busy]") || (!asked && brushing()));
   };
   let renewed = null; // When new ones were begun after the first.
-  function loadShelf() {
-    if (!TOUCH && !shelf) retryScripts();
-    if (!shelf) renewed = renewed ? [...renewed, performance.now()] : [];
-    shelf ||= (TOUCH ? ledgeFirst() : rest())
-      .then(() => import("../bookshelf/bookshelf.js?v=107"))
+  let missedShelf = null; // Only a new opening retries a missed download.
+  const shelfScript = {}, shelfAddress = new URL("../bookshelf/bookshelf.js?v=107", import.meta.url).href;
+  function loadShelf(again = false) {
+    if (again && missedShelf && missedShelf === shelf) shelf = missedShelf = null;
+    if (shelf) return shelf;
+    if (!TOUCH) retryScripts();
+    const began = performance.now();
+    const mine = (shelf = (TOUCH ? ledgeFirst() : rest())
+      .then(() => download(shelfScript, async (url) => {
+        const module = await import(url);
+        if (typeof module.createBookshelf !== "function") throw new Error("No bookshelf script");
+        return module;
+      }, shelfAddress))
       .then(async (module) => {
         await rest(); // It may have been clicked open by now. A new canvas waits for all that the graphics card still has to do.
-        return module.createBookshelf(place, { rest, faded: () => faded, asked: () => !!asked, again: renew });
+        renewed = renewed ? [...renewed, began] : [];
+        return module.createBookshelf(place, { rest, faded: () => faded, asked: () => !!asked, again: () => { if (shelf === mine) renew(); } });
+      }, (error) => {
+        if (shelf === mine) missedShelf = mine;
+        throw error;
       })
       .catch((error) => {
         console.info("The bookshelf stays a picture.", error);
         return null;
-      });
+      }));
     return shelf;
   }
 
@@ -357,10 +408,10 @@ export function createManuscript(rollUpAsked) {
     if (soon) open(picture.href, "_blank", "noopener");
     else note.hidden = false;
   }
-  function draw() {
-    const asking = loadShelf();
+  function draw(again = false) {
+    const opened = opening, asking = loadShelf(again);
     return asking.then((books) => {
-      if (asking !== shelf || !isOpen || place.classList.contains("is-drawn")) return;
+      if (asking !== shelf || opened !== opening || !isOpen || place.classList.contains("is-drawn")) return;
       const { top, bottom } = place.getBoundingClientRect(), seen = bottom > 0 && top < innerHeight;
       if (!books?.show(!!asked && seen)) return giveUp();
       ask(false);
@@ -600,7 +651,7 @@ export function createManuscript(rollUpAsked) {
   }
   // A slow or missing image does not hold up the text for long.
   function ready() {
-    const all = Promise.allSettled([figure, ...images.map((image) => image.decode())]);
+    const all = Promise.allSettled([prepared, ...images.map((image) => image.decode())]);
     return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
   }
   // The first picture of the opening: the clear foot of the roll's shadow and one pixel of the sheet, in the corner, are
@@ -791,7 +842,7 @@ export function createManuscript(rollUpAsked) {
       wanted = false;
       bare();
       if (TOUCH || !firstLedge) loadLedge();
-      loadShelf();
+      loadShelf(true);
       sketch();
       let sets = false; // Until the roll sets off there is nothing to see of the sheet.
       // The bell rises above the box of the ledge on a wide page.
@@ -843,7 +894,8 @@ export function createManuscript(rollUpAsked) {
       }, done, () => {});
     },
     show() {
-      if (!unrolled) pressed();
+      const instant = !unrolled;
+      if (instant) pressed();
       firstLedge = false;
       unrolled = false;
       wanted = false;
@@ -854,6 +906,8 @@ export function createManuscript(rollUpAsked) {
       carry(false);
       if (owed) renew();
       isOpen = true;
+      wantsFigure = true;
+      if (!fitted && (opening || figure)) fitFigure();
       stays = false;
       note.hidden = true;
       quiet = performance.now() + 600;
@@ -862,7 +916,7 @@ export function createManuscript(rollUpAsked) {
         opened.due = true;
         if (opened.hot || !standing?.wash) mug.steam(true);
       };
-      const drawn = [loadLedge().then((made) => isOpen && made?.show()), draw()];
+      const drawn = [loadLedge().then((made) => isOpen && made?.show()), draw(instant)];
       stone = null; // The sheet has it now.
       if (!TOUCH) setTimeout(rise, 600);
       else {
@@ -875,6 +929,7 @@ export function createManuscript(rollUpAsked) {
     },
     pack() {
       isOpen = false;
+      wantsFigure = false;
       mug.steam(false);
       ask(false);
       if (ledge) ledge.then((made) => made?.hide());
@@ -885,6 +940,7 @@ export function createManuscript(rollUpAsked) {
     hide() {
       firstLedge = false;
       unrolled = false;
+      wantsFigure = false;
       standing?.hide(); // It may have been called off before the roll set off.
       lower();
       sheet.hidden = true;
