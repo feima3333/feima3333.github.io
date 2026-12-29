@@ -286,10 +286,10 @@
             return at.width ? at : null;
           },
           choose: function (i) {
-            if (records[i] !== track) change();
+            if (records[i] !== track) change("sleeves");
             choose(records[i]);
           },
-          landed: land,
+          landed: () => land("sleeves"),
         });
       })
       .catch(function (error) {
@@ -303,15 +303,16 @@
     });
   }
   function unseat() {
-    land();
     if (!sleeves) return;
+    land("sleeves");
     sleeves.then((made) => made && made.destroy());
     sleeves = null;
   }
 
   // The old record leaves, the new one comes down, the arm swings back, and then there is music.
-  let changing = 0;
-  function change() {
+  let changing = 0, source = null;
+  function change(from) {
+    source = from;
     button.dataset.changing = "";
     window.clearTimeout(changing);
     changing = window.setTimeout(land, 4000);
@@ -324,8 +325,8 @@
     old.load();
     spare.push(old);
   }
-  function land() {
-    if (!("changing" in button.dataset)) return;
+  function land(from = source) {
+    if (from !== source || !("changing" in button.dataset)) return;
     window.clearTimeout(changing);
     delete button.dataset.changing;
     changing = window.setTimeout(function () {
@@ -343,11 +344,11 @@
     heard: () => ({ name: track.name, at: audio ? audio.currentTime : 0 }), // For its sound (gramophone-sound.js).
     pick: function (i) {
       const other = records[i] !== track;
-      if (other) change();
+      if (other) change("box");
       choose(records[i]);
       return other;
     },
-    landed: land,
+    landed: () => land("box"),
     // The list, without a record being put on. Pressed again, it goes.
     open: function () {
       if (shelf || open) return putAway();
