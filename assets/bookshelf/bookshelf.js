@@ -120,13 +120,13 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
 
   // Book size. Origin: middle of the spine. x runs to the fore-edge, +z is the front cover.
   const W = 0.9, H = 1.42, T = 0.23, BOARD = 0.022, PW = W - 0.03, PH = H - 0.06;
-  const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
   // A phone has the most pixels to an inch and the least to draw them with. There the picture is a little coarser, the
   // shelf is drawn once when the book leaves it, and the pages turn a little slower, since a phone shows fewer steps of
   // the way. (The canvas itself only shows finished pictures.)
   const LEAN = matchMedia("(hover: none)").matches;
   const LATE = LEAN ? 0.05 : 0.1; // After a longer wait than this, in seconds, a book goes on from where it was instead of leaping, unless every frame is late.
-  const PULL = CALM ? 0.01 : 2.6; // seconds
+  const PULL = 2.6; // seconds
   // How far each part of the way has come when a book is p along: out of the row, over to the reader, open, each leaf
   // turned, and the shelf faded. The book moves as soon as it is touched and opens while it still comes nearer, so that
   // it never seems to wait. On a larger screen it comes clear of the shelf before it turns, or the board would cut a
@@ -861,7 +861,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       g.computeBoundingSphere();
     }
     step(dt) {
-      const speed = dt / PULL, before = this.p;
+      const speed = dt / (calm.matches ? 0.01 : PULL), before = this.p;
       // On the way back it hurries through what the way out does slowest, so that this sets off at once too.
       this.p = this.goal ? Math.min(1, this.p + speed) : Math.max(0, this.p - speed * (1.25 + 1.5 * ease(this.p, 0.8, 1)));
       if (this.goal && this.p > WAY.inside - 0.03) { this.bind(); pourOut(); } // Until then prepare() goes on with them.
@@ -975,14 +975,15 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     let aim = line;
     // The pictures were drawn in the middle of a 900 or 844 px view. Frame that view here,
     // then give back just its initial offset while the page continues to move underneath.
+    if (calm.matches && !current && !closing) pictureView ||= { offset: 0, start: Infinity };
     if (pictureView) {
       const { offset, start } = pictureView;
       // With reduced motion keep the picture's perspective until the book obscures the shelf.
-      const left = CALM ? (current?.p >= 0.5 ? 0 : 1) : 1 - ease(performance.now() - start, 0, 900);
+      const left = calm.matches ? (current?.p >= 0.5 ? 0 : 1) : 1 - ease(performance.now() - start, 0, 900);
       const h = mix(screen.h, narrow.matches ? 844 : 900, left), w = h * screen.w / screen.h;
       camera.position.z = 6 * (h / screen.h);
       // Keep the sightline between the picture and the window, even across a jump past the centre.
-      aim = CALM ? 0 : clamp(line - offset * left / screen.h, Math.min(0, line), Math.max(0, line));
+      aim = calm.matches ? 0 : clamp(line - offset * left / screen.h, Math.min(0, line), Math.max(0, line));
       const shift = line * screen.h - aim * h;
       if (left) camera.setViewOffset(w, h, (w - screen.w) / 2, (h - screen.h) / 2 + shift, screen.w, screen.h);
       else {
@@ -1065,6 +1066,10 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     wake(); // If the page was still to be put to sleep, it stays awake, and the layer where it is.
   }
   function landed() {
+    if (calm.matches) {
+      pictureView = { offset: 0, start: Infinity };
+      kept = null; // The strokes kept while reading have the open book's perspective.
+    }
     const button = spines[all.indexOf(closing)];
     const wakePage = () => {
       settling = null; later = false; bar(); hush(false);
@@ -1430,7 +1435,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     if (!readPose) return false;
     anchor();
     follow();
-    if (!CALM && pictureView && pictureView.start !== Infinity) busy = true;
+    if (!calm.matches && pictureView && pictureView.start !== Infinity) busy = true;
     all.forEach((b) => { if (b.root.visible) pose(b); });
     placeLinks(); letter();
     // The shadow under the shelf reaches a seventh of its height beyond its block of the page.
@@ -1645,7 +1650,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       const picture = container.querySelector(".bookshelf__still"), held = document.activeElement === picture;
       shown = true; resize();
       const box = shelf.getBoundingClientRect(), now = performance.now();
-      pictureView = CALM || (box.bottom > 0 && box.top < screen.h)
+      pictureView = calm.matches || (box.bottom > 0 && box.top < screen.h)
         ? { offset: screen.h / 2 - (box.top + box.height / 2), start: now - scrolled < 60 ? now : Infinity } : null;
       if (!pictureView && camera.view?.enabled) { camera.position.z = 6; camera.clearViewOffset(); }
       if (open) all[0].hover = 1; // As it stands in the picture.

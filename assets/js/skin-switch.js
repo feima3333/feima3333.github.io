@@ -21,12 +21,13 @@
   let request = 0;
   let previous = null;
   let stepping = false;
+  let rollUpAfter = false; // A press while the manuscript is still opening.
   let failTimer = 0;
   let missed = 0; // How often the file did not come. Some browsers never ask again for an address that failed.
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=109" + (missed ? "&again=" + missed : "")).then(function (module) {
+      loading = import("./manuscript.js?v=111" + (missed ? "&again=" + missed : "")).then(function (module) {
         return module.createManuscript(leave);
       }, function (error) {
         ++missed;
@@ -116,6 +117,7 @@
 
   // Before the roll has set off.
   function cancel() {
+    rollUpAfter = false;
     if (stop) {
       stop.cancel();
       stop = null;
@@ -186,6 +188,7 @@
       restSeal,
       function () {
         opened(0);
+        if (rollUpAfter) leave();
       },
     );
   }
@@ -234,7 +237,9 @@
   // ── Closing ──
   // The buttons and Escape step back over the entry that opening added.
   function leave() {
+    if (state === "entering") rollUpAfter = true;
     if (state !== "open" || stepping) return;
+    rollUpAfter = false;
     if (entryIsOurs()) {
       stepping = true; // A double click must not step back twice.
       window.history.back();
@@ -328,6 +333,7 @@
     setUrl(false);
   });
   window.addEventListener("popstate", function () {
+    rollUpAfter = false;
     if (stop) stop();
     if (urlIsOpen()) enter(true);
     else if (state === "open") close(!page.querySelector(".hero--profile"));
@@ -344,6 +350,7 @@
     if (calm.matches && stop) stop();
   });
   window.addEventListener("pagehide", function () {
+    rollUpAfter = false;
     if (stop) stop();
     if (state !== "open") return;
     try {

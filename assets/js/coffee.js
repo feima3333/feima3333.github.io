@@ -1,8 +1,8 @@
 // The cup of coffee in the manuscript: live steam (veil.js) over a picture, or over the 3D cup of
 // assets/ledge/, which then puts this box where its rim is.
 // This file says where the steam stands on the picture and when it moves.
-import { veil } from "./veil.js?v=109";
-import { still } from "../ledge/files.js?v=109";
+import { veil } from "./veil.js?v=111";
+import { still } from "../ledge/files.js?v=111";
 
 // busy() says when something else on the page needs the screen to itself: the steam then waits as it is.
 export function coffee(busy = () => false) {

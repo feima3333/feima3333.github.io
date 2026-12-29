@@ -177,8 +177,9 @@ window.yyRetry = function (job, load, address) {
   }
   button.addEventListener("pointerup", drop);
   button.addEventListener("pointercancel", drop);
-  button.addEventListener("click", function () {
+  button.addEventListener("click", function (event) {
     if (held && held.moved) return; // It was dragged.
+    keyed = !event.detail;
     if (engraving.missed && !engraving.work) tryDrawing();
     if (shelf || open) return putAway();
     const state = button.dataset.state;
@@ -188,7 +189,11 @@ window.yyRetry = function (job, load, address) {
   button.addEventListener("dragstart", (event) => event.preventDefault());
   // On another screen the canvases may need more pixels even if the window is just as wide.
   let ratio = window.devicePixelRatio;
-  window.addEventListener("resize", () => { ratio = window.devicePixelRatio; place(); });
+  window.addEventListener("resize", () => {
+    ratio = window.devicePixelRatio;
+    place();
+    if (shelf) placeCard(shelf);
+  });
   function watchScale() {
     window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener("change", function () {
       watchScale();
@@ -271,7 +276,7 @@ window.yyRetry = function (job, load, address) {
   let sleeves = null; // a promise of what draws them
   const drawer = () => {
     if (button.retrySleeves) button.retrySleeves(); // A hand can reach the records before the rehearsal ends.
-    return import("../sleeves/sleeves.js?v=109");
+    return import("../sleeves/sleeves.js?v=111");
   };
   const prepare = (soon, unseen) => drawer().then((m) => m.prepare(records, soon, unseen)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
@@ -297,8 +302,11 @@ window.yyRetry = function (job, load, address) {
     const mine = (sleeves = drawer()
       .then(function (m) {
         if (mine !== sleeves) return null;
+        stage.querySelector("ol")?.remove();
+        box.classList.remove("is-list");
         return m.createSleeves(stage, {
           records: records,
+          keyed: keyed,
           current: records.indexOf(track),
           target: function () {
             const at = disc.getBoundingClientRect();
@@ -313,7 +321,8 @@ window.yyRetry = function (job, load, address) {
       })
       .catch(function (error) {
         console.info("The records are shown as a list.", error);
-        if (mine === sleeves) stage.replaceChildren(rows());
+        if (mine !== sleeves) return null;
+        stage.replaceChildren(rows());
         box.classList.add("is-list");
         return null;
       }));
@@ -422,6 +431,19 @@ window.yyRetry = function (job, load, address) {
     follow();
   }
 
+  function placeCard(shelf) {
+    if (button.closest("#manuscript")) return;
+    const box = button.getBoundingClientRect();
+    const wide = document.documentElement.clientWidth;
+    const left = box.left + box.width / 2 > wide / 2;
+    shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
+    shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
+    // Where there is no room beside it, the card stands above it or below.
+    const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
+    const above = !beside && box.top >= shelf.offsetHeight + 16;
+    const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
+    shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
+  }
   // The card in its place.
   function card() {
     const shelf = list();
@@ -431,18 +453,7 @@ window.yyRetry = function (job, load, address) {
     shelf.setAttribute("role", "group");
     shelf.setAttribute("aria-label", "Records");
     button.after(shelf);
-    if (!button.closest("#manuscript")) {
-      const box = button.getBoundingClientRect();
-      const wide = document.documentElement.clientWidth;
-      const left = box.left + box.width / 2 > wide / 2;
-      shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
-      shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
-      // Where there is no room beside it, the card stands above it or below.
-      const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
-      const above = !beside && box.top >= shelf.offsetHeight + 16;
-      const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
-      shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
-    }
+    placeCard(shelf);
     return shelf;
   }
   // The still picture has the same landing place, measured in the engraving's units.
@@ -589,7 +600,8 @@ window.yyRetry = function (job, load, address) {
   // not a tap. So every tap here gets three ready, and a record that was dragged to the front takes one of them.
   let spare = [];
   document.addEventListener("click", function (event) {
-    if ([button, shelf, ui && ui.player].some((part) => part && part.contains(event.target))) spare = [fresh(), fresh(), fresh()];
+    const still = !shelf && !open && event.target.matches?.(".ms-ledge__crate");
+    if (still || [button, shelf, ui && ui.player].some((part) => part && part.contains(event.target))) spare = [fresh(), fresh(), fresh()];
   }, true);
   function create() {
     begun = 0;
@@ -598,7 +610,7 @@ window.yyRetry = function (job, load, address) {
     audio = spare.shift() || fresh();
     audio.src = track.src;
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=109").then(function () {
+    import("./page-turn.js?v=111").then(function () {
       turning = true;
     }, function () {});
   }
@@ -634,7 +646,10 @@ window.yyRetry = function (job, load, address) {
       const next = records[records.indexOf(track) + 1];
       put(next || records[0]);
       if (next) play();
-      else show("idle");
+      else {
+        show("idle");
+        metadata();
+      }
     });
     // Headphones unplugged, a phone call, or the system media keys.
     on("pause", function () {
@@ -646,7 +661,8 @@ window.yyRetry = function (job, load, address) {
       }, 600);
     });
     on("play", function () {
-      if (button.dataset.state === "paused" && !mine.paused) show("loading");
+      const state = button.dataset.state;
+      if ((state === "paused" || state === "idle") && !mine.paused) show("loading");
     });
     on("timeupdate", function () {
       // Safari does not always say "playing" again after a wait.
@@ -715,6 +731,10 @@ window.yyRetry = function (job, load, address) {
       });
     // While the record is on its way, the click only earns the right to play; land() starts it.
     if (changing) current.pause();
+    metadata();
+  }
+
+  function metadata() {
     if ("mediaSession" in navigator && window.MediaMetadata)
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
