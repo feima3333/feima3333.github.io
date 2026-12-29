@@ -77,7 +77,10 @@
     const e = hit.closest("button,a,input,summary") || hit;
     return e.localName + (e.id ? "#" + e.id : "." + (e.classList[0] || "")) + (e.getAttribute("href") || "");
   }
+  let visitedPapers = false;
   function view() {
+    // Once visited in place the other page's text stays ready for Forward.
+    if (location.pathname.endsWith("/publications.html")) visitedPapers = true;
     const root = document.documentElement, layer = $(".bookshelf--layer.is-resting:not(.is-shown)");
     const grid = [];
     for (let j = 0; j < 15; ++j) for (let i = 0; i < 11; ++i)
@@ -130,7 +133,7 @@
     let nodes = 0;
     while (walk.nextNode()) ++nodes;
     const stage = ["#manuscript", ".ms-pen", ".bookshelf--layer", ".player", ".bookshelf__link",
-      "link[href*='transfer-figure']", ".gramophone__sound"].map((s) => Number(!!$(s))).join("");
+      "link[href*='transfer-figure']", ".gramophone__sound"].map((s) => Number(!!$(s))).join("") + Number(visitedPapers);
     return {
       stage, nodes, tracks: tracks.size, canvas: document.querySelectorAll("canvas").length,
       drawings: live(drawings).length,
@@ -138,5 +141,142 @@
       players: live(players).length,
     };
   }
-  window.wander = { view, music, settle, quiet, counts, get tapped() { return tapped; } };
+  const life = [];
+  addEventListener("pageshow", (e) => { if (e.persisted) life.push("restored"); });
+  document.addEventListener("visibilitychange", () => life.push(document.visibilityState));
+
+  // Inspect the sheet where a reader has stopped. Use individual lines, since the
+  // centre of a wrapped link's bounding box can be in the next column.
+  async function sheet(png) {
+    const errors = new Set(), samples = {};
+    const visible = (e) => e?.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    const rect = (e) => e.getBoundingClientRect();
+    const page = $(".ms-page"), root = document.documentElement;
+    if (!visible(page) || page.closest("[inert]") || !$("#manuscript [data-gramophone]")) errors.add("sheet unavailable");
+    if (root.scrollWidth > root.clientWidth || scrollX) errors.add("sheet wider than viewport");
+    const ends = [rect($(".ms-foot")).bottom + scrollY, rect(page).bottom + scrollY, root.scrollHeight];
+    if (Math.max(...ends) - Math.min(...ends) > 2 || Math.abs(rect(page).top + scrollY) > 1)
+      errors.add("sheet ends " + ends.map(Math.round));
+    const blocks = [...document.querySelectorAll(".ms-page > *, div.ms-wrap > *")].filter(visible);
+    for (let i = 1; i < blocks.length; i++)
+      if (rect(blocks[i]).top - rect(blocks[i - 1]).bottom > 2) errors.add("gap before " + blocks[i].className);
+    const drawn = $(".ms-shelf.is-drawn"), ledge = $(".ms-ledge.is-live");
+    if (!!drawn === !!visible($(".bookshelf__still")) || !!drawn !== !!visible($(".bookshelf--layer.is-shown canvas")))
+      errors.add("shelf picture and drawing");
+    if (ledge && !ledge.getAnimations({ subtree: true }).some((a) => a.transitionProperty === "visibility")) {
+      if (!visible($(".ms-ledge__view"))) errors.add("missing ledge");
+      // The stills use the same projection. Their boxes remain after the ink is hidden.
+      for (const [button, still] of [[".ms-pen", ".ms-ledge__pen"], [".ms-crate__box", ".ms-ledge__crate"]]) {
+        if (button === ".ms-crate__box" && !ledge.matches(".has-crate")) continue;
+        const e = $(button);
+        if (!visible(e)) {
+          errors.add("missing " + button);
+          continue;
+        }
+        const r = rect(e), area = rect($(still)), x = r.x + r.width / 2, y = r.y + r.height / 2;
+        if (!r.width || !r.height || (area.width && (x < area.left || x > area.right || y < area.top || y > area.bottom)))
+          errors.add("misplaced " + button);
+      }
+      for (const e of ledge.querySelectorAll(":scope > img, .ms-coffee img"))
+        if (visible(e) && (!e.matches(".ms-ledge__crate") || ledge.matches(".has-crate")))
+          errors.add("still over drawing " + e.className);
+    }
+    function hit(e, r) {
+      const x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (y < 1 || y >= innerHeight - 1 || r.width < 4 || r.height < 4) return;
+      const top = document.elementFromPoint(x, y);
+      if (e.contains(top) || top?.closest(".record.is-shown")) return;
+      errors.add((e.classList[0] || e.localName) + " under " + (top?.classList[0] || top?.localName || "edge"));
+    }
+    for (const e of page.querySelectorAll("button, a, .bookshelf__shelf, .ms-ledge__crate")) {
+      if (!visible(e) || e.closest("[inert]") || getComputedStyle(e).pointerEvents === "none") continue;
+      for (const r of e.getClientRects()) hit(e, r);
+    }
+    const lines = document.createRange();
+    for (const e of page.querySelectorAll("p,li,h2,h3")) {
+      if (!visible(e) || e.closest(".ms-ledge,.tf")) continue;
+      lines.selectNodeContents(e);
+      for (const r of lines.getClientRects()) hit(e, r);
+    }
+    // The WebGL drawing buffer may already have been cleared. Read the composited frame.
+    if (png) {
+      const image = new Image();
+      image.src = "data:image/png;base64," + png;
+      await image.decode();
+      const ctx = new OffscreenCanvas(innerWidth, innerHeight).getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(image, 0, 0);
+      for (const name of [".ms-pen", ".ms-crate__box", ".bookshelf__shelf"]) {
+        const e = $(name);
+        if (!visible(e)) continue;
+        const r = rect(e), x = r.x + r.width / 2, y = r.y + r.height / 2;
+        if (y < 24 || y > innerHeight - 24) continue;
+        const w = Math.min(100, Math.floor(r.width * .8)), h = Math.min(48, Math.floor(r.height * .6));
+        const data = ctx.getImageData(x - w / 2, y - h / 2, w, h).data;
+        let ink = 0;
+        for (let i = 1; i < data.length; i += 4) if (data[i] < 135) ink++;
+        samples[name] = ink;
+        if (!ink) errors.add("no ink at " + name);
+      }
+    }
+    return { errors: [...errors], samples };
+  }
+
+  // Chrome has no text-only zoom control. Enlarge the type, leaving the viewport alone.
+  const fonts = new Map();
+  function zoom(on) {
+    if (on) {
+      const sizes = new Map();
+      for (const e of $(".ms-page").querySelectorAll("*")) {
+        if (!(e instanceof HTMLElement) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+        fonts.set(e, e.style.fontSize);
+        sizes.set(e, parseFloat(getComputedStyle(e).fontSize));
+      }
+      for (const [e, px] of sizes) e.style.fontSize = px * 1.5 + "px";
+    } else {
+      for (const [e, size] of fonts) e.style.fontSize = size;
+      fonts.clear();
+    }
+  }
+
+  let penUntil = 0;
+  function moving() {
+    const phases = [];
+    if (performance.now() < penUntil) phases.push("pen-moving");
+    if (document.body?.classList.contains("archive-entering"))
+      phases.push(location.search.includes("skin=scroll") ? "opening" : "rolling");
+    if ($("[data-gramophone][data-changing]")) phases.push("flight");
+    const layer = $(".bookshelf--layer.is-away");
+    if (layer) phases.push(!layer.classList.contains("is-open") ? "closing-book"
+      : layer.classList.contains("is-ready") ? "reading" : "opening-book");
+    if ($(".ms-crate.is-open")) phases.push("box-open");
+    return phases;
+  }
+  // Count delivered input, including the phase at the instant it arrived.
+  function observe() {
+    let sequence = 0, press;
+    const report = (what, phases = moving()) => console.debug("wander:", performance.timeOrigin + "/" + ++sequence, what, ...phases);
+    // Pressing outside a sleeve can land the record before the click arrives.
+    addEventListener("pointerdown", (e) => { press = { id: e.pointerId, phases: moving() }; }, true);
+    const buttons = {
+      "[data-skin-toggle]": "open", "[data-roll-up]": "roll", "[data-theme-toggle]": "theme",
+      "[data-gramophone]": "gramophone", ".record": "disc", ".ms-crate__box": "box",
+      ".ms-crate__pick": "choose", ".ms-crate__line": "leaf", ".ms-pen": "pen",
+      ".bookshelf__bar": "put-back", ".sleeves__step": "step",
+      ".sleeves": "sleeve", ".records__toggle,.player__toggle": "pause-resume",
+      ".ms-nav": "section", '.nav__links a[href="publications.html"]': "publications", ".nav__links": "home",
+    };
+    addEventListener("click", (e) => {
+      if (!e.isTrusted) return;
+      for (const [selector, name] of Object.entries(buttons)) {
+        if (!e.target.closest(selector)) continue;
+        report(name, e.detail && press?.id === e.pointerId ? press.phases : moving());
+        if (name === "pen" && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          penUntil = performance.now() + 280;
+        break;
+      }
+    }, true);
+    addEventListener("keydown", (e) => { if (e.isTrusted) report(e.code || e.key); }, true);
+    addEventListener("touchcancel", () => report("touch-cancel"), true);
+  }
+  window.wander = { view, music, settle, quiet, counts, moving, observe, sheet, life, zoom, get tapped() { return tapped; } };
 })();

@@ -1,5 +1,7 @@
 """Wander through a local copy of the site. See wander.md for replay instructions."""
 import argparse
+import base64
+import json
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from functools import partial
@@ -11,6 +13,8 @@ import threading
 import time
 
 from playwright.sync_api import sync_playwright, Error
+import wander_cases
+from wander_cases import SEAL, GRAM, OPEN, HOME
 
 HERE = Path(__file__).resolve().parent
 SCREENS = {
@@ -22,10 +26,6 @@ FIRST = dict(ipad="shelf", desktop="escape", phone="disc", side="turn",
              wide="pen", small="records", plus="pages")
 SECOND = dict(ipad="theme", desktop="box", phone="music", side="return",
               wide="repeat", small="unroll", plus="forward")
-SEAL = "[data-skin-toggle]"
-GRAM = "[data-gramophone]"
-OPEN = "document.body.dataset.skin === 'manuscript' && !document.body.classList.contains('archive-entering')"
-HOME = "document.body.dataset.skin !== 'manuscript' && !document.body.classList.contains('archive-entering') && !document.querySelector('[data-skin-toggle][aria-busy]')"
 ARGS = ["--mute-audio", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-background-networking",
         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--no-proxy-server"]
 
@@ -68,7 +68,7 @@ def serve(root):
 
 
 class Walk:
-    def __init__(self, browser, url, screen, seed, verbose=False):
+    def __init__(self, browser, url, screen, seed, verbose=False, coverage=None):
         self.url, self.screen, self.verbose = url, screen, verbose
         self.expected, self.theme = "idle", "light"
         self.touch = screen not in ("desktop", "wide")
@@ -77,7 +77,10 @@ class Walk:
         self.ctx = browser.new_context(viewport=self.viewport(), has_touch=self.touch, is_mobile=self.touch,
                                        device_scale_factor=2 if self.touch else 1, service_workers="block")
         self.ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
-        self.ctx.add_init_script(path=HERE / "wander.js")
+        self.coverage, self.events, self.seen = coverage, [], set()
+        self.restored = self.visits = 0
+        script = (HERE / "wander.js").read_text(encoding="utf8")
+        self.ctx.add_init_script(script=script + ("\nwander.observe();" if coverage else ""))
         self.p = p = self.ctx.new_page()
         self.cd = self.ctx.new_cdp_session(p)
         self.errors, self.trace = [], []
@@ -86,8 +89,25 @@ class Walk:
         self.n = self.checks = 0
         p.set_default_timeout(5000)
         p.on("pageerror", lambda e: self.errors.append(str(e)))
-        p.on("console", lambda m: self.errors.append(m.text + " " + m.location["url"]) if m.type == "error" else None)
+        p.on("console", self.console)
         p.goto(url + "index.html", timeout=15000)
+
+    def console(self, message):
+        if message.type == "error":
+            self.errors.append(message.text + " " + message.location["url"])
+        elif self.coverage and message.text.startswith("wander: "):
+            # Chrome replays console entries when a page returns from the back cache.
+            _, token, *action = message.text.split()
+            if token not in self.seen:
+                self.seen.add(token)
+                self.events.append([self.n, *action])
+
+    def mark(self, action):
+        if self.coverage:
+            phases = [] if action in ("hidden", "visible", "restored") else self.p.evaluate("wander.moving()")
+            if action == "book":
+                phases = [phase for phase in phases if phase not in ("opening-book", "reading")]
+            self.events.append([self.n, action, *phases])
 
     def viewport(self):
         return dict(zip(("width", "height"), self.size))
@@ -123,7 +143,7 @@ class Walk:
             self.theme = "dark" if self.theme == "light" else "light"
 
     def wait(self, expression, timeout=12000):
-        self.p.wait_for_function(expression, timeout=timeout)
+        self.p.wait_for_function(expression, timeout=timeout).dispose()
 
     def baseline(self, page, y, theme):
         key = (page, self.size, y, theme)
@@ -132,7 +152,7 @@ class Walk:
             try:
                 tab.set_viewport_size(self.viewport())
                 tab.goto(self.url + page, timeout=15000)
-                tab.wait_for_selector(GRAM)
+                tab.locator(GRAM).first.wait_for()
                 tab.evaluate("document.fonts.ready")
                 tab.evaluate("y => scrollTo({top:y, behavior:'instant'})", y)
                 tab.evaluate("wander.settle()")
@@ -146,12 +166,15 @@ class Walk:
         counts = self.p.evaluate("wander.counts()")
         counters = self.cd.send("Memory.getDOMCounters")
         counts.update(retained=counters["nodes"], listeners=counters["jsEventListeners"])
+        documents = counters["documents"]
         if self.verbose:
-            print(page, counts, flush=True)
+            print(page, counts, "documents", documents, flush=True)
         stage, tracks = counts.pop("stage"), counts.pop("tracks")
         for name, value in counts.items():
             # Chrome retains nodes for records it has seen, even after collection.
-            key = (page, name, stage, tracks if name == "retained" else None)
+            # CDP includes entire other documents kept by the browser for Forward.
+            key = (page, name, stage, tracks if name == "retained" else None,
+                   documents if name in ("retained", "listeners") else None)
             history = self.counts[key]
             history.append(value)
             last = history[-5:]
@@ -207,20 +230,32 @@ class Walk:
         self.errors.clear()
         self.growth(page)
 
+    def inspect(self, pixels=False):
+        p = self.p
+        self.wait(OPEN)
+        p.evaluate("wander.settle()")
+        image = base64.b64encode(p.screenshot(scale="css")).decode() if pixels else None
+        result = p.evaluate("png => wander.sheet(png)", image)
+        if self.verbose:
+            print("sheet", self.size, result, flush=True)
+        for error in result["errors"]:
+            self.problem("sheet", error)
+
     def key(self, name):
         self.log(name)
         self.p.keyboard.press(name)
 
     def history(self, forward=False):
         self.log("Forward" if forward else "Back")
-        if forward:
-            self.p.go_forward()
-        else:
-            self.p.go_back()
+        self.mark(self.trace[-1])
+        # A restored page has already loaded. It need not send another load event.
+        go = self.p.go_forward if forward else self.p.go_back
+        go(wait_until="commit", timeout=12000)
 
-    def resize(self):
+    def resize(self, size=None):
+        self.mark("rotate" if self.touch and not size else "resize")
         w, h = self.size
-        self.size = (h, w) if self.touch else ((1060, 760) if w > 1100 else SCREENS[self.screen])
+        self.size = size or ((h, w) if self.touch else ((1060, 760) if w > 1100 else SCREENS[self.screen]))
         self.log(f"{self.size[0]}x{self.size[1]}")
         self.p.set_viewport_size(self.viewport())
 
@@ -228,6 +263,7 @@ class Walk:
         # Use the browser input pipeline, including capture, scrolling and pointer cancellation.
         p = self.p
         self.log(f"drag({dx},{dy})" + ("-cancel" if cancel else ""))
+        self.mark("scroll" if dy else "swipe")
         if not self.touch:
             p.mouse.move(x, y)
             if dy:
@@ -274,14 +310,14 @@ class Walk:
         self.tap(SEAL)
         self.wait(OPEN)
         self.centre(".ms-music")
-        p.wait_for_selector(".ms-crate__box", timeout=18000)
+        p.locator(".ms-crate__box").first.wait_for(timeout=18000)
         self.tap(".ms-crate__box")
         self.tap(".ms-crate__pick")
         self.wait("document.querySelector('[data-gramophone]').dataset.state === 'playing'")
         self.resize()
         self.centre(".ms-foot")
         self.tap(".record.is-shown")
-        p.wait_for_selector(".sleeves button.is-out")
+        p.locator(".sleeves button.is-out").first.wait_for()
         p.wait_for_timeout(400)
         self.swipe(".sleeves button.is-out")
         self.wait("document.querySelector('[data-gramophone]').records.current() !== 0")
@@ -296,12 +332,12 @@ class Walk:
         self.tap(SEAL)
         self.wait(OPEN)
         self.centre(".ms-music")
-        p.wait_for_selector(".ms-crate__box", timeout=18000)
+        p.locator(".ms-crate__box").first.wait_for(timeout=18000)
         self.tap(".ms-crate__box")
         self.tap(".ms-crate__pick")
         self.key("Escape")
         self.tap(GRAM)
-        p.wait_for_selector(".sleeves button.is-out")
+        p.locator(".sleeves button.is-out").first.wait_for()
         self.key("Escape")
         if p.locator(".records--card:not([inert])").count():
             self.problem("escape", "list stayed open")
@@ -321,7 +357,7 @@ class Walk:
         # Revisit one warmed state often enough to detect a leak on a short run.
         for visit in range(6):
             self.tap(GRAM)
-            self.p.wait_for_selector(".sleeves button.is-out")
+            self.p.locator(".sleeves button.is-out").first.wait_for()
             if not visit:
                 self.key("ArrowRight")
                 self.key("Enter")
@@ -331,7 +367,7 @@ class Walk:
     def records(self, how, interrupt=False):
         p = self.p
         self.tap(GRAM)
-        p.wait_for_selector(".sleeves button.is-out")
+        p.locator(".sleeves button.is-out").first.wait_for()
         p.wait_for_timeout(350)
         before = p.evaluate("document.querySelector('[data-gramophone]').records.current()")
         if how == "swipe":
@@ -363,7 +399,7 @@ class Walk:
     def box(self, how, interrupt):
         p = self.p
         self.centre(".ms-music")
-        p.wait_for_selector(".ms-crate__box", timeout=18000)
+        p.locator(".ms-crate__box").first.wait_for(timeout=18000)
         self.tap(".ms-crate__box")
         if how == "swipe":
             self.swipe(".ms-crate__pick")
@@ -379,11 +415,8 @@ class Walk:
         p.wait_for_timeout(210 if interrupt else 2600)
 
     def book(self, how, interrupt=False):
-        self.centre(".ms-shelf")
         p = self.p
-        self.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
-        self.tap(".ms-shelf")
-        self.wait("document.querySelector('.bookshelf--layer.is-open')")
+        wander_cases.take(self)
         if how == "take":
             # The leaves turn by themselves over the second half of the 2.6 s opening.
             p.wait_for_timeout(1700 if interrupt else 350)
@@ -427,9 +460,10 @@ class Walk:
             self.tap('.ms-nav a[href="#ms-publications"]')
             self.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
             p.wait_for_timeout(950)
+            self.inspect(True)
         elif job == "pen":
             self.centre(".ms-music")
-            p.wait_for_selector(".ms-pen", timeout=18000)
+            p.locator(".ms-pen").first.wait_for(timeout=18000)
             pen = p.locator(".ms-pen")
             before = pen.get_attribute("aria-pressed")
             self.tap(".ms-pen")
@@ -483,7 +517,7 @@ class Walk:
                 self.centre(".ms-music")
                 self.records(how)
             elif action == "pen":
-                self.p.wait_for_selector(".ms-pen", timeout=18000)
+                self.p.locator(".ms-pen").first.wait_for(timeout=18000)
                 self.centre(".ms-pen")
                 self.tap(".ms-pen")
             elif action == "box":
@@ -497,7 +531,7 @@ class Walk:
         p = self.p
         before = p.evaluate("scrollY")
         self.tap('.nav__links a[href="publications.html"]')
-        p.wait_for_url("**/publications.html")
+        p.wait_for_url("**/publications.html", wait_until="commit")
         if not interrupt:
             self.check(0)
             self.scroll()
@@ -512,9 +546,14 @@ class Walk:
     def trips(self):
         yield FIRST[self.screen]
         yield SECOND[self.screen]
+        if self.screen == "ipad":
+            yield "shelf-loss"
         while True:
             deck = "shelf scroll pen turn take return book unroll roll forward cancel music records records pages theme browse browse".split()
             deck += ["box"] * 2 if self.size[0] > 520 else ["music"]
+            self.random.shuffle(deck)
+            yield deck.pop(0)
+            deck += wander_cases.EXTRA
             self.random.shuffle(deck)
             yield from deck
 
@@ -527,9 +566,11 @@ class Walk:
             how = self.random.choice(["swipe", "tap", "pause"] + ([] if self.touch else ["keys"]))
             interrupt = bool(self.random.randrange(2))
             method = "-" + how if job in ("box", "records", "music", "browse") else ""
-            self.log(job if job in cases else job + method + ("-cut" if interrupt else ""))
+            self.log(job if job in cases or job in wander_cases.EXTRA else job + method + ("-cut" if interrupt else ""))
             if job in cases:
                 cases[job]()
+            elif job in wander_cases.EXTRA:
+                wander_cases.run(self, job)
             elif job == "pages":
                 self.pages(interrupt)
             elif job == "records":
@@ -544,17 +585,20 @@ class Walk:
             else:
                 self.manuscript(job, how, interrupt)
             if self.size != SCREENS[self.screen]:
-                self.resize()
+                self.resize(SCREENS[self.screen] if job == "narrow" else None)
                 self.check()
-            if (self.screen, n) in (("ipad", 2), ("wide", 1)) or n % 24 == 0:
+            if (self.screen, n) == ("ipad", 2) or n % 24 == 0:
                 self.log("wait21s")
                 self.p.wait_for_timeout(21000)
+                self.mark("wait21s")
                 self.check()
                 if not self.touch and self.p.locator(".ms-ledge.is-live").count():
                     self.problem("ledge", "still marked live after 21 seconds")
                 for drawing in self.p.evaluate("wander.quiet()"):
                     self.problem("drawing", "still drawing " + drawing)
             if n % 10 == 0 or n == rounds:
+                if n == rounds and self.visits and not self.restored:
+                    self.problem("incomplete", "no back-cache restoration")
                 self.report()
 
     def report(self):
@@ -571,16 +615,19 @@ def main():
     mode.add_argument("--rounds", type=int, default=3, help="rounds per screen")
     parser.add_argument("--screen", nargs="+", choices=SCREENS, default=list(SCREENS))
     parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--coverage", type=Path, help="write actions, adjacent pairs and interruptions to JSON")
     args = parser.parse_args()
     if args.rounds < 1 or not (args.root / "index.html").is_file():
         parser.error("supply a site directory and at least one round")
     start = time.monotonic()
     print(f"seed {args.seed}", flush=True)
     results = Counter()
+    runs = {}
     with serve(args.root.resolve()) as url, sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS,
+                                     ignore_default_args=["--disable-back-forward-cache"])
         for screen in args.screen:
-            w = Walk(browser, url, screen, args.seed, args.verbose)
+            w = Walk(browser, url, screen, args.seed, args.verbose, args.coverage)
             try:
                 w.run(args.rounds)
             except (Error, AssertionError) as e:
@@ -590,9 +637,27 @@ def main():
             finally:
                 w.ctx.close()
             results.update(w.results)
+            if args.coverage:
+                runs[screen] = w.events
+                save_coverage(args.coverage, args.seed, runs)
         browser.close()
     print(f"{time.monotonic()-start:.0f}s")
     return int(any(results.values()))
+
+
+def save_coverage(path, seed, runs):
+    actions, pairs, during = Counter(), Counter(), Counter()
+    for events in runs.values():
+        previous = None
+        for _, action, *phases in events:
+            actions[action] += 1
+            if previous:
+                pairs[previous + " > " + action] += 1
+            for phase in phases:
+                during[phase + " > " + action] += 1
+            previous = action
+    data = dict(seed=seed, actions=actions, pairs=pairs, during=during, runs=runs)
+    path.write_text(json.dumps(data, indent=2), encoding="utf8")
 
 
 if __name__ == "__main__":
