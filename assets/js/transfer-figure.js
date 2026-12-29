@@ -279,6 +279,9 @@ export function mount(root) {
   const resize = new ResizeObserver(() => { width = svg.clientWidth; draw(); });
   resize.observe(svg);
   show(true);
+  // The controls stay inert if the figure cannot start.
+  root.querySelectorAll("[disabled]").forEach((part) => { part.disabled = false; });
+  root.querySelectorAll(":scope > [inert]").forEach((part) => { part.inert = false; });
 }
 
 mount(document.querySelector("[data-transfer-figure]"));
