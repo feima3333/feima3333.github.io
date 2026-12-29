@@ -121,8 +121,8 @@ function download(job, load, address) {
 }
 
 // The draggable figure is written once, on the publications page, where its style and script are named too.
-async function findFigure(sheet) {
-  const response = await fetch("publications.html");
+async function findFigure(sheet, url) {
+  const response = await fetch(url);
   if (!response.ok) throw new Error("No publications page");
   const from = new DOMParser().parseFromString(await response.text(), "text/html");
   const figure = $("[data-transfer-figure]", from);
@@ -135,15 +135,17 @@ async function findFigure(sheet) {
   return { figure, paper, style, script };
 }
 
-async function borrowFigure(sheet, source, drawing) {
-  const { figure, paper, style, script } = await download(source, () => findFigure(sheet));
+async function borrowFigure(sheet, source, colours, drawing) {
+  const { figure, paper, style, script } = await download(source, (url) => findFigure(sheet, url), "publications.html");
   if (!$(`link[href="${style}"]`)) {
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: style });
-    await new Promise((resolve, reject) => {
+    await download(colours, (url) => new Promise((resolve, reject) => {
+      const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: url });
+      // Page turns can use this copy even if it had to come from a fresh address.
+      if (url !== style) link.dataset.originalHref = new URL(style, document.baseURI).href;
       link.onload = resolve;
       link.onerror = (error) => { link.remove(); reject(error); };
       document.head.append(link);
-    });
+    }), style);
   }
   const { mount } = await download(drawing, async (url) => {
     const module = await import(url);
@@ -331,10 +333,10 @@ export function createManuscript(rollUpAsked) {
   const table = $(".ms-ledge", sheet), corner = $(".ms-music", sheet);
   corner.before(mug.cup);
   images.push($(".ms-face", sheet), ...$$("img:not([loading=lazy])", table));
-  const source = {}, drawing = {};
+  const source = {}, colours = {}, drawing = {};
   let figure = null, fitted = false, wantsFigure = true;
   function fitFigure() {
-    figure ||= borrowFigure(sheet, source, drawing).catch((error) => {
+    figure ||= borrowFigure(sheet, source, colours, drawing).catch((error) => {
       figure = null;
       console.info("The manuscript has no figure here.", error);
     });
@@ -650,8 +652,8 @@ export function createManuscript(rollUpAsked) {
     sketched = size;
   }
   // A slow or missing image does not hold up the text for long.
-  function ready() {
-    const all = Promise.allSettled([prepared, ...images.map((image) => image.decode())]);
+  function ready(entering = false) {
+    const all = Promise.allSettled([entering && !figure ? fitFigure() : prepared, ...images.map((image) => image.decode())]);
     return Promise.race([all, new Promise((resolve) => setTimeout(resolve, 4000))]);
   }
   // The first picture of the opening: the clear foot of the roll's shadow and one pixel of the sheet, in the corner, are
@@ -907,7 +909,7 @@ export function createManuscript(rollUpAsked) {
       if (owed) renew();
       isOpen = true;
       wantsFigure = true;
-      if (!fitted && (opening || figure)) fitFigure();
+      if (!fitted && figure) fitFigure();
       stays = false;
       note.hidden = true;
       quiet = performance.now() + 600;

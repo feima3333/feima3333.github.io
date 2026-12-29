@@ -1,8 +1,8 @@
-// Keep each download until it fails. The next request can then try a fresh module address.
+// Keep each download until it fails. A fresh address on retry also skips a stored failure.
 window.yyRetry = function (job, load, address) {
   if (job.work) return job.work;
   if (address && job.missed) {
-    const url = new URL(address);
+    const url = new URL(address, document.baseURI);
     url.searchParams.set("again", job.missed);
     address = url.href;
   }

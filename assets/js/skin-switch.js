@@ -132,7 +132,7 @@
       if (missed === before || id !== request) throw error;
       return load(); // The file was lost on the way.
     });
-    await ready.ready();
+    await ready.ready(id === request);
     return ready;
   }
 

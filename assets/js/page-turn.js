@@ -35,7 +35,7 @@ async function load(name) {
   const here = new Set();
   for (const sheet of document.styleSheets) {
     try {
-      if (sheet.href && sheet.cssRules.length) here.add(sheet.href);
+      if (sheet.href && sheet.cssRules.length) here.add(sheet.ownerNode?.dataset?.originalHref || sheet.href);
     } catch { /* Chrome can keep a sheet whose download failed, but will not show its rules. */ }
   }
   await Promise.all(
