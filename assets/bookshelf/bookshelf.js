@@ -975,6 +975,7 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     let aim = line;
     // The pictures were drawn in the middle of a 900 or 844 px view. Frame that view here,
     // then give back just its initial offset while the page continues to move underneath.
+    if (calm.matches && !current && !closing) pictureView ||= { offset: 0, start: Infinity };
     if (pictureView) {
       const { offset, start } = pictureView;
       // With reduced motion keep the picture's perspective until the book obscures the shelf.

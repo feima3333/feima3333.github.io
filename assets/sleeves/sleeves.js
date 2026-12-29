@@ -408,6 +408,7 @@ function make(records) {
     if (deep) scene.open(settled);
   }
   listen(calm, "change", () => {
+    if (!calm.matches && !scene) opened = performance.now(); // The drawing can only start now.
     if (!calm.matches) return scene ? dress(true) : follow(shown);
     settle();
     live()?.shut(true);
