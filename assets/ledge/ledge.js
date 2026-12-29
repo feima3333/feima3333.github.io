@@ -4,10 +4,10 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
-import { createCrate } from "./crate.js?v=109";
-import { createPen, ROOM as SHEET } from "./pen.js?v=109";
-import { gramophone as player, PHONE } from "./files.js?v=109";
-import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=109";
+import { createCrate } from "./crate.js?v=111";
+import { createPen, ROOM as SHEET } from "./pen.js?v=111";
+import { gramophone as player, PHONE } from "./files.js?v=111";
+import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=111";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
@@ -59,7 +59,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
   // A slow or missing wash never holds up the ledge.
   let prepare, wash;
-  if (pencil?.()) import("./wash.js?v=109").then((module) => { prepare = module.prepare; }).catch(() => {});
+  if (pencil?.()) import("./wash.js?v=111").then((module) => { prepare = module.prepare; }).catch(() => {});
   // Ask while the card has nothing to finish, or the first picture may have to wait for every shader.
   renderer.capabilities.getMaxAnisotropy();
   renderer.extensions.has("KHR_parallel_shader_compile");
