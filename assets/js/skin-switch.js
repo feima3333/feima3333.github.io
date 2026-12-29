@@ -234,6 +234,7 @@
   // ── Closing ──
   // The buttons and Escape step back over the entry that opening added.
   function leave() {
+    if (state === "entering" && stop) stop();
     if (state !== "open" || stepping) return;
     if (entryIsOurs()) {
       stepping = true; // A double click must not step back twice.
