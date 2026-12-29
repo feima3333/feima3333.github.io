@@ -1,34 +1,74 @@
-"""Less common journeys. Each begins and ends on the home page."""
-
-SEAL = "[data-skin-toggle]"
-GRAM = "[data-gramophone]"
-OPEN = "document.body.dataset.skin === 'manuscript' && !document.body.classList.contains('archive-entering')"
-HOME = "document.body.dataset.skin !== 'manuscript' && !document.body.classList.contains('archive-entering') && !document.querySelector('[data-skin-toggle][aria-busy]')"
+﻿"""One round starts and finishes on the home page."""
+SEAL, GRAM = "[data-skin-toggle]", "[data-gramophone]"
+BOX, PICK, PEN = ".ms-crate__box", ".ms-crate__pick", ".ms-pen"
+OUT, STEP = ".sleeves button.is-out", ".sleeves__step.is-after"
+LIST = ".player.is-shown,.records--card:not([inert])"
 MOVING = "document.body.classList.contains('archive-entering')"
+OPEN = f"document.body.dataset.skin === 'manuscript' && !{MOVING}"
+HOME = f"""document.body.dataset.skin !== 'manuscript' && !{MOVING}
+  && !document.querySelector('{SEAL}[aria-busy],{LIST},.sleeves__flyer,{GRAM}[data-changing],{GRAM}[data-state=loading]')"""
+DRAWN = "document.querySelector('.ms-shelf.is-drawn')"
 READY = "document.querySelector('.bookshelf--layer.is-ready')"
 CLOSED = "!document.querySelector('.bookshelf--layer.is-away')"
+FLYING = "document.querySelector('[data-gramophone][data-changing]')"
+CURRENT = "document.querySelector('[data-gramophone]').records.current()"
 
-EXTRA = """
-opening-back reading-back closing-back opening-page reading-page closing-page
-turn-book turn-open turn-box turn-flight turn-pen turn-close
-flight-pen flight-page flight-motion flight-back flight-book flight-papers
-theme-tab zoom narrow keyboard motion shelf-loss ledge-loss
-""".split()
+# Each release exercises these cases, followed by a seed-dependent journey.
+START = dict(ipad="shelf theme shelf-loss", desktop="escape box", phone="disc music",
+             side="reading-turn closing-back", wide="ledge-loss repeat", small="records unroll", plus="pages forward")
 
 
-def take(w):
-    w.centre(".ms-shelf")
-    w.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
-    w.tap(".ms-shelf")
-    w.wait("document.querySelector('.bookshelf--layer.is-open')")
-    w.mark("book")
+def trips(w):
+    first = START[w.screen].split()
+    yield from first
+    deck = """shelf scroll pen take unroll roll forward cancel music records pages theme browse
+              turn-open turn-box turn-flight turn-pen flight-pen flight-page flight-motion
+              flight-back flight-book flight-papers theme-tab zoom narrow keyboard motion shelf-loss ledge-loss""".split()
+    deck += [f"{phase}-{end}" for phase in ("opening", "reading", "closing") for end in ("back", "page", "turn")]
+    if w.size[0] > 520:
+        deck.append("box")
+    while True:
+        w.random.shuffle(deck)
+        yield from (job for job in deck if job not in first)
+        first = []
+
+
+def motion(w, reduce):
+    w.mark("reduce" if reduce else "normal")
+    w.p.emulate_media(reduced_motion="reduce" if reduce else "no-preference")
+
+
+def pages(w, interrupt):
+    p = w.p
+    before = p.evaluate("scrollY")
+    w.tap('.nav__links a[href="publications.html"]')
+    p.wait_for_url("**/publications.html", wait_until="commit")
+    if not interrupt:
+        w.check(0)
+        w.scroll()
+    here = p.evaluate("scrollY")
+    w.history()
+    w.check(before)
+    w.history(True)
+    w.check(here)
+    w.tap('.nav__links a[href^="index.html"]')
+    w.check()
+
+
+def revisit(w, cut=False):
+    w.history()
+    if cut:
+        w.wait(MOVING)
+        w.p.wait_for_timeout(260)
+    else:
+        w.check(w.p.evaluate("wander.from"), seal=True)
+    w.history(True)
+    w.wait(OPEN)
 
 
 def visit(w):
-    # A browser navigation, not the site's in-place page swap. Check the actual
-    # persisted event, since the browser can evict any page at its discretion.
+    # Navigate by address to exercise the browser cache, including pageshow.persisted.
     p = w.p
-    w.log("visit Publications")
     w.mark("navigate")
     start = p.evaluate("wander.life.length")
     p.goto(w.url + "publications.html", timeout=15000)
@@ -39,13 +79,10 @@ def visit(w):
     w.wait(OPEN)
     events = p.evaluate("i => wander.life.slice(i)", start)
     for event in events:
-        w.log(event)
         w.mark(event)
     w.visits += 1
     if "restored" not in events:
         w.mark("cold-return")
-        w.log("cold-return")
-        w.expected = "idle"
     else:
         if not ("hidden" in events and "visible" in events):
             w.problem("visibility", str(events))
@@ -53,87 +90,69 @@ def visit(w):
         w.expected = "idle" if previous == "idle" else "paused"
 
 
-def book(w, job):
-    take(w)
-    p = w.p
-    if job.startswith("opening") or job == "turn-book":
-        p.wait_for_timeout(1050)
+def take(w, keys=False):
+    w.wait(DRAWN, 25000)
+    if keys:
+        reach(w, ".bookshelf__shelf button")
+        w.key("Enter")
     else:
-        w.wait(READY)
-        if job.startswith("closing") or job == "turn-close":
-            w.tap(".bookshelf__bar button")
-            p.wait_for_timeout(330)
-    if job.endswith("-back"):
-        w.history()
-        w.check(p.evaluate("wander.from"), seal=True)
-        w.history(True)
-        w.wait(OPEN)
-        if not p.evaluate(CLOSED):
-            w.problem("book", "book still out on next visit")
-    elif job.endswith("-page"):
-        visit(w)
-    else:
-        w.resize()
-    if p.locator(".bookshelf--layer.is-open").count():
+        w.centre(".ms-shelf")
+        w.tap(".ms-shelf")
+    w.wait("document.querySelector('.bookshelf--layer.is-open')")
+    w.mark("book")
+
+
+def put_back(w):
+    if w.item(".bookshelf--layer.is-open").count():
         w.wait(READY)
         w.tap(".bookshelf__bar button")
     w.wait(CLOSED)
+
+
+def book(w, job):
+    take(w)
+    if job == "take":
+        w.p.wait_for_timeout(w.random.choice([350, 1700]))
+        w.key("Escape")
+        return w.wait(CLOSED)
+    phase, end = job.split("-")
+    if phase == "opening":
+        w.p.wait_for_timeout(1050)
+    else:
+        w.wait(READY)
+        if phase == "closing":
+            w.tap(".bookshelf__bar button")
+            w.p.wait_for_timeout(330)
+    if end == "back":
+        revisit(w)
+        if not w.p.evaluate(CLOSED):
+            w.problem("book", "book still out on next visit")
+    elif end == "page":
+        visit(w)
+    else:
+        w.resize()
+    put_back(w)
     w.centre(".ms-shelf")
     w.inspect(True)
 
 
-def motion(w, reduce):
-    w.log("reduce" if reduce else "normal")
-    w.mark(w.trace[-1])
-    w.p.emulate_media(reduced_motion="reduce" if reduce else "no-preference")
-
-
-def flight(w, job):
-    p = w.p
-    if job == "flight-book":
-        w.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
-    w.centre(".ms-music")
-    if w.size[0] > 520:
-        p.locator(".ms-crate__box").first.wait_for(timeout=18000)
-        w.tap(".ms-crate__box")
-        w.tap(".ms-crate__line button:last-child")
-        if job == "turn-box":
-            p.wait_for_timeout(180)
-            w.resize()
-            if p.locator(".ms-crate.is-open").count():
-                w.key("Escape")
-            return
-        w.tap(".ms-crate__pick")
+def pen(w, method="tap"):
+    button = w.item(PEN)
+    button.wait_for(timeout=20000)
+    before = button.get_attribute("aria-pressed")
+    if method == "keys":
+        reach(w, PEN)
+        w.key("Space")
+    elif method == "fade":
+        # A locator would retry until the obstructing picture had faded away.
+        r = button.bounding_box()
+        press = w.p.touchscreen.tap if w.touch else w.p.mouse.click
+        press(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
     else:
-        w.tap(GRAM)
-        p.locator(".sleeves button.is-out").first.wait_for()
-        w.tap(".sleeves__step.is-after")
-    w.wait("document.querySelector('[data-gramophone][data-changing]')", 1500)
-    p.wait_for_timeout(180)
-    if job == "flight-page":
-        visit(w)
-    elif job == "flight-pen":
-        if w.size[0] <= 520:
-            w.key("Escape")
-        w.tap(".ms-pen")
-    elif job == "flight-motion":
-        motion(w, True)
-    elif job == "flight-book":
-        if w.size[0] <= 520:
-            w.key("Escape")
-        take(w)
-        w.wait(READY)
-        w.tap(".bookshelf__bar button")
-        w.wait(CLOSED)
-    elif job == "turn-flight":
-        w.resize()
-    elif job == "flight-back":
-        return
-    w.wait("!document.querySelector('[data-gramophone][data-changing]')")
-    if p.locator(".player.is-shown,.records--card:not([inert]),.ms-crate.is-open").count():
-        w.key("Escape")
-    if job == "flight-motion":
-        motion(w, False)
+        w.centre(".ms-music")
+        w.tap(PEN)
+    if before == button.get_attribute("aria-pressed"):
+        w.problem("pen", "no response to " + method)
 
 
 def reach(w, selector):
@@ -148,18 +167,9 @@ def keyboard(w):
     reach(w, SEAL)
     w.key("Enter")
     w.wait(OPEN)
-    w.p.locator(".ms-pen").first.wait_for(timeout=20000)
-    reach(w, ".ms-pen")
-    pen = w.p.locator(".ms-pen")
-    before = pen.get_attribute("aria-pressed")
-    w.key("Space")
-    if pen.get_attribute("aria-pressed") == before:
-        w.problem("pen", "Space did not move the pen")
-    w.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
-    reach(w, ".bookshelf__shelf button")
-    w.key("Enter")
+    pen(w, "keys")
+    take(w, keys=True)
     w.wait(READY)
-    w.mark("book")
     w.key("Escape")
     w.wait(CLOSED)
     if not w.p.evaluate("document.activeElement.matches('.bookshelf__shelf button')"):
@@ -170,12 +180,10 @@ def keyboard(w):
         reach(w, GRAM)
         w.key("Enter")
         w.expected = "playing"
-        w.p.locator(".sleeves button.is-out").first.wait_for()
-        w.key("ArrowRight")
-        w.key("Enter")
-        w.key("Space")
+        w.item(OUT).wait_for()
+        choose(w, "keys")
+        w.key("Space", "Escape")
         w.expected = "paused"
-        w.key("Escape")
         w.check()
 
 
@@ -185,13 +193,10 @@ def graphics(w, shelf):
         take(w)
         p.wait_for_timeout(750)
     else:
-        w.centre(".ms-music")
-        p.locator(".ms-pen").first.wait_for(timeout=20000)
-        w.tap(".ms-pen")
+        pen(w)
     selector = ".bookshelf--layer canvas" if shelf else ".ms-ledge__view"
     w.mark("lose")
-    canvas = p.locator(selector).element_handle()
-    extension = canvas.evaluate_handle("e => e.getContext('webgl2').getExtension('WEBGL_lose_context')")
+    extension = w.item(selector).evaluate_handle("e => e.getContext('webgl2').getExtension('WEBGL_lose_context')")
     extension.evaluate("ext => ext.loseContext()")
     w.wait("!document.querySelector('" + selector + "')")
     p.wait_for_timeout(220)
@@ -199,26 +204,12 @@ def graphics(w, shelf):
     w.mark("restore")
     extension.evaluate("ext => ext.restoreContext()")
     extension.dispose()
-    canvas.dispose()
     if shelf:
-        w.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
+        w.wait(DRAWN, 25000)
     else:
-        # Locator clicks retry under an obstruction. Try the actual centre once
-        # while the picture of the stone is still fading away over the pen.
         w.wait("document.querySelector('.ms-ledge.is-live .ms-pen')", 25000)
         p.wait_for_timeout(175)
-        pen = p.locator(".ms-pen")
-        x, y, before, hit = pen.evaluate("""e => {
-            const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-            return [x, y, e.ariaPressed, document.elementFromPoint(x,y)?.className];
-        }""")
-        w.log("press pen during fade")
-        if w.touch:
-            p.touchscreen.tap(x, y)
-        else:
-            p.mouse.click(x, y)
-        if pen.get_attribute("aria-pressed") == before:
-            w.problem("pen", "first press reached " + str(hit))
+        pen(w, "fade")
     p.wait_for_timeout(500)
     w.inspect(True)
 
@@ -226,14 +217,12 @@ def graphics(w, shelf):
 def scan(w, job):
     p = w.p
     if job == "narrow":
-        w.size = (320, 690)
-        w.mark(job)
-        p.set_viewport_size(w.viewport())
+        w.resize((320, 690))
     else:
         w.mark(job)
         p.evaluate("wander.zoom(true)")
-    p.locator(".ms-pen").first.wait_for(timeout=20000)
-    w.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
+    w.item(PEN).wait_for(timeout=20000)
+    w.wait(DRAWN, 25000)
     w.inspect()
     for selector in (".ms-music", ".ms-shelf", ".ms-foot"):
         w.centre(selector)
@@ -250,62 +239,266 @@ def scan(w, job):
         p.evaluate("wander.zoom(false)")
 
 
-def run(w, job):
-    p = w.p
-    if job == "keyboard":
-        return keyboard(w)
-    if job == "flight-papers":
-        w.tap(GRAM)
-        p.locator(".sleeves button.is-out").first.wait_for()
-        w.tap(".sleeves__step.is-after")
+def open_box(w):
+    w.centre(".ms-music")
+    w.item(BOX).wait_for(timeout=18000)
+    w.tap(BOX)
+
+
+def sleeves(w):
+    w.tap(GRAM)
+    w.item(OUT).wait_for()
+
+
+def choose(w, how, cancel=False):
+    before = w.p.evaluate(CURRENT)
+    if how == "swipe":
+        w.swipe(OUT, cancel)
+    elif how == "keys":
+        w.key("ArrowRight", "Enter")
+    else:
+        w.tap(STEP)
         if not w.touch:
-            w.tap(".sleeves button.is-out")
-        w.wait("document.querySelector('[data-gramophone][data-changing]')", 1500)
-        w.pages(True)
-        return
-    if job == "turn-box" and w.size[0] <= 520:
+            w.tap(OUT)
+    if not cancel and w.p.evaluate(CURRENT) == before:
+        w.problem("choice", "record did not change")
+
+
+def records(w, how, cut):
+    sleeves(w)
+    w.p.wait_for_timeout(350)
+    choose(w, how, how == "swipe" and cut)
+    w.p.wait_for_timeout(160 if cut else 2150)
+    if how == "pause" or not cut:
+        w.tap(".player.is-shown .player__toggle, .records--card .records__toggle")
+        if not cut:
+            w.p.wait_for_timeout(300)
+            if w.item(GRAM).get_attribute("data-state") != "paused":
+                w.problem("pause", "record did not stop")
+    if cut and w.random.randrange(2):
         w.resize()
-    w.tap(SEAL)
-    if job in ("turn-open", "motion"):
-        w.wait(MOVING)
-        p.wait_for_timeout(370)
-        if job == "motion":
-            motion(w, True)
+        w.p.wait_for_timeout(120)
+    if w.item(LIST).count():
+        w.key("Escape")
+
+
+def flight(w, job, how, cut):
+    p = w.p
+    if job == "flight-book":
+        w.wait(DRAWN, 25000)
+    if w.size[0] > 520:
+        open_box(w)
+        if how == "swipe":
+            w.swipe(PICK)
+        elif how == "keys":
+            w.key("ArrowRight")
         else:
+            w.tap(".ms-crate__line button:last-child")
+        if job == "turn-box":
+            p.wait_for_timeout(180)
             w.resize()
+            if w.item(".ms-crate.is-open").count():
+                w.key("Escape")
+            return
+        if job == "box":
+            p.wait_for_timeout(100 if cut else 600)
+        title = w.item(".ms-crate__line b").inner_text()
+        w.tap(PICK)
+        if not w.item("[data-gramophone-caption]").text_content().startswith(title):
+            w.problem("choice", "expected " + title)
+        if job == "box":
+            return p.wait_for_timeout(210 if cut else 2600)
+    else:
+        w.centre(".ms-music")
+        sleeves(w)
+        choose(w, "tap")
+    w.wait(FLYING, 1500)
+    p.wait_for_timeout(180)
+    if job == "flight-back":
+        return
+    if job == "flight-page":
+        visit(w)
+    elif job in ("flight-pen", "flight-book"):
+        if w.size[0] <= 520:
+            w.key("Escape")
+        if job == "flight-pen":
+            w.tap(PEN)
+        else:
+            take(w)
+            put_back(w)
+    elif job == "flight-motion":
+        motion(w, True)
+    elif job == "turn-flight":
+        w.resize()
+    w.wait("!" + FLYING)
+    if w.item(LIST + ",.ms-crate.is-open").count():
+        w.key("Escape")
+    if job == "flight-motion":
+        motion(w, False)
+
+
+def repeat(w):
+    # Compare warmed visits after the same open, change and close sequence.
+    motion(w, True)
+    for _ in range(7):
+        w.tap(SEAL)
+        w.wait(OPEN)
+        sleeves(w)
+        choose(w, "keys")
+        w.key("Escape", "Escape")
+        w.check(w.p.evaluate("wander.from"), seal=True)
+    motion(w, False)
+
+
+def escape(w):
+    open_box(w)
+    w.key("Shift+Tab", "Shift+Tab", "Enter")
+    w.wait("document.activeElement.closest('.records--card')")
+    w.key("Escape")
+    if not w.item(".ms-crate.is-open").count() or w.item(LIST).count():
+        w.problem("escape", "focused list did not close before the box")
+    w.key("Escape")
+    if w.item(".ms-crate.is-open").count():
+        w.problem("escape", "box stayed open")
+    # The brief grace period after a choice must end when we leave the box.
+    w.tap(BOX)
+    w.tap(PICK)
+    w.key("Escape")
+    sleeves(w)
+    w.key("Escape")
+    if w.item(LIST).count():
+        w.problem("escape", "list stayed open")
+    w.history()
+    w.wait(HOME)
+    w.history(True)
     w.wait(OPEN)
-    y = p.evaluate("wander.from")
-    if job in ("turn-open", "motion"):
+    w.key("Escape")
+    motion(w, False)
+
+
+def disc(w):
+    # A first choice at the box bypasses the tap that prepares spare players.
+    open_box(w)
+    w.tap(PICK)
+    w.wait("document.querySelector('[data-gramophone]').dataset.state === 'playing'")
+    w.resize()
+    w.centre(".ms-foot")
+    w.tap(".record.is-shown")
+    w.item(OUT).wait_for()
+    w.p.wait_for_timeout(400)
+    choose(w, "swipe")
+
+
+def read(w, job, how, cut):
+    p = w.p
+    if job == "disc":
+        disc(w)
+    elif job == "browse":
+        options = ["music", "pen", "take", "scroll"] + (["box"] if w.size[0] > 520 else [])
+        for action in w.random.sample(options, 3):
+            w.log(action)
+            read(w, action, how, False)
+        w.scroll(cut)
+    elif job in ("turn-open", "motion"):
         w.inspect()
         if job == "motion":
             motion(w, False)
     elif job in ("narrow", "zoom"):
         scan(w, job)
     elif job == "theme-tab":
-        tab = w.ctx.new_page()
-        try:
+        with w.ctx.new_page() as tab:
             tab.goto(w.url + "index.html")
-            toggle = tab.locator("[data-theme-toggle]")
-            toggle.tap() if w.touch else toggle.click()
-            w.theme = "dark" if w.theme == "light" else "light"
+            w.tap("[data-theme-toggle]", tab)
             w.mark(job)
             w.wait(f"yyTheme.current() === '{w.theme}'")
             w.inspect()
-        finally:
-            tab.close()
     elif job.endswith("-loss"):
         graphics(w, job == "shelf-loss")
-    elif job == "turn-pen":
+    elif job in ("pen", "turn-pen"):
+        pen(w)
+        p.wait_for_timeout(110 if cut or job == "turn-pen" else 650)
+        if job == "turn-pen":
+            w.resize()
+            p.wait_for_timeout(600)
+            w.inspect(True)
+    elif job == "music":
         w.centre(".ms-music")
-        p.locator(".ms-pen").first.wait_for(timeout=20000)
-        w.tap(".ms-pen")
-        p.wait_for_timeout(110)
-        w.resize()
-        p.wait_for_timeout(600)
+        records(w, how, cut)
+    elif job == "shelf":
+        w.tap('.ms-nav a[href="#ms-publications"]')
+        w.wait(DRAWN, 25000)
+        p.wait_for_timeout(950)
         w.inspect(True)
-    elif "flight" in job or job == "turn-box":
-        flight(w, job)
+    elif job in ("scroll", "roll", "forward", "cancel"):
+        for _ in range(w.random.randint(1, 5) if job == "scroll" else 1):
+            w.scroll(cut)
+    elif "flight" in job or job in ("turn-box", "box"):
+        flight(w, job, how if job == "box" else "tap", cut)
     else:
         book(w, job)
-    w.history()
+
+
+def journey(w, job):
+    p = w.p
+    how = w.random.choice(["swipe", "tap", "pause"] + ([] if w.touch else ["keys"]))
+    cut = job in ("pages", "records", "box", "music", "pen", "scroll", "forward", "browse") and w.random.randrange(2)
+    w.log(job + ("-cut" if cut else ""))
+    if job == "keyboard":
+        return keyboard(w)
+    if job == "repeat":
+        return repeat(w)
+    if job in ("pages", "flight-papers"):
+        if job == "flight-papers":
+            sleeves(w)
+            choose(w, "tap")
+            w.wait(FLYING, 1500)
+        return pages(w, cut or job == "flight-papers")
+    if job == "records":
+        records(w, how, cut)
+        return w.check()
+    if job == "theme":
+        w.tap("[data-theme-toggle]")
+        w.resize()
+        return w.check()
+
+    if job == "disc" or (job == "turn-box" and w.size[0] <= 520):
+        w.resize()
+    if job == "escape":
+        motion(w, True)
+    w.tap(SEAL)
+    if job == "cancel":
+        w.key("Escape")
+        if not p.evaluate("location.search.includes('skin=scroll')"):
+            return w.check()
+    elif job in ("unroll", "turn-open", "motion") or cut:
+        w.wait(MOVING)
+        p.wait_for_timeout(340)
+        if job == "unroll":
+            w.history()
+            return w.check(p.evaluate("wander.from"), seal=True)
+        if job == "turn-open":
+            w.resize()
+        elif job == "motion":
+            motion(w, True)
+        else:
+            w.key("Escape")
+    w.wait(OPEN)
+    y = p.evaluate("wander.from")
+    if job == "escape":
+        escape(w)
+        return w.check(y, seal=True)
+    read(w, job, how, cut)
+    if job == "forward":
+        revisit(w, cut)
+    if job == "roll":
+        w.tap("[data-roll-up]")
+        w.wait(MOVING)
+        p.wait_for_timeout(280)
+        w.resize()
+    elif job == "shelf":
+        w.key("Escape")
+    elif not cut and job in ("scroll", "pen", "music", "forward", "box", "browse", "cancel", "take"):
+        w.tap(".ms-foot [data-roll-up]")
+    else:
+        w.history()
     w.check(y, seal=True)

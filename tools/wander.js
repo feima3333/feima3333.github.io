@@ -9,13 +9,11 @@
     }
   }
   function live(set) {
-    const all = [];
-    for (const ref of set) {
+    return Array.from(set, (ref) => {
       const item = ref.deref();
-      if (item) all.push(item);
-      else set.delete(ref);
-    }
-    return all;
+      if (!item) set.delete(ref);
+      return item;
+    }).filter(Boolean);
   }
   // Include spare players even if they never reach load() or play().
   window.Audio = new Proxy(Audio, {
@@ -86,6 +84,14 @@
     return e.localName + (e.id ? "#" + e.id : "." + (e.classList[0] || "")) + (e.getAttribute("href") || "");
   }
   const visible = (e) => e?.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  const rect = (e) => e.getBoundingClientRect();
+  function hit(errors, e, r) {
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (y < 1 || y >= innerHeight - 1 || r.width < 4 || r.height < 4) return;
+    const top = document.elementFromPoint(x, y);
+    if (!e.contains(top) && !top?.closest(".record.is-shown"))
+      errors.add((e.classList[0] || e.localName) + " under " + target(x, y));
+  }
   let visitedPapers = false;
   function view() {
     // Once visited in place the other page's text stays ready for Forward.
@@ -94,15 +100,11 @@
     const grid = [];
     for (let j = 0; j < 15; ++j) for (let i = 0; i < 11; ++i)
       grid.push(target(Math.floor(innerWidth * (i + .5) / 11), Math.floor(innerHeight * (j + .5) / 15)));
-    const focus = document.activeElement, blocked = [];
-    for (const e of document.querySelectorAll(".nav__links a,[data-theme-toggle],[data-skin-toggle],[data-gramophone]")) {
-      if (!visible(e)) continue;
-      const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      if (y > 0 && y < innerHeight && !e.contains(document.elementFromPoint(x, y)))
-        blocked.push(e.classList[0] + " under " + target(x, y));
-    }
+    const focus = document.activeElement, blocked = new Set();
+    for (const e of document.querySelectorAll(".nav__links a,[data-theme-toggle],[data-skin-toggle],[data-gramophone]"))
+      if (visible(e)) hit(blocked, e, rect(e));
     return {
-      blocked, body: document.body.className, label: $("[data-theme-label]")?.textContent,
+      blocked: [...blocked], body: document.body.className, label: $("[data-theme-label]")?.textContent,
       seal: visible($("[data-skin-toggle]")) ? $("[data-skin-label]")?.textContent : null,
       height: root.scrollHeight, over: root.scrollWidth - root.clientWidth, x: scrollX, y: scrollY,
       active: focus.localName + "." + focus.classList[0], theme: root.dataset.theme || "light", title: document.title, grid,
@@ -175,8 +177,7 @@
   // Inspect the sheet where a reader has stopped. Use individual lines, since the
   // centre of a wrapped link's bounding box can be in the next column.
   async function sheet(png) {
-    const errors = new Set(), samples = {};
-    const rect = (e) => e.getBoundingClientRect();
+    const errors = new Set();
     const page = $(".ms-page"), root = document.documentElement;
     if (!visible(page) || page.closest("[inert]") || !$("#manuscript [data-gramophone]")) errors.add("sheet unavailable");
     if (root.scrollWidth > root.clientWidth || scrollX) errors.add("sheet wider than viewport");
@@ -209,22 +210,15 @@
         if (visible(e) && (!e.matches(".ms-ledge__crate") || ledge.matches(".has-crate")))
           errors.add("still over drawing " + e.className);
     }
-    function hit(e, r) {
-      const x = r.x + r.width / 2, y = r.y + r.height / 2;
-      if (y < 1 || y >= innerHeight - 1 || r.width < 4 || r.height < 4) return;
-      const top = document.elementFromPoint(x, y);
-      if (e.contains(top) || top?.closest(".record.is-shown")) return;
-      errors.add((e.classList[0] || e.localName) + " under " + (top?.classList[0] || top?.localName || "edge"));
-    }
     for (const e of page.querySelectorAll("button, a, .bookshelf__shelf, .ms-ledge__crate")) {
       if (!visible(e) || e.closest("[inert]") || getComputedStyle(e).pointerEvents === "none") continue;
-      for (const r of e.getClientRects()) hit(e, r);
+      for (const r of e.getClientRects()) hit(errors, e, r);
     }
     const lines = document.createRange();
     for (const e of page.querySelectorAll("p,li,h2,h3")) {
       if (!visible(e) || e.closest(".ms-ledge,.tf")) continue;
       lines.selectNodeContents(e);
-      for (const r of lines.getClientRects()) hit(e, r);
+      for (const r of lines.getClientRects()) hit(errors, e, r);
     }
     // The WebGL drawing buffer may already have been cleared. Read the composited frame.
     if (png) {
@@ -242,28 +236,22 @@
         const data = ctx.getImageData(x - w / 2, y - h / 2, w, h).data;
         let ink = 0;
         for (let i = 1; i < data.length; i += 4) if (data[i] < 135) ink++;
-        samples[name] = ink;
         if (!ink) errors.add("no ink at " + name);
       }
     }
-    return { errors: [...errors], samples };
+    return [...errors];
   }
 
   // Chrome has no text-only zoom control. Enlarge the type, leaving the viewport alone.
-  const fonts = new Map();
+  let fonts;
   function zoom(on) {
     if (on) {
-      const sizes = new Map();
-      for (const e of $(".ms-page").querySelectorAll("*")) {
-        if (!(e instanceof HTMLElement) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
-        fonts.set(e, e.style.fontSize);
-        sizes.set(e, parseFloat(getComputedStyle(e).fontSize));
-      }
-      for (const [e, px] of sizes) e.style.fontSize = px * 1.5 + "px";
-    } else {
-      for (const [e, size] of fonts) e.style.fontSize = size;
-      fonts.clear();
+      fonts = [...$(".ms-page").querySelectorAll("*")].filter((e) => e instanceof HTMLElement &&
+        [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))
+        .map((e) => [e, e.style.fontSize, parseFloat(getComputedStyle(e).fontSize)]);
     }
+    for (const [e, old, px] of fonts) e.style.fontSize = on ? px * 1.5 + "px" : old;
+    if (!on) fonts = null;
   }
 
   let penUntil = 0;
