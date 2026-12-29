@@ -75,7 +75,7 @@ function write(home) {
         <img class="ms-ledge__gramophone" src="${pictured("gramophone")}" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
       </div>
-      <section id="ms-publications">
+      <section id="ms-publications" tabindex="-1">
         <h2 class="ms-head">Publications</h2>
         <div class="ms-shelf bookshelf">
           <a class="bookshelf__still" href="${paperLink.href}" target="_blank" rel="noopener">
@@ -459,6 +459,7 @@ export function createManuscript(rollUpAsked) {
     event.preventDefault();
     const target = $(link.hash);
     const top = target === sheet ? 0 : target.getBoundingClientRect().top + scrollY - 20;
+    if (target.id === "ms-publications" && !event.detail) target.focus({ preventScroll: true });
     scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
   });
 
