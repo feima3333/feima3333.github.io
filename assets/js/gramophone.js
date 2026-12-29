@@ -99,10 +99,15 @@ window.yyRetry = function (job, load, address) {
 
   // The keyboard's place is marked only when it was reached by keyboard, not when Escape has closed the list.
   let keyed = false;
+  let pointed = false; // A click can leave keyboard focus on the same button.
   document.addEventListener("keydown", function (event) {
+    pointed = false;
+    shelf?.classList.remove("by-pointer");
     if (event.key === "Tab") keyed = true;
   }, true);
   document.addEventListener("pointerdown", function () {
+    pointed = true;
+    shelf?.classList.add("by-pointer");
     keyed = false;
     button.classList.remove("is-keyed");
   }, true);
@@ -448,6 +453,7 @@ window.yyRetry = function (job, load, address) {
     shelf.prepend(cross("Close the list of records", () => unshelve(true)));
     shelf.lastChild.before(switcher());
     shelf.classList.add("records--card");
+    shelf.classList.toggle("by-pointer", pointed);
     shelf.setAttribute("role", "group");
     shelf.setAttribute("aria-label", "Records");
     button.after(shelf);
