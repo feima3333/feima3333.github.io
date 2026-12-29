@@ -1,4 +1,4 @@
-﻿"""One round starts and finishes on the home page."""
+"""One round starts and finishes on the home page."""
 SEAL, GRAM = "[data-skin-toggle]", "[data-gramophone]"
 BOX, PICK, PEN = ".ms-crate__box", ".ms-crate__pick", ".ms-pen"
 OUT, STEP = ".sleeves button.is-out", ".sleeves__step.is-after"
@@ -181,7 +181,7 @@ def keyboard(w):
         w.key("Enter")
         w.expected = "playing"
         w.item(OUT).wait_for()
-        choose(w, "keys")
+        choose(w, "ArrowRight")
         w.key("Space", "Escape")
         w.expected = "paused"
         w.check()
@@ -254,8 +254,8 @@ def choose(w, how, cancel=False):
     before = w.p.evaluate(CURRENT)
     if how == "swipe":
         w.swipe(OUT, cancel)
-    elif how == "keys":
-        w.key("ArrowRight", "Enter")
+    elif how in ("ArrowRight", "ArrowLeft"):
+        w.key(how, "Enter")
     else:
         w.tap(STEP)
         if not w.touch:
@@ -290,8 +290,8 @@ def flight(w, job, how, cut):
         open_box(w)
         if how == "swipe":
             w.swipe(PICK)
-        elif how == "keys":
-            w.key("ArrowRight")
+        elif how == "ArrowRight":
+            w.key(how)
         else:
             w.tap(".ms-crate__line button:last-child")
         if job == "turn-box":
@@ -338,13 +338,13 @@ def flight(w, job, how, cut):
 
 
 def repeat(w):
-    # Compare warmed visits after the same open, change and close sequence.
+    # Alternate two records so every visit after warm-up has the same media cache.
     motion(w, True)
-    for _ in range(7):
+    for n in range(7):
         w.tap(SEAL)
         w.wait(OPEN)
         sleeves(w)
-        choose(w, "keys")
+        choose(w, "ArrowLeft" if n % 2 else "ArrowRight")
         w.key("Escape", "Escape")
         w.check(w.p.evaluate("wander.from"), seal=True)
     motion(w, False)
@@ -440,7 +440,7 @@ def read(w, job, how, cut):
 
 def journey(w, job):
     p = w.p
-    how = w.random.choice(["swipe", "tap", "pause"] + ([] if w.touch else ["keys"]))
+    how = w.random.choice(["swipe", "tap", "pause"] + ([] if w.touch else ["ArrowRight"]))
     cut = job in ("pages", "records", "box", "music", "pen", "scroll", "forward", "browse") and w.random.randrange(2)
     w.log(job + ("-cut" if cut else ""))
     if job == "keyboard":

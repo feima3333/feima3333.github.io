@@ -151,9 +151,9 @@ class Walk:
             print(page, counts, "documents", documents, flush=True)
         stage, tracks = counts.pop("stage"), counts.pop("tracks")
         for name, value in counts.items():
-            # Chrome retains nodes for records it has seen, even after collection.
+            # Compare retained nodes after the same journey and number of distinct tracks.
             # CDP includes entire other documents kept by the browser for Forward.
-            key = (page, name, stage, tracks if name == "retained" else None,
+            key = (page, name, stage, (self.job, tracks) if name == "retained" else None,
                    documents if name in ("retained", "listeners") else None)
             last = self.counts[key]
             last.append(value)
@@ -267,7 +267,7 @@ class Walk:
 
     def run(self, rounds):
         for n, job in zip(range(1, rounds + 1), trips(self)):
-            self.n, self.trace = n, []
+            self.n, self.job, self.trace = n, job, []
             journey(self, job)
             if self.size != SCREENS[self.screen]:
                 self.resize(SCREENS[self.screen])

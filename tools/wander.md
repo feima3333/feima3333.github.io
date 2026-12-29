@@ -1,4 +1,4 @@
-﻿# Wander
+# Wander
 
 Run from the site directory. You need Python 3.10 or later, Python Playwright, and Google Chrome with WebGL2.
 
@@ -12,7 +12,7 @@ Short mode visits seven screens three times each in about two to three minutes. 
 
 Chrome runs headless and muted. A temporary loopback server reads the working tree, including uncommitted edits. Use `--root ../old` for another checkout. Ctrl+C exits with status 130.
 
-After each return, the walk checks height, scrolling, hit targets and labels against a fresh page at the same size and theme. It also checks focus, body classes, playing records and console errors. The open manuscript gets checks for gaps, obstructions and drawings under the controls. The wide screen repeats seven visits and record changes. Five increasing counts in comparable states flag possible growth. Chrome can retain pages for Forward and nodes for tracks already heard.
+After each return, the walk checks height, scrolling, hit targets and labels against a fresh page at the same size and theme. It also checks focus, body classes, playing records and console errors. The open manuscript gets checks for gaps, obstructions and drawings under the controls. The wide screen makes seven visits, alternating two records. Five increasing counts in comparable states flag possible growth. For retained nodes, compare the same journey with the same number of cached documents and tracks already heard.
 
 **shelf** counts checks where the hidden bookshelf ends at the extra bottom of the page. **other** counts all other problems, including incomplete trips. Either gives exit status 1. The first example of each problem is printed per screen. `--verbose` shows every step and count.
 
