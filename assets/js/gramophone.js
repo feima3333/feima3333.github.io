@@ -179,6 +179,7 @@ window.yyRetry = function (job, load, address) {
   button.addEventListener("pointercancel", drop);
   button.addEventListener("click", function () {
     if (held && held.moved) return; // It was dragged.
+    if (engraving.missed && !engraving.work) tryDrawing();
     if (shelf || open) return putAway();
     const state = button.dataset.state;
     if (state !== "loading" && state !== "playing") play();
@@ -444,8 +445,16 @@ window.yyRetry = function (job, load, address) {
     }
     return shelf;
   }
-  // Where a record lands: in this drawing, or on the 3D one in the manuscript (assets/ledge/).
-  const turntable = () => button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr");
+  // The still picture has the same landing place, measured in the engraving's units.
+  const stillDisc = {
+    getBoundingClientRect() {
+      const { left, top, width, height } = button.querySelector(".gramophone__art").getBoundingClientRect();
+      const one = Math.min(width / 184, height / 269);
+      return new DOMRect(left + (width - 184 * one) / 2 + 41.88 * one,
+        top + (height - 269 * one) / 2 + 163.64 * one, 80 * one, 33.8 * one);
+    },
+  };
+  const turntable = () => button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr") || stillDisc;
 
   function unfold() {
     if (phone.matches) {
@@ -748,22 +757,32 @@ window.yyRetry = function (job, load, address) {
   });
 
   // The drawing is kept in the homepage only; other pages borrow it.
+  const engraving = {};
   function draw() {
-    const art = button.querySelector("svg");
-    if (art.firstChild) return Promise.resolve();
-    return fetch("index.html")
-      .then(function (response) {
-        return response.text();
-      })
-      .then(function (html) {
-        const home = new DOMParser().parseFromString(html, "text/html");
-        art.replaceWith(home.querySelector("[data-gramophone] svg"));
-      });
+    const art = button.querySelector(".gramophone__art");
+    if (art.firstElementChild) return Promise.resolve();
+    return window.yyRetry(engraving, async function (url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("No homepage");
+      const home = new DOMParser().parseFromString(await response.text(), "text/html");
+      const drawing = home.querySelector("[data-gramophone] svg.gramophone__art");
+      if (!drawing?.querySelector(".gr")) throw new Error("No gramophone drawing");
+      if (button.isConnected && art.parentNode === button) art.replaceWith(drawing);
+    }, "index.html");
+  }
+
+  function tryDrawing() {
+    draw().then(function () {
+      window.removeEventListener("online", tryDrawing);
+      button.hidden = false;
+    }, function () {
+      // The still picture already has the button's place and can be played now.
+      button.hidden = false;
+      window.addEventListener("online", tryDrawing, { once: true });
+    });
   }
 
   show("idle");
   place();
-  draw().then(function () {
-    button.hidden = false;
-  }, function () {});
+  tryDrawing();
 })();
