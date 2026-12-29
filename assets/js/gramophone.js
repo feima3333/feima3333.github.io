@@ -601,7 +601,7 @@ window.yyRetry = function (job, load, address) {
   let spare = [];
   document.addEventListener("click", function (event) {
     const still = !shelf && !open && event.target.matches?.(".ms-ledge__crate");
-    if (still || [button, shelf, ui && ui.player].some((part) => part && part.contains(event.target))) spare = [fresh(), fresh(), fresh()];
+    if (still || [button, shelf, ui && ui.player, ui && ui.record].some((part) => part && part.contains(event.target))) spare = [fresh(), fresh(), fresh()];
   }, true);
   function create() {
     begun = 0;
