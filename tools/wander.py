@@ -23,7 +23,7 @@ SCREENS = {
 }
 # Cover the hard-to-reach cases even in a short run. Each screen then shuffles its own deck.
 FIRST = dict(ipad="shelf", desktop="escape", phone="disc", side="turn",
-             wide="pen", small="records", plus="pages")
+             wide="ledge-loss", small="records", plus="pages")
 SECOND = dict(ipad="theme", desktop="box", phone="music", side="return",
               wide="repeat", small="unroll", plus="forward")
 ARGS = ["--mute-audio", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-background-networking",

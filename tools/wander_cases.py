@@ -200,8 +200,26 @@ def graphics(w, shelf):
     extension.evaluate("ext => ext.restoreContext()")
     extension.dispose()
     canvas.dispose()
-    p.locator(".ms-shelf.is-drawn" if shelf else ".ms-pen").first.wait_for(timeout=25000)
-    p.wait_for_timeout(650)
+    if shelf:
+        w.wait("document.querySelector('.ms-shelf.is-drawn')", 25000)
+    else:
+        # Locator clicks retry under an obstruction. Try the actual centre once
+        # while the picture of the stone is still fading away over the pen.
+        w.wait("document.querySelector('.ms-ledge.is-live .ms-pen')", 25000)
+        p.wait_for_timeout(175)
+        pen = p.locator(".ms-pen")
+        x, y, before, hit = pen.evaluate("""e => {
+            const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+            return [x, y, e.ariaPressed, document.elementFromPoint(x,y)?.className];
+        }""")
+        w.log("press pen during fade")
+        if w.touch:
+            p.touchscreen.tap(x, y)
+        else:
+            p.mouse.click(x, y)
+        if pen.get_attribute("aria-pressed") == before:
+            w.problem("pen", "first press reached " + str(hit))
+    p.wait_for_timeout(500)
     w.inspect(True)
 
 
@@ -291,4 +309,3 @@ def run(w, job):
         book(w, job)
     w.history()
     w.check(y, seal=True)
-
