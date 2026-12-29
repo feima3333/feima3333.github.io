@@ -170,7 +170,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     const late = !open && event.key === "Escape" && performance.now() - shut < 1000;
     if ((!open && !late) || event.altKey || event.ctrlKey || event.metaKey) return;
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (by) leaf(by);
+    if (by && root.contains(document.activeElement)) leaf(by);
     else if (event.key === "Escape") turn(false, root.contains(document.activeElement));
     else return;
     event.preventDefault();
