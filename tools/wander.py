@@ -201,6 +201,12 @@ class Walk:
         known = a["height"] > b["height"] and a["layer"] == a["height"]
         if a["height"] != b["height"]:
             self.problem("shelf" if known else "height", f"{page} {self.size} {b['height']} -> {a['height']}")
+        if a["blocked"]:
+            self.problem("hits", a["blocked"])
+        if a["body"] != b["body"]:
+            self.problem("body", a["body"])
+        if a.get("label") != ("Light" if self.theme == "dark" else "Dark") or a.get("seal") != b.get("seal"):
+            self.problem("labels", [a.get("label"), a.get("seal")])
         if a["leftover"]:
             self.problem("controls", "controls still open or in the manuscript")
         if a["state"] != self.expected:
@@ -236,7 +242,10 @@ class Walk:
 
     def key(self, name):
         self.log(name)
+        card = name == "Escape" and self.p.evaluate("!!document.activeElement.closest('.records--card')")
         self.p.keyboard.press(name)
+        if card and not self.p.evaluate("document.activeElement.matches('[data-gramophone]')"):
+            self.problem("focus", "closing the list did not return focus to the gramophone")
 
     def history(self, forward=False):
         self.log("Forward" if forward else "Back")
@@ -331,8 +340,8 @@ class Walk:
             self.key(key)
         self.wait("document.activeElement.closest('.records--card')")
         self.key("Escape")
-        if not p.evaluate("document.querySelector('.ms-crate.is-open') && document.activeElement.matches('[data-gramophone]')"):
-            self.problem("escape", "focused list did not close before the box or lost focus")
+        if not p.evaluate("document.querySelector('.ms-crate.is-open') && !document.querySelector('.records--card')"):
+            self.problem("escape", "focused list did not close before the box")
         self.key("Escape")
         if p.locator(".ms-crate.is-open").count():
             self.problem("escape", "box stayed open")

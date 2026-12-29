@@ -77,6 +77,7 @@
     const e = hit.closest("button,a,input,summary") || hit;
     return e.localName + (e.id ? "#" + e.id : "." + (e.classList[0] || "")) + (e.getAttribute("href") || "");
   }
+  const visible = (e) => e?.checkVisibility({ visibilityProperty: true, opacityProperty: true });
   let visitedPapers = false;
   function view() {
     // Once visited in place the other page's text stays ready for Forward.
@@ -85,12 +86,20 @@
     const grid = [];
     for (let j = 0; j < 15; ++j) for (let i = 0; i < 11; ++i)
       grid.push(target(Math.floor(innerWidth * (i + .5) / 11), Math.floor(innerHeight * (j + .5) / 15)));
-    const focus = document.activeElement;
+    const focus = document.activeElement, blocked = [];
+    for (const e of document.querySelectorAll(".nav__links a,[data-theme-toggle],[data-skin-toggle],[data-gramophone]")) {
+      if (!visible(e)) continue;
+      const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (y > 0 && y < innerHeight && !e.contains(document.elementFromPoint(x, y)))
+        blocked.push(e.classList[0] + " under " + target(x, y));
+    }
     return {
+      blocked, body: document.body.className, label: $("[data-theme-label]")?.textContent,
+      seal: visible($("[data-skin-toggle]")) ? $("[data-skin-label]")?.textContent : null,
       height: root.scrollHeight, over: root.scrollWidth - root.clientWidth, x: scrollX, y: scrollY,
       active: focus.localName + "." + focus.classList[0], theme: root.dataset.theme || "light", title: document.title, grid,
       layer: layer && getComputedStyle(layer).position === "absolute" && Math.round(layer.getBoundingClientRect().bottom + scrollY),
-      focus: focus === document.body || (!focus.closest("[inert],[hidden]") && focus.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      focus: focus === document.body || (!focus.closest("[inert],[hidden]") && visible(focus))
         ? "" : focus.outerHTML.slice(0, 100),
       locked: $(".page").inert || [root, document.body].some((e) => getComputedStyle(e).overflowY === "hidden"),
       state: $("[data-gramophone]").dataset.state,
@@ -159,7 +168,6 @@
   // centre of a wrapped link's bounding box can be in the next column.
   async function sheet(png) {
     const errors = new Set(), samples = {};
-    const visible = (e) => e?.checkVisibility({ visibilityProperty: true, opacityProperty: true });
     const rect = (e) => e.getBoundingClientRect();
     const page = $(".ms-page"), root = document.documentElement;
     if (!visible(page) || page.closest("[inert]") || !$("#manuscript [data-gramophone]")) errors.add("sheet unavailable");
