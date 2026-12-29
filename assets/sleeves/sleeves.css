@@ -2,7 +2,7 @@
 .sleeves { position: relative; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .sleeves button { position: absolute; top: 0; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sleeves button:focus-visible { outline: 0; }
-.records--card:not(.by-pointer) .sleeves button:focus-visible::after { content: ""; position: absolute; inset: auto 12% 0; height: 2px; background: var(--accent); }
+.sleeves.by-key button:focus::after { content: ""; position: absolute; inset: auto 12% 0; height: 2px; background: var(--accent); }
 .sleeves__caption { position: absolute; inset: auto 0 0; height: 46px; margin: 0; overflow: hidden; text-align: center; font-family: "EB Garamond", Georgia, serif; font-size: 14.5px; font-style: italic; line-height: 1.25; color: var(--ink-2); pointer-events: none; }
 .sleeves__caption :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sleeves__caption b { font-size: 18px; font-style: normal; font-weight: 500; color: var(--ink); }

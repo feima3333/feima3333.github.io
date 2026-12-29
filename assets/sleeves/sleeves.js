@@ -215,6 +215,7 @@ function make(records) {
     });
   });
   listen(root, "pointerdown", (event) => {
+    root.classList.remove("by-key");
     touch = event.pointerType === "touch";
     pressed = !event.button;
     swipe = { x: event.clientX, from: selected, moved: false, at: performance.now(), last: event.clientX, speed: 0 };
@@ -233,6 +234,7 @@ function make(records) {
   listen(window, "pointerup", release);
   listen(window, "pointercancel", release);
   listen(window, "keydown", (event) => {
+    if (event.key === "Tab") root.classList.add("by-key");
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key], node = document.activeElement;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || node?.matches("input, textarea, select")) return;
     if (by) {
@@ -244,7 +246,6 @@ function make(records) {
     } else if (event.key === "Enter" && (!node || node === document.body)) pick(selected);
   });
   listen(root, "pointermove", (event) => {
-    root.classList.remove("by-key");
     if (pressed && !event.buttons) release(event);
     if (!pressed) return void (event.pointerType === "mouse" && point(event.clientX, event.clientY));
     // The ring follows the hand.
@@ -427,7 +428,8 @@ function make(records) {
     ({ target, choose, landed } = more);
     selected = Math.max(0, current); on = current; turns++;
     touch = busy = pressed = false; swipe = null; lean = 0; near = -1;
-    root.classList.remove("by-key", "is-drawn");
+    root.classList.toggle("by-key", more.keyed);
+    root.classList.remove("is-drawn");
     div.append(root);
     dress();
     show();
