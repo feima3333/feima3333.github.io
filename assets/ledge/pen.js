@@ -1,7 +1,7 @@
 // The pen on the ledge, on the sheet it was drawing on, or alone where there is less room. A click on it takes the nib in
 // and lets the button out, and the next one the other way round. ledge.js draws it and says when.
 import { CanvasTexture, Group } from "../bookshelf/three.js?v=2";
-import { burin } from "./glb.js?v=109";
+import { burin } from "./glb.js?v=110";
 
 const SIZE = 0.66, MIDDLE = 30; // Units to a millimetre: a little larger than life beside the cup. And how far the middle of the pen is from that of the sheet.
 const TRAVEL = 9, SHUT = 8.6; // Millimetres: how far the nib and the button go, and when the nose closes behind the nib.
