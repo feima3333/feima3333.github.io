@@ -42,7 +42,23 @@
   font-display: swap;
 }
 
-/* U+2042 is absent from all three families above. */
+/* Its italic, for the research question. Blank until it arrives, so that the line never changes letters in view. */
+@font-face {
+  font-family: 'Fermat Italic';
+  src: url('../fonts/italic.woff2') format('woff2');
+  font-style: italic;
+  font-display: block;
+}
+
+/* The same letters with heavier thin strokes and looser spacing, for small sizes. */
+@font-face {
+  font-family: 'Fermat Italic Small';
+  src: url('../fonts/italic-small.woff2') format('woff2');
+  font-style: italic;
+  font-display: block;
+}
+
+/* U+2042 is absent from all the families above. */
 @font-face {
   font-family: 'Noto Serif';
   src: url('../fonts/asterism.woff2') format('woff2');

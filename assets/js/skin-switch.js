@@ -26,7 +26,7 @@
 
   function load() {
     if (!loading) {
-      loading = import("./manuscript.js?v=108" + (missed ? "&again=" + missed : "")).then(function (module) {
+      loading = import("./manuscript.js?v=109" + (missed ? "&again=" + missed : "")).then(function (module) {
         return module.createManuscript(leave);
       }, function (error) {
         ++missed;

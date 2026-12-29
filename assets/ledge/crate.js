@@ -1,7 +1,7 @@
 // The box of records beside the gramophone. A click lifts one out in its sleeve; the arrows, a swipe or the wheel leaf
 // through them; a click on the one that is out puts it on the gramophone. ledge.js draws it and says when.
 import { DoubleSide, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../bookshelf/three.js?v=2";
-import { outline, shape } from "./glb.js?v=108";
+import { outline, shape } from "./glb.js?v=109";
 
 const RAD = Math.PI / 180;
 // Centimetres: the box, a sleeve, the disc and its label, and the first and the last place in the box.

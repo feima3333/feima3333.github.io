@@ -49,11 +49,11 @@ An earlier version, a 3D scroll opened by two swords, is in the Git history befo
 
 ## Typography and licenses
 
-Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside EB Garamond, Noto Serif, and Fermat Inscriptional, which was drawn for this site and has capitals only. Font sources, subset details, and SIL Open Font License notices are in [assets/fonts/README.md](assets/fonts/README.md).
+Fonts are self-hosted. Source Serif 4 is used under the name Yu Text, alongside EB Garamond, Noto Serif, and two faces drawn for this site: Fermat Inscriptional, which has capitals only, and Fermat Italic, for the research question and the line in the footer. Font sources, subset details, and SIL Open Font License notices are in [assets/fonts/README.md](assets/fonts/README.md).
 
 ## Deployment
 
-Local CSS and JavaScript URLs carry a shared version such as `?v=108`. `three.js` in `assets/bookshelf/`, which the bookshelf and the records share, has a version of its own (`three.js?v=2` in `bookshelf.js` and `sleeves.js`), so readers fetch it again only when it changes. Raise the shared version on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, in the two URLs inside `coffee.js`, in `ledge.js` and `ledge.css`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
+Local CSS and JavaScript URLs carry a shared version such as `?v=109`. `three.js` in `assets/bookshelf/`, which the bookshelf and the records share, has a version of its own (`three.js?v=2` in `bookshelf.js` and `sleeves.js`), so readers fetch it again only when it changes. Raise the shared version on every page, in the script URLs inside `skin-switch.js` and `gramophone.js`, in `page-turn.js`, in the two URLs inside `coffee.js`, in `ledge.js` and `ledge.css`, and in the imports at the top of `manuscript.js`, `horn.js` and `transfer-figure.js`, whenever one of those files changes.
 
 Publish the contents of this directory to a static host. The included `.nojekyll` file allows GitHub Pages to serve the files directly.
 
