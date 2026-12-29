@@ -169,6 +169,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     // One may reach for Escape just as the box shuts by itself.
     const late = !open && event.key === "Escape" && performance.now() - shut < 1000;
     if ((!open && !late) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (late && document.querySelector('[data-gramophone][aria-expanded="true"]')) return; // Escape belongs to the list now.
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const at = document.activeElement;
     if (by && (at === document.body || root.contains(at))) leaf(by);
@@ -336,6 +337,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     group, slides, flies, root, step, pose, touch, close: () => turn(false),
     // There is nothing to see of it any more. A record on its way has arrived.
     settle() {
+      shut = -Infinity; // A late Escape belongs to this visit only.
       const coming = sleeves.some((thing) => thing.flight?.to);
       for (const thing of sleeves) { thing.flight = null; thing.flying?.removeFromParent(); }
       if (coming) music.landed();
