@@ -407,7 +407,7 @@ function make(records) {
     if (deep) scene.open(settled);
   }
   listen(calm, "change", () => {
-    if (!calm.matches) return;
+    if (!calm.matches) return scene ? dress(true) : follow(shown);
     settle();
     live()?.shut(true);
     root.classList.remove("is-drawn");
@@ -417,7 +417,7 @@ function make(records) {
   async function follow(visit) {
     await ready();
     while (shown === visit && (busy || air.size || pressed || performance.now() - turned < 400)) await new Promise((go) => setTimeout(go, 50));
-    if (scene && shown === visit && performance.now() - opened < LATE) dress(true);
+    if (scene && !live() && shown === visit && performance.now() - opened < LATE) dress(true);
   }
 
   function open(div, { current = 0, ...more }) {
@@ -904,8 +904,9 @@ function make(records) {
       wake();
       return down;
     }
-    listen(window, "resize", wake, { signal: kept.signal });
-    listen(window, "scroll", wake, { passive: true, capture: true, signal: kept.signal });
+    const redraw = () => live()?.wake();
+    listen(window, "resize", redraw, { signal: kept.signal });
+    listen(window, "scroll", redraw, { passive: true, capture: true, signal: kept.signal });
     let leaving = 0, light = 1;
     // settled: in the places of the plain sleeves, without coming in. clear: how much is seen of it, for the rehearsal.
     function open(settled, clear = 1) {
