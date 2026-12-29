@@ -31,15 +31,18 @@ export async function hand(renderer, map, wanted, rest) {
       map.badFile?.(file);
       throw error;
     }
-    if (!wanted()) return;
+    if (!wanted()) return false;
     map.image = image;
     map.file = null;
   }
   try {
-    if (!wanted()) return;
+    if (!wanted()) return false;
     if (bitmap) map.image = bitmap;
     const { width, height } = map.image, rows = Math.floor(1024 * 1024 / width);
-    if (!rest || height <= rows || Math.max(width, height) > renderer.capabilities.maxTextureSize) return renderer.initTexture(map);
+    if (!rest || height <= rows || Math.max(width, height) > renderer.capabilities.maxTextureSize) {
+      renderer.initTexture(map);
+      return true;
+    }
 
     // Let three.js reserve all the levels in the usual colours, but fill the first one a strip at a time.
     map.source.dataReady = map.mipmapsAutoUpdate = false;
@@ -48,7 +51,7 @@ export async function hand(renderer, map, wanted, rest) {
     const gl = renderer.getContext(), { state } = renderer, { __webglTexture } = renderer.properties.get(map);
     for (let y = 0; y < height; y += rows) {
       if (y) await rest();
-      if (!wanted()) return;
+      if (!wanted()) return false;
       state.bindTexture(gl.TEXTURE_2D, __webglTexture);
       // Another picture may have gone over since the last strip.
       state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, map.flipY);
@@ -62,6 +65,7 @@ export async function hand(renderer, map, wanted, rest) {
       state.unbindTexture();
       gl.flush(); // Otherwise the driver can still take them all at once.
     }
+    return true;
   } finally {
     if (bitmap && map.image === bitmap) map.image = null;
     bitmap?.close();

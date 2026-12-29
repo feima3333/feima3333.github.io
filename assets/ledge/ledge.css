@@ -322,6 +322,11 @@
 .is-early.is-live > .ms-ledge__front::before {
   transition: none;
 }
+/* The records are still within reach while the box is being drawn. */
+.is-live:not(.has-crate) > .ms-ledge__crate {
+  visibility: visible;
+  transition: none;
+}
 
 /* Less room: the ledge stands clear of the text, and the list keeps between the cup and the gramophone. */
 @media (max-width: 1060px) {
