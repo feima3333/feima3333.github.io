@@ -2,6 +2,8 @@
 import argparse
 import base64
 import json
+import os
+import signal
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from functools import partial
@@ -671,4 +673,8 @@ def save_coverage(path, seed, runs):
 
 
 if __name__ == "__main__":
+    # Never re-enter Playwright's synchronous dispatcher from an interrupted call.
+    # Closing the process also closes the listener and the driver's pipe. On EOF
+    # Playwright shuts down the browsers it launched.
+    signal.signal(signal.SIGINT, lambda *_: os._exit(130))
     raise SystemExit(main())
