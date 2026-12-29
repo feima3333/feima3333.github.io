@@ -17,6 +17,14 @@
     }
     return all;
   }
+  // Include spare players even if they never reach load() or play().
+  window.Audio = new Proxy(Audio, {
+    construct(target, args, type) {
+      const player = Reflect.construct(target, args, type);
+      remember(players, player);
+      return player;
+    },
+  });
   const canvas = HTMLCanvasElement.prototype, get = canvas.getContext;
   canvas.getContext = function (kind, ...args) {
     const context = get.call(this, kind, ...args);

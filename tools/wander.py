@@ -366,15 +366,19 @@ class Walk:
         self.check(p.evaluate("wander.from"), seal=True)
 
     def repeat(self):
-        # Revisit one warmed state often enough to detect a leak on a short run.
-        for visit in range(6):
+        # Compare warmed visits after the same open, change and close sequence.
+        wander_cases.motion(self, True)
+        for _ in range(7):
+            self.tap(SEAL)
+            self.wait(OPEN)
             self.tap(GRAM)
             self.p.locator(".sleeves button.is-out").first.wait_for()
-            if not visit:
-                self.key("ArrowRight")
-                self.key("Enter")
+            self.key("ArrowRight")
+            self.key("Enter")
             self.key("Escape")
-            self.check()
+            self.key("Escape")
+            self.check(self.p.evaluate("wander.from"), seal=True)
+        wander_cases.motion(self, False)
 
     def records(self, how, interrupt=False):
         p = self.p
