@@ -32,7 +32,12 @@ async function load(name) {
   const response = await fetch(new URL(name, root));
   if (!response.ok) throw new Error("No such page");
   const page = new DOMParser().parseFromString(await response.text(), "text/html");
-  const here = new Set([...document.querySelectorAll("link[rel=stylesheet]")].map((sheet) => sheet.href));
+  const here = new Set();
+  for (const sheet of document.styleSheets) {
+    try {
+      if (sheet.href && sheet.cssRules.length) here.add(sheet.href);
+    } catch { /* Chrome can keep a sheet whose download failed, but will not show its rules. */ }
+  }
   await Promise.all(
     [...page.querySelectorAll("link[rel=stylesheet]")]
       .map((sheet) => new URL(sheet.getAttribute("href"), root).href)
