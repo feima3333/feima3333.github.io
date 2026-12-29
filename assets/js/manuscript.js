@@ -112,12 +112,21 @@ function write(home) {
 
 function download(job, load, address) {
   if (window.yyRetry) return window.yyRetry(job, load, address);
-  // A direct link can get here before the deferred gramophone.
-  return job.work ||= load(address).catch((error) => {
-    job.work = null;
-    job.missed = 1;
+  // A direct link can open again before the deferred gramophone. Keep the same job for it to take over.
+  if (job.work) return job.work;
+  if (address && job.missed) {
+    const url = new URL(address, document.baseURI);
+    url.searchParams.set("again", job.missed);
+    address = url.href;
+  }
+  const work = (job.work = load(address).catch((error) => {
+    if (job.work === work) {
+      job.work = null;
+      job.missed = (job.missed || 0) + 1;
+    }
     throw error;
-  });
+  }));
+  return work;
 }
 
 // The draggable figure is written once, on the publications page, where its style and script are named too.
