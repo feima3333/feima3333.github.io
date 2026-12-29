@@ -39,7 +39,7 @@
   --font-caps: "Fermat Inscriptional", "EB Garamond", Georgia, serif; /* names and large headings */
   --font-caps-small: "Fermat Inscriptional Small", "EB Garamond", Georgia, serif; /* small headings */
   --font-display: 'EB Garamond', Georgia, serif;     /* display face — letterpress   */
-  --font-italic: 'Fermat Italic', 'EB Garamond', Georgia, serif; /* the research question */
+  --font-italic: 'Fermat Italic', 'Fermat Italic Georgia', 'Fermat Italic Times', 'Fermat Italic Noto', 'EB Garamond', serif; /* the research question */
   --font-italic-small: 'Fermat Italic Small', 'EB Garamond', Georgia, serif; /* the line in the footer */
   --wrap-width: 1280px;
 
