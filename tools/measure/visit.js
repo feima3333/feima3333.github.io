@@ -1,7 +1,7 @@
 // Put at the top of every page while measuring (measure.py does it; nothing of this is on the live site).
 // The page does the fixed steps by itself and sends what it saw to the Mac. ?visit= says which steps:
 //   still  open the manuscript, then touch nothing until the shelf is 3D and the coffee steams
-//   use    open it, go to the ledge, take a book at once, put it back, click the pen, change a record, turn the screen
+//   use    open it, go to the ledge, take a book at once, put it back, click the pen, change a record, turn the screen, roll it up
 //   again  like still, with everything in the browser's cache
 (() => {
   const wanted = new URLSearchParams(location.search), what = wanted.get("visit");
@@ -54,12 +54,13 @@
   // The Mac takes the picture or turns the screen, then answers.
   const ask = async (wish) => (await (await say(wish)).json()).done;
 
+  let tall = 0; // The height of the homepage before the manuscript was opened.
   async function open() {
     if (document.readyState !== "complete") await new Promise((go) => addEventListener("load", go, { once: true }));
     fits("homepage"); await ask({ picture: "homepage" });
     const seal = $("[data-skin-toggle]");
     await glide(to(seal), 500); await sleep(3000);
-    mark("home");
+    mark("home"); tall = document.documentElement.scrollHeight;
     // The seal stops being busy in the very frame in which the roll sets off. Before that the manuscript is only being laid out behind the page.
     new MutationObserver((_, me) => { if (document.body.classList.contains("archive-entering") && !seal.hasAttribute("aria-busy")) { mark("moves"); me.disconnect(); } }).observe(seal, { attributes: true });
     await press("seal", seal);
@@ -115,6 +116,11 @@
       }
     }
     mark("end");
+    // Rolled up from the shelf, which must leave nothing behind on the homepage.
+    await glide(to(shelf), 500); await sleep(800);
+    $("[data-roll-up]").click(); await until(() => phase() === "home", 9000, "the manuscript did not roll up"); await sleep(800);
+    const after = document.documentElement.scrollHeight; mark("tall", tall, after);
+    if (Math.abs(after - tall) > 2) problems.push("the homepage was not as long as before after rolling up");
   }
   (async () => {
     let failed = null;
