@@ -709,6 +709,7 @@
       else {
         window.clearInterval(fade);
         current.pause();
+        current.volume = VOLUME;
       }
     }, 20);
   }
