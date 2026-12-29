@@ -1667,7 +1667,9 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
       prime();
       return true;
     },
-    hide() { if (current) current.goal = 0; current = closing = warming = settling = null; clearTimeout(settled); placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown"); container.classList.remove("is-drawn"); },
+    hide() { if (current) current.goal = 0; current = closing = warming = settling = null; clearTimeout(settled); placeLinks(); letter(); bar(); hush(false); later = false; all.forEach((b) => { b.p = 0; }); shown = false; layer.classList.remove("is-shown", "is-resting"); container.classList.remove("is-drawn");
+      layer.style.height = layer.style.top = ""; // Left where the shelf was, it would make the homepage as long as that.
+    },
   };
   return api;
 }

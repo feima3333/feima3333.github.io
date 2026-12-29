@@ -107,7 +107,7 @@ function show(name) {
   if (view.page) settle(view);
   if (name === "index.html") loadSeal?.().catch(function () {});
   const figure = view.main.querySelector("[data-transfer-figure]");
-  if (figure) import("./transfer-figure.js?v=111").then((script) => script.mount(figure)).catch(function () {});
+  if (figure) import("./transfer-figure.js?v=112").then((script) => script.mount(figure)).catch(function () {});
   const seal = document.querySelector("[data-skin-toggle]");
   if (seal) seal.style.display = name === "index.html" ? "" : "none";
 }
