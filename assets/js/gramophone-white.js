@@ -2,7 +2,7 @@
 // that can be seen from more than one side. gramophone.js runs it. This only shows what the button says (data-state,
 // data-changing, --label). gramophone-white.css puts a still picture of the same model there from the start; the
 // drawing takes its place once the page is at rest. In the manuscript there is another one.
-import { sound, unseen } from "./gramophone-sound.js?v=107";
+import { sound, unseen } from "./gramophone-sound.js?v=108";
 const YAW = 26.03, PITCH = 24.97; // Degrees: how the engraving is seen, from the left and from above. It has no perspective.
 // Its box is 208 by 296 units. A centimetre of the model is 2.86 of them, and the middle of its foot stands at 81, 263.5.
 const BOX = [208, 296], CM = 2.86, FOOT = [81, 263.5];
@@ -104,7 +104,7 @@ const LAMP = (() => {
 })();
 
 // pause: called between the pieces of the work, so that none of it holds up the page.
-export async function engrave(canvas, numbers, picture, pause = async () => {}) {
+export async function engrave(canvas, numbers, picture, pause = async () => {}, hold = () => {}) {
   const gl = canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" });
   if (!gl) throw new Error("No WebGL 2");
   const programs = [[MODEL, INK], [TABLE, SHADE], [SHADOW, NOTHING], [SHEET, FINE]].map((texts) => {
@@ -119,14 +119,19 @@ export async function engrave(canvas, numbers, picture, pause = async () => {}) 
     return program;
   });
   await pause();
+  hold(); // The context may already be back, but the old programs will never finish.
   const later = gl.getExtension("KHR_parallel_shader_compile");
-  for (const program of programs) while (later && !gl.isContextLost() && !gl.getProgramParameter(program, later.COMPLETION_STATUS_KHR)) await new Promise((go) => setTimeout(go, 16));
+  for (const program of programs) while (later && !gl.isContextLost() && !gl.getProgramParameter(program, later.COMPLETION_STATUS_KHR)) {
+    await new Promise((go) => setTimeout(go, 16));
+    hold();
+  }
   const [model, table, shadow, fine] = programs.map((program) => {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || "The shaders failed");
     const names = {};
     return { use: () => gl.useProgram(program), at: (name) => (names[name] ??= gl.getUniformLocation(program, name)) };
   });
   await pause();
+  hold();
 
   // How many vertices and corners there are, then for each part its first corner and how many it has. Then the runs.
   const [many, corners, ...spans] = new Uint16Array(numbers, 0, 16), shape = gl.createVertexArray();
@@ -281,7 +286,10 @@ export async function engrave(canvas, numbers, picture, pause = async () => {}) 
   async function done() {
     const sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    do await new Promise((go) => setTimeout(go, 16)); while (sign && gl.clientWaitSync(sign, 0, 0) === gl.TIMEOUT_EXPIRED);
+    do {
+      await new Promise((go) => setTimeout(go, 16));
+      hold();
+    } while (sign && gl.clientWaitSync(sign, 0, 0) === gl.TIMEOUT_EXPIRED);
     gl.deleteSync(sign);
   }
   return { draw, done, lost: () => gl.isContextLost() };
@@ -432,6 +440,7 @@ function stand(button) {
     wake();
   }).observe(button, { attributes: true, attributeFilter: ["data-state", "data-changing", "style"] });
   new MutationObserver(() => { dye(); wake(); expect(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  button.addEventListener("engraving", () => { dye(); wake(); retryModel(); });
   for (const type of ["scroll", "resize"]) addEventListener(type, () => { moved = true; wake(); }, { passive: true });
   // The crank gives a little under a pointer.
   for (const type of ["pointerenter", "pointerleave"]) button.addEventListener(type, (event) => {
@@ -460,17 +469,63 @@ function stand(button) {
     } while (performance.now() - stirred < 400 || document.hidden || document.body.className || calm.matches || button.hidden || button.closest("#manuscript"));
     await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else go(); });
   };
-  const near = (name) => fetch(new URL(`../gramophone/${name}${new URL(import.meta.url).search}`, import.meta.url)).then((answer) => { if (!answer.ok) throw new Error(name); return answer; });
+  function near(job, name, read) {
+    const address = new URL(`../gramophone/${name}${new URL(import.meta.url).search}`, import.meta.url).href;
+    return window.yyRetry(job, async (url) => {
+      const answer = await fetch(url);
+      if (!answer.ok) throw new Error(name);
+      return read(answer);
+    }, address);
+  }
+  async function numbers(file) {
+    const data = await file.arrayBuffer();
+    if (data.byteLength < 32) throw new Error("No gramophone model");
+    const [many, corners] = new Uint16Array(data, 0, 2);
+    if (!many || !corners || data.byteLength < 32 + 17 * many + 2 * corners) throw new Error("Incomplete gramophone model");
+    return data;
+  }
+  const modelFile = {}, burinFile = {};
+  let starting = null, waitingForFiles = false, reconnected = false;
+  function rememberOnline() {
+    reconnected = true;
+    retryModel();
+  }
+  function retryModel() {
+    if (waitingForFiles && navigator.onLine) start();
+  }
+  function start() {
+    if (starting) return;
+    waitingForFiles = reconnected = false;
+    starting = build().finally(() => {
+      starting = null;
+      if (reconnected) retryModel();
+    });
+  }
   let made = null, dropped = 0; // How often the card has dropped it.
-  async function start() {
+  async function build() {
     const before = dropped;
     let engraved = null;
-    const hold = () => { if (before !== dropped || engraved.lost()) throw new Error("The graphics card has dropped it."); };
+    const hold = () => { if (before !== dropped || engraved?.lost()) throw new Error("The graphics card has dropped it."); };
     try {
       await pause();
-      made ||= await Promise.all([near("model.bin").then((file) => file.arrayBuffer()), near("burin.webp").then((file) => file.blob()).then((file) => createImageBitmap(file, { colorSpaceConversion: "none" }))]);
+      if (!made) {
+        // The line can come back before either file has said whether it arrived.
+        addEventListener("online", rememberOnline);
+        const files = await Promise.allSettled([
+          near(modelFile, "model.bin", numbers),
+          near(burinFile, "burin.webp", async (file) => createImageBitmap(await file.blob(), { colorSpaceConversion: "none" })),
+        ]);
+        const failed = files.find((file) => file.status === "rejected");
+        if (failed) {
+          waitingForFiles = true;
+          throw failed.reason;
+        }
+        removeEventListener("online", rememberOnline);
+        made = files.map((file) => file.value);
+      }
       await pause();
-      engraved = await engrave(canvas, ...made, pause);
+      hold();
+      engraved = await engrave(canvas, ...made, pause, hold);
       await pause();
       hold();
       drawing = engraved;
@@ -497,7 +552,10 @@ function stand(button) {
     drawing = null;
     button.classList.remove("is-modelled");
   });
-  canvas.addEventListener("webglcontextrestored", start);
+  canvas.addEventListener("webglcontextrestored", () => {
+    if (starting) starting.then(start);
+    else start();
+  });
   if (document.readyState === "complete") start();
   else addEventListener("load", start, { once: true });
 }

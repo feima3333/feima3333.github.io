@@ -28,13 +28,13 @@
       if (localStorage.getItem("yy-theme") === "dark") document.documentElement.dataset.theme = "dark";
     } catch { /* Storage may be unavailable. */ }
   </script>
-  <script defer src="assets/js/theme.js?v=107"></script>
-  <link rel="stylesheet" href="assets/css/fonts.css?v=107">
-  <link rel="stylesheet" href="assets/css/style.css?v=107">
-  <link rel="stylesheet" href="assets/css/gramophone.css?v=107">
-  <link rel="stylesheet" href="assets/css/gramophone-white.css?v=107">
-  <link rel="stylesheet" href="assets/sleeves/sleeves.css?v=107">
-  <link rel="stylesheet" href="assets/css/transfer-figure.css?v=107">
+  <script defer src="assets/js/theme.js?v=108"></script>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=108">
+  <link rel="stylesheet" href="assets/css/style.css?v=108">
+  <link rel="stylesheet" href="assets/css/gramophone.css?v=108">
+  <link rel="stylesheet" href="assets/css/gramophone-white.css?v=108">
+  <link rel="stylesheet" href="assets/sleeves/sleeves.css?v=108">
+  <link rel="stylesheet" href="assets/css/transfer-figure.css?v=108">
 </head>
 <body>
   <div class="page">
@@ -83,19 +83,19 @@
             <summary>Interactive figure</summary>
             <figure class="tf" data-transfer-figure>
               <p class="tf__say" data-say>After 5 epochs on random pixels, early stopping comes 12 epochs sooner, at 36 instead of 48.</p>
-              <fieldset class="tf__pick">
+              <fieldset class="tf__pick" disabled inert>
                 <legend>Pre-train on</legend>
                 <label><input type="radio" name="tf-task" value="pixels" checked><span>random pixels</span></label>
                 <label><input type="radio" name="tf-task" value="labels"><span>real images</span></label>
               </fieldset>
-              <fieldset class="tf__pick">
+              <fieldset class="tf__pick" disabled inert>
                 <legend>Show</legend>
                 <label><input type="radio" name="tf-view" value="both" checked><span>both</span></label>
                 <label><input type="radio" name="tf-view" value="stop"><span>early stopping</span></label>
                 <label><input type="radio" name="tf-view" value="t0"><span>halfway, <i>t</i><sub>0</sub></span></label>
               </fieldset>
-              <div class="tf__plot">
-                <input class="tf__range" type="range" min="0" step="1" aria-label="Pre-training epochs" aria-describedby="tf-shape">
+              <div class="tf__plot" inert>
+                <input class="tf__range" type="range" disabled min="0" step="1" aria-label="Pre-training epochs" aria-describedby="tf-shape">
                 <span class="tf__sr" id="tf-shape"></span><span class="tf__sr" role="status"></span>
                 <svg data-plot aria-hidden="true"></svg>
                 <div class="tf__drag"></div>
@@ -128,8 +128,8 @@
     </footer>
 
   </div>
-  <script defer src="assets/js/gramophone.js?v=107"></script>
-  <script type="module" src="assets/js/gramophone-white.js?v=107"></script>
-  <script type="module" src="assets/js/transfer-figure.js?v=107"></script>
+  <script defer src="assets/js/gramophone.js?v=108"></script>
+  <script type="module" src="assets/js/gramophone-white.js?v=108"></script>
+  <script type="module" src="assets/js/transfer-figure.js?v=108"></script>
 </body>
 </html>

@@ -4,10 +4,10 @@
 // Nothing here is lit. Each thing wears the pencil drawing that was made of it, and its outline is a slightly larger
 // shape in ink behind it.
 import { BackSide, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "../bookshelf/three.js?v=2";
-import { createCrate } from "./crate.js?v=107";
-import { createPen, ROOM as SHEET } from "./pen.js?v=107";
-import { gramophone as player, PHONE } from "./files.js?v=107";
-import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=107";
+import { createCrate } from "./crate.js?v=108";
+import { createPen, ROOM as SHEET } from "./pen.js?v=108";
+import { gramophone as player, PHONE } from "./files.js?v=108";
+import { burin, fine, hand, later, outline, paint, read, shape } from "./glb.js?v=108";
 
 const RAD = Math.PI / 180, INK = 0x3a2314;
 const FOV = 28; // The bookshelf's lens, so that both turn alike.
@@ -50,7 +50,7 @@ export async function createLedge(place, given) {
   return { show: (unseen) => made?.show(unseen), hide: () => made?.hide(), get stands() { return !!made?.stands; }, get wash() { return made?.wash; } };
 }
 
-async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false, pencil, heat }, hold) {
+async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false, pencil, heat, download }, hold) {
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
@@ -59,7 +59,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
   // A slow or missing wash never holds up the ledge.
   let prepare, wash;
-  if (pencil?.()) import("./wash.js?v=107").then((module) => { prepare = module.prepare; }).catch(() => {});
+  if (pencil?.()) import("./wash.js?v=108").then((module) => { prepare = module.prepare; }).catch(() => {});
   // Ask while the card has nothing to finish, or the first picture may have to wait for every shader.
   renderer.capabilities.getMaxAnisotropy();
   renderer.extensions.has("KHR_parallel_shader_compile");
@@ -108,10 +108,11 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     labels: paint("crate-labels.webp", true), cup: read("cup.glb"), pen: read("pen.glb"), gramophone: read(player()),
   };
   // What only the box of records wears. It is fetched where there is a box.
-  const own = { wood: later("crate-wood.webp", true), sleeves: later("crate-sleeves.webp", true), crateShade: later("crate-shadow.webp", true) };
-  let furnished = false, furnishing = null;
-  const furnish = () => (furnishing ||= Promise.all(Object.values(own).map((map) => map.fetch())));
-  const [made] = await Promise.race([dropped, Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), !PHONE.matches && furnish().then(() => { furnished = true; })])]);
+  const own = { wood: later("crate-wood.webp", true, download), sleeves: later("crate-sleeves.webp", true, download), crateShade: later("crate-shadow.webp", true, download) };
+  const crateMaps = Object.values(own), onCard = new Set();
+  let furnished = false, wantsCrate = !PHONE.matches;
+  const furnish = () => Promise.all(crateMaps.map((map) => map.fetch()));
+  const [made] = await Promise.race([dropped, Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), wantsCrate && furnish().then(() => { furnished = true; }, () => {})])]);
   const got = { ...own, ...Object.fromEntries(made) };
 
   // The stone. Its length follows the page, and the drawing is cut to it, not stretched.
@@ -205,7 +206,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   crate.group.position.z = 8;
   records.add(crate.group);
   all.add(crate.slides, crate.flies);
-  let roomy = false;
+  let roomy = false, drawnCrate = false;
 
   // The gramophone is drawn finer than the rest. On a phone the lines are fine enough, and there is less to spare.
   const close = fine(renderer, devicePixelRatio > 2 ? 2 : 4), closer = fine(renderer, devicePixelRatio > 2 ? 2 : 4); // The second is for the pen.
@@ -228,16 +229,35 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   };
 
   const nextFrame = () => new Promise(requestAnimationFrame);
-  let fitted = null;
+  let fitted = null, fitAgain = false;
+  async function upload(map, needed, wait) {
+    if (onCard.has(map)) return true;
+    const mine = turn;
+    if (!(await hand(renderer, map, needed, wait)) || lost || mine !== turn) return false;
+    onCard.add(map);
+    return true;
+  }
   async function fit() {
-    const mine = turn, needed = () => !lost && mine === turn;
+    const mine = turn, needed = () => !lost && mine === turn && wanted && wantsCrate;
     await furnish();
     if (!needed()) return;
     // The reader is looking already. Give the sleeves a frame per strip without waiting for a lull.
-    await Promise.all(Object.values(own).map((map) => hand(renderer, map, needed, nextFrame)));
-    if (!needed()) return;
+    const handed = await Promise.allSettled(crateMaps.map((map) => upload(map, needed, nextFrame)));
+    if (!needed() || handed.some((one) => one.status !== "fulfilled" || !one.value)) return;
     furnished = true;
-    if (shown && layout()) wake();
+    if (layout()) wake();
+  }
+  function fitCrate() {
+    if (fitted) { fitAgain = true; return; }
+    const mine = (fitted = fit().catch(() => {}));
+    mine.then(() => {
+      if (fitted !== mine) return;
+      fitted = null;
+      const again = fitAgain;
+      fitAgain = false;
+      // Room may have come back before the last strip of the old attempt was done.
+      if (again && !lost && wanted && wantsCrate && !roomy) fitCrate();
+    });
   }
 
   // ── Where things are ──
@@ -265,13 +285,13 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     carve(wide / scale);
     axes = [[cup, MIDDLE.cup], [music, MIDDLE.music]].map(([one, x]) => { const { left, width } = one.getBoundingClientRect(); return left - from.left + width * x - wide / 2; });
     axes.push(axes[1] - ASIDE.music * scale);
-    roomy = !PHONE.matches && (axes[2] - axes[0]) / scale - ASIDE.half - ASIDE.dish >= ASIDE.room;
-    if (roomy && !furnished) { // The window was a phone's until now.
-      roomy = false;
-      fitted ||= fit().catch(() => {});
-    }
+    const room = !PHONE.matches && (axes[2] - axes[0]) / scale - ASIDE.half - ASIDE.dish >= ASIDE.room;
+    const gained = room && !wantsCrate;
+    wantsCrate = room;
+    roomy = room && onCard.size === crateMaps.length;
+    if (gained && !roomy) fitCrate();
     // The pen lies to the right of the cup, on its sheet where there is room for that.
-    const free = (axes[1] - axes[0]) / scale - ASIDE.dish - (roomy ? ASIDE.music + ASIDE.half : ASIDE.base);
+    const free = (axes[1] - axes[0]) / scale - ASIDE.dish - (room ? ASIDE.music + ASIDE.half : ASIDE.base);
     // On a phone the two are smaller, and halfway to the gramophone.
     const phone = PHONE.matches, most = phone ? 0.78 : 1, least = phone ? 0.62 : 1, { air } = SHEET;
     const sheet = free >= 2 * (SHEET.sheet * least + air), half = sheet ? SHEET.sheet : SHEET.pen;
@@ -373,6 +393,12 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
         disc.style.cssText = `left: ${x - r - disc.offsetParent.offsetLeft}px; top: ${y - h / 2 - disc.offsetParent.offsetTop}px; width: ${2 * r}px; height: ${h}px`;
       }
     });
+    // The still box stands there until the first frame that has its drawing.
+    if (drawnCrate !== roomy) {
+      drawnCrate = roomy;
+      place.classList.toggle("crate-joined", roomy && place.classList.contains("is-live"));
+      place.classList.toggle("has-crate", roomy);
+    }
   }
 
   // ── What moves ── the same order and times as the drawing on the homepage (gramophone.css)
@@ -522,12 +548,12 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     canvas.remove();
     crate.root.remove();
     pen.root.remove();
-    place.classList.remove("is-live");
+    place.classList.remove("is-live", "has-crate", "crate-joined");
     steam.style.translate = disc.style.cssText = "";
   };
 
   // The drawings take much of the memory of the graphics card, so they leave it a while after the reader has gone.
-  const maps = () => [...["stone", "wall", "ends", "in", "out", "dish", "spoon", "shade", "labels"].map((name) => got[name]), ...got.gramophone.maps, ...got.pen.maps, ...(furnished ? Object.values(own) : [])];
+  const maps = () => [...["stone", "wall", "ends", "in", "out", "dish", "spoon", "shade", "labels"].map((name) => got[name]), ...got.gramophone.maps, ...got.pen.maps, ...(furnished ? crateMaps : [])];
   let away = false, wanted = false, leaving = 0, coming = null, turn = 0;
   // True once they are all there; not if it has left again meanwhile.
   async function load(already) {
@@ -536,7 +562,15 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       if (map === already) continue;
       await rest();
       if (lost || mine !== turn) return false;
-      await hand(renderer, map, () => !lost && mine === turn, rest);
+      try {
+        const needed = () => !lost && mine === turn;
+        if (crateMaps.includes(map)) await upload(map, needed, rest);
+        else await hand(renderer, map, needed, rest);
+      } catch (error) {
+        if (!map.badFile || map.file || map.image) throw error;
+        if (lost || mine !== turn) return false;
+        furnished = false;
+      }
     }
     if (lost || mine !== turn) return false; // It may have left during the last one.
     away = false;
@@ -549,15 +583,16 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     turn++;
     coming = null;
     for (const map of maps()) map.dispose();
-    if (fitted && !furnished) {
-      for (const map of Object.values(own)) map.dispose();
-      fitted = null;
-    }
+    if (!furnished) for (const map of crateMaps) map.dispose();
+    onCard.clear();
+    fitted = null;
+    fitAgain = false;
     close.leave();
     closer.leave();
     renderer.setSize(1, 1, false);
     sized = "";
-    place.classList.remove("is-live"); // The pictures stand there again when it is opened.
+    drawnCrate = false;
+    place.classList.remove("is-live", "has-crate", "crate-joined"); // The pictures stand there again when it is opened.
   }
   // Asking about a program or a framebuffer would also wait for earlier work from the bookshelf.
   async function ready() {
@@ -698,6 +733,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     hide() {
       finish(true);
       shown = wanted = rolling = false;
+      wantsCrate = false;
       button.sight = plain;
       clearTimeout(leaving);
       if (!keep()) leaving = setTimeout(leave, 20000);

@@ -1,3 +1,21 @@
+// Keep each download until it fails. A fresh address on retry also skips a stored failure.
+window.yyRetry = function (job, load, address) {
+  if (job.work) return job.work;
+  if (address && job.missed) {
+    const url = new URL(address, document.baseURI);
+    url.searchParams.set("again", job.missed);
+    address = url.href;
+  }
+  const work = (job.work = load(address).catch(function (error) {
+    if (job.work === work) {
+      job.work = null;
+      job.missed = (job.missed || 0) + 1;
+    }
+    throw error;
+  }));
+  return work;
+};
+
 /* A small gramophone at the lower right, which can be dragged. Nothing is downloaded or played until it is clicked.
    A click plays, and opens the records; everything else is done there. */
 (function () {
@@ -161,6 +179,7 @@
   button.addEventListener("pointercancel", drop);
   button.addEventListener("click", function () {
     if (held && held.moved) return; // It was dragged.
+    if (engraving.missed && !engraving.work) tryDrawing();
     if (shelf || open) return putAway();
     const state = button.dataset.state;
     if (state !== "loading" && state !== "playing") play();
@@ -252,7 +271,7 @@
   let sleeves = null; // a promise of what draws them
   const drawer = () => {
     if (button.retrySleeves) button.retrySleeves(); // A hand can reach the records before the rehearsal ends.
-    return import("../sleeves/sleeves.js?v=107");
+    return import("../sleeves/sleeves.js?v=108");
   };
   const prepare = (soon, unseen) => drawer().then((m) => m.prepare(records, soon, unseen)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
@@ -286,10 +305,10 @@
             return at.width ? at : null;
           },
           choose: function (i) {
-            if (records[i] !== track) change();
+            if (records[i] !== track) change("sleeves");
             choose(records[i]);
           },
-          landed: land,
+          landed: () => land("sleeves"),
         });
       })
       .catch(function (error) {
@@ -303,15 +322,16 @@
     });
   }
   function unseat() {
-    land();
     if (!sleeves) return;
+    land("sleeves");
     sleeves.then((made) => made && made.destroy());
     sleeves = null;
   }
 
   // The old record leaves, the new one comes down, the arm swings back, and then there is music.
-  let changing = 0;
-  function change() {
+  let changing = 0, source = null;
+  function change(from) {
+    source = from;
     button.dataset.changing = "";
     window.clearTimeout(changing);
     changing = window.setTimeout(land, 4000);
@@ -324,8 +344,8 @@
     old.load();
     spare.push(old);
   }
-  function land() {
-    if (!("changing" in button.dataset)) return;
+  function land(from = source) {
+    if (from !== source || !("changing" in button.dataset)) return;
     window.clearTimeout(changing);
     delete button.dataset.changing;
     changing = window.setTimeout(function () {
@@ -343,11 +363,11 @@
     heard: () => ({ name: track.name, at: audio ? audio.currentTime : 0 }), // For its sound (gramophone-sound.js).
     pick: function (i) {
       const other = records[i] !== track;
-      if (other) change();
+      if (other) change("box");
       choose(records[i]);
       return other;
     },
-    landed: land,
+    landed: () => land("box"),
     // The list, without a record being put on. Pressed again, it goes.
     open: function () {
       if (shelf || open) return putAway();
@@ -425,8 +445,16 @@
     }
     return shelf;
   }
-  // Where a record lands: in this drawing, or on the 3D one in the manuscript (assets/ledge/).
-  const turntable = () => button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr");
+  // The still picture has the same landing place, measured in the engraving's units.
+  const stillDisc = {
+    getBoundingClientRect() {
+      const { left, top, width, height } = button.querySelector(".gramophone__art").getBoundingClientRect();
+      const one = Math.min(width / 184, height / 269);
+      return new DOMRect(left + (width - 184 * one) / 2 + 41.88 * one,
+        top + (height - 269 * one) / 2 + 163.64 * one, 80 * one, 33.8 * one);
+    },
+  };
+  const turntable = () => button.parentNode.querySelector(".ms-ledge__disc") || button.querySelector(".gr") || stillDisc;
 
   function unfold() {
     if (phone.matches) {
@@ -570,7 +598,7 @@
     audio = spare.shift() || fresh();
     audio.src = track.src;
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=107").then(function () {
+    import("./page-turn.js?v=108").then(function () {
       turning = true;
     }, function () {});
   }
@@ -709,6 +737,7 @@
       else {
         window.clearInterval(fade);
         current.pause();
+        current.volume = VOLUME;
       }
     }, 20);
   }
@@ -728,22 +757,44 @@
   });
 
   // The drawing is kept in the homepage only; other pages borrow it.
+  const engraving = {};
+  function takeDrawing(drawing) {
+    if (!drawing?.querySelector(".gr") || !drawing.querySelector(".ga")) return false;
+    const art = button.querySelector(".gramophone__art");
+    if (button.isConnected && !art.firstElementChild) {
+      art.replaceWith(drawing);
+      button.dispatchEvent(new Event("engraving"));
+    }
+    return true;
+  }
   function draw() {
-    const art = button.querySelector("svg");
-    if (art.firstChild) return Promise.resolve();
-    return fetch("index.html")
-      .then(function (response) {
-        return response.text();
-      })
-      .then(function (html) {
-        const home = new DOMParser().parseFromString(html, "text/html");
-        art.replaceWith(home.querySelector("[data-gramophone] svg"));
-      });
+    if (button.querySelector(".gramophone__art").firstElementChild) return Promise.resolve();
+    return window.yyRetry(engraving, async function (url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("No homepage");
+      const home = new DOMParser().parseFromString(await response.text(), "text/html");
+      const drawing = home.querySelector("[data-gramophone] svg.gramophone__art");
+      if (!takeDrawing(drawing)) throw new Error("No gramophone drawing");
+    }, "index.html");
+  }
+
+  function drawn() {
+    window.removeEventListener("online", tryDrawing);
+    button.hidden = false;
+  }
+  // A page turn can bring the drawing itself, even if borrowing it failed.
+  button.takeDrawing = function (drawing) {
+    if (takeDrawing(drawing)) drawn();
+  };
+  function tryDrawing() {
+    draw().then(drawn, function () {
+      // The still picture already has the button's place and can be played now.
+      button.hidden = false;
+      if (!button.querySelector(".gramophone__art").firstElementChild) window.addEventListener("online", tryDrawing, { once: true });
+    });
   }
 
   show("idle");
   place();
-  draw().then(function () {
-    button.hidden = false;
-  }, function () {});
+  tryDrawing();
 })();
