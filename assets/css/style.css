@@ -35,10 +35,10 @@
   --nav-bg: oklch(0.955 0.02 88 / 0.88);
   --selection: oklch(0.44 0.11 32 / 0.22);
 
-  --font: 'Yu Text', Georgia, serif;               /* Source Serif 4 subset */
+  --font: 'Yu Text', 'Yu Text Georgia', 'Yu Text Times', 'Yu Text Noto', Georgia, serif;               /* Source Serif 4 subset */
   --font-caps: "Fermat Inscriptional", "EB Garamond", Georgia, serif; /* names and large headings */
   --font-caps-small: "Fermat Inscriptional Small", "EB Garamond", Georgia, serif; /* small headings */
-  --font-display: 'EB Garamond', Georgia, serif;     /* display face — letterpress   */
+  --font-display: 'EB Garamond', 'EB Garamond Georgia', 'EB Garamond Times', 'EB Garamond Noto', Georgia, serif;     /* display face — letterpress   */
   --font-italic: 'Fermat Italic', 'Fermat Italic Georgia', 'Fermat Italic Times', 'Fermat Italic Noto', 'EB Garamond', serif; /* the research question */
   --font-italic-small: 'Fermat Italic Small', 'EB Garamond', Georgia, serif; /* the line in the footer */
   --wrap-width: 1280px;
@@ -526,7 +526,7 @@ button:focus-visible {
 /* --- Research entry --- */
 .paper {
   margin: 32px auto 0;
-  max-width: 66ch;
+  max-width: min(66ch, 33.85em); /* A wide fallback zero should not stretch the column. */
   text-align: center;
 }
 
