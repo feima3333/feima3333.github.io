@@ -169,7 +169,8 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     // One may reach for Escape just as the box shuts by itself.
     const late = !open && event.key === "Escape" && performance.now() - shut < 1000;
     if ((!open && !late) || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (late && document.querySelector('[data-gramophone][aria-expanded="true"]')) return; // Escape belongs to the list now.
+    if (event.key === "Escape" && (late || !root.contains(document.activeElement)) &&
+        document.querySelector('[data-gramophone][aria-expanded="true"]')) return; // Escape belongs to the list now.
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const at = document.activeElement;
     if (by && (at === document.body || root.contains(at))) leaf(by);

@@ -334,6 +334,16 @@ class Walk:
         self.centre(".ms-music")
         p.locator(".ms-crate__box").first.wait_for(timeout=18000)
         self.tap(".ms-crate__box")
+        for key in ("Shift+Tab", "Shift+Tab", "Enter"):
+            self.key(key)
+        self.wait("document.activeElement.closest('.records--card')")
+        self.key("Escape")
+        if not p.evaluate("document.querySelector('.ms-crate.is-open') && document.activeElement.matches('[data-gramophone]')"):
+            self.problem("escape", "focused list did not close before the box or lost focus")
+        self.key("Escape")
+        if p.locator(".ms-crate.is-open").count():
+            self.problem("escape", "box stayed open")
+        self.tap(".ms-crate__box")
         self.tap(".ms-crate__pick")
         self.key("Escape")
         self.tap(GRAM)
