@@ -477,29 +477,44 @@ function stand(button) {
     return data;
   }
   const modelFile = {}, burinFile = {};
-  let waitingForFiles = false;
+  let starting = null, waitingForFiles = false, reconnected = false;
+  function rememberOnline() {
+    reconnected = true;
+    retryModel();
+  }
   function retryModel() {
-    if (!waitingForFiles || !navigator.onLine) return;
-    waitingForFiles = false;
-    removeEventListener("online", retryModel);
-    start();
+    if (waitingForFiles && navigator.onLine) start();
+  }
+  function start() {
+    if (starting) return;
+    waitingForFiles = reconnected = false;
+    starting = build().finally(() => {
+      starting = null;
+      if (reconnected) retryModel();
+    });
   }
   let made = null, dropped = 0; // How often the card has dropped it.
-  async function start() {
+  async function build() {
     const before = dropped;
     let engraved = null;
     const hold = () => { if (before !== dropped || engraved.lost()) throw new Error("The graphics card has dropped it."); };
     try {
       await pause();
-      made ||= await Promise.all([
-        near(modelFile, "model.bin", numbers),
-        near(burinFile, "burin.webp", async (file) => createImageBitmap(await file.blob(), { colorSpaceConversion: "none" })),
-      ]).catch((error) => {
-        // Only a lost file needs another chance. A lost context has its own return.
-        waitingForFiles = true;
-        addEventListener("online", retryModel, { once: true });
-        throw error;
-      });
+      if (!made) {
+        // The line can come back before either file has said whether it arrived.
+        addEventListener("online", rememberOnline);
+        const files = await Promise.allSettled([
+          near(modelFile, "model.bin", numbers),
+          near(burinFile, "burin.webp", async (file) => createImageBitmap(await file.blob(), { colorSpaceConversion: "none" })),
+        ]);
+        const failed = files.find((file) => file.status === "rejected");
+        if (failed) {
+          waitingForFiles = true;
+          throw failed.reason;
+        }
+        removeEventListener("online", rememberOnline);
+        made = files.map((file) => file.value);
+      }
       await pause();
       engraved = await engrave(canvas, ...made, pause);
       await pause();
@@ -528,7 +543,10 @@ function stand(button) {
     drawing = null;
     button.classList.remove("is-modelled");
   });
-  canvas.addEventListener("webglcontextrestored", start);
+  canvas.addEventListener("webglcontextrestored", () => {
+    if (starting) starting.then(start);
+    else start();
+  });
   if (document.readyState === "complete") start();
   else addEventListener("load", start, { once: true });
 }
