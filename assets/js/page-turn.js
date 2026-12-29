@@ -78,12 +78,19 @@ function settle(view) {
   }, address);
 
   // A press while the script is on its way still opens the manuscript, if the reader stays here.
-  function asked() {
-    if (seal.openManuscript) return;
-    const id = turn;
-    loadSeal().then(function () {
-      if (id === turn && shown === "index.html") seal.openManuscript();
-    }, function () {});
+  let asking = null;
+  async function asked() {
+    if (seal.openManuscript || asking === turn) return;
+    const id = (asking = turn), joined = Boolean(job.work);
+    const here = () => id === turn && shown === "index.html";
+    try {
+      await loadSeal().catch(function (error) {
+        if (!joined || !here()) throw error;
+        return loadSeal();
+      });
+      if (here()) seal.openManuscript();
+    } catch { /* A later press can ask again. */ }
+    finally { if (asking === id) asking = null; }
   }
   seal.addEventListener("click", asked);
 }
