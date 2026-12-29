@@ -3,9 +3,9 @@
 Run from the site directory. You need Python 3.10 or later, Python Playwright, and Google Chrome with WebGL2.
 
 ```sh
-python tools/wander.py --short
-python tools/wander.py --seed 93451 --rounds 40 --coverage visits.json
-python tools/wander.py --seed 93451 --screen ipad --rounds 17 --verbose
+python -B tools/wander.py --short
+python -B tools/wander.py --seed 93451 --rounds 40 --coverage visits.json
+python -B tools/wander.py --seed 93451 --screen ipad --rounds 17 --verbose
 ```
 
 Short mode visits seven screens three times each in about two to three minutes. Forty rounds **per screen** cover the deck. To replay iPad round 17, use the third command with the reported seed. It repeats the lead-up too. The seed repeats choices within this version. Browser timing may vary.
