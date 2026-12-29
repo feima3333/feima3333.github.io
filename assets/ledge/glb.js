@@ -1,7 +1,7 @@
 // Reads a .glb file: the shapes, their colours and the pictures on them, and nothing else (no animation, no compression).
 // It stands in for GLTFLoader, which is larger than the models are.
 import { BackSide, CanvasTexture, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderTarget } from "../bookshelf/three.js?v=2";
-import { file as fetched } from "./files.js?v=108";
+import { file as fetched } from "./files.js?v=109";
 
 const KINDS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const WIDTHS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };

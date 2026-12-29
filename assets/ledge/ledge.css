@@ -32,80 +32,80 @@
   content: "";
   position: absolute;
   inset: calc(var(--u) * -0.7) -8px calc(var(--u) * -0.8);
-  background: url("stills/stone-1280.webp?v=108") 0 0 / 100% 100%;
+  background: url("stills/stone-1280.webp?v=109") 0 0 / 100% 100%;
 }
 /* stone: made by ledgestills.py */
 @media (max-width: 1245px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-1210.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-1210.webp?v=109"); }
 }
 @media (max-width: 1198px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-1187.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-1187.webp?v=109"); }
 }
 @media (max-width: 1160px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-1133.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-1133.webp?v=109"); }
 }
 @media (max-width: 1122px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-1112.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-1112.webp?v=109"); }
 }
 @media (max-width: 1096px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-1080.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-1080.webp?v=109"); }
 }
 @media (max-width: 1054px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-1028.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-1028.webp?v=109"); }
 }
 @media (max-width: 994px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-960.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-960.webp?v=109"); }
 }
 @media (max-width: 930px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-900.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-900.webp?v=109"); }
 }
 @media (max-width: 867px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-834.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-834.webp?v=109"); }
 }
 @media (max-width: 824px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-815.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-815.webp?v=109"); }
 }
 @media (max-width: 791px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-768.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-768.webp?v=109"); }
 }
 @media (max-width: 756px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-744.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-744.webp?v=109"); }
 }
 @media (max-width: 722px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-700.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-700.webp?v=109"); }
 }
 @media (max-width: 670px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-640.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-640.webp?v=109"); }
 }
 @media (max-width: 600px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-560.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-560.webp?v=109"); }
 }
 @media (max-width: 520px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-480.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-480.webp?v=109"); }
 }
 @media (max-width: 460px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-440.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-440.webp?v=109"); }
 }
 @media (max-width: 434px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-429.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-429.webp?v=109"); }
 }
 @media (max-width: 421px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-413.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-413.webp?v=109"); }
 }
 @media (max-width: 407px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-402.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-402.webp?v=109"); }
 }
 @media (max-width: 396px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-391.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-391.webp?v=109"); }
 }
 @media (max-width: 383px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-375.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-375.webp?v=109"); }
 }
 @media (max-width: 367px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-360.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-360.webp?v=109"); }
 }
 @media (max-width: 352px) {
-  .ms-ledge__front::before { background-image: url("stills/stone-345.webp?v=108"); }
+  .ms-ledge__front::before { background-image: url("stills/stone-345.webp?v=109"); }
 }
 /* stone end */
 .ms-coffee {
