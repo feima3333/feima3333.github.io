@@ -77,6 +77,11 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .skin-seal__mark { transition: outline-color 220ms ease; }
+  .skin-seal:is(:focus-visible, .is-near, :hover, [aria-busy="true"]) .skin-seal__mark { transform: none; }
+}
+
 .skin-seal[aria-busy="true"] .skin-seal__label,
 .skin-seal.is-failed .skin-seal__label {
   display: block;
