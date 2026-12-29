@@ -59,6 +59,7 @@ function settle(view) {
   const page = view.page;
   delete view.page;
   if (!page.body.dataset.skin || document.body.dataset.skin) return;
+  document.querySelector("[data-gramophone]")?.takeDrawing?.(page.querySelector("[data-gramophone] svg.gramophone__art"));
   document.body.dataset.skin = page.body.dataset.skin;
   document.querySelector(".page").before(...[...page.body.children].filter((part) => part.id.startsWith("archive-")));
   const seal = page.querySelector("[data-skin-toggle]");

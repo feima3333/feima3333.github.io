@@ -432,6 +432,7 @@ function stand(button) {
     wake();
   }).observe(button, { attributes: true, attributeFilter: ["data-state", "data-changing", "style"] });
   new MutationObserver(() => { dye(); wake(); expect(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  button.addEventListener("engraving", () => { dye(); wake(); retryModel(); });
   for (const type of ["scroll", "resize"]) addEventListener(type, () => { moved = true; wake(); }, { passive: true });
   // The crank gives a little under a pointer.
   for (const type of ["pointerenter", "pointerleave"]) button.addEventListener(type, (event) => {
@@ -460,7 +461,29 @@ function stand(button) {
     } while (performance.now() - stirred < 400 || document.hidden || document.body.className || calm.matches || button.hidden || button.closest("#manuscript"));
     await new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else go(); });
   };
-  const near = (name) => fetch(new URL(`../gramophone/${name}${new URL(import.meta.url).search}`, import.meta.url)).then((answer) => { if (!answer.ok) throw new Error(name); return answer; });
+  function near(job, name, read) {
+    const address = new URL(`../gramophone/${name}${new URL(import.meta.url).search}`, import.meta.url).href;
+    return window.yyRetry(job, async (url) => {
+      const answer = await fetch(url);
+      if (!answer.ok) throw new Error(name);
+      return read(answer);
+    }, address);
+  }
+  async function numbers(file) {
+    const data = await file.arrayBuffer();
+    if (data.byteLength < 32) throw new Error("No gramophone model");
+    const [many, corners] = new Uint16Array(data, 0, 2);
+    if (!many || !corners || data.byteLength < 32 + 17 * many + 2 * corners) throw new Error("Incomplete gramophone model");
+    return data;
+  }
+  const modelFile = {}, burinFile = {};
+  let waitingForFiles = false;
+  function retryModel() {
+    if (!waitingForFiles || !navigator.onLine) return;
+    waitingForFiles = false;
+    removeEventListener("online", retryModel);
+    start();
+  }
   let made = null, dropped = 0; // How often the card has dropped it.
   async function start() {
     const before = dropped;
@@ -468,7 +491,15 @@ function stand(button) {
     const hold = () => { if (before !== dropped || engraved.lost()) throw new Error("The graphics card has dropped it."); };
     try {
       await pause();
-      made ||= await Promise.all([near("model.bin").then((file) => file.arrayBuffer()), near("burin.webp").then((file) => file.blob()).then((file) => createImageBitmap(file, { colorSpaceConversion: "none" }))]);
+      made ||= await Promise.all([
+        near(modelFile, "model.bin", numbers),
+        near(burinFile, "burin.webp", async (file) => createImageBitmap(await file.blob(), { colorSpaceConversion: "none" })),
+      ]).catch((error) => {
+        // Only a lost file needs another chance. A lost context has its own return.
+        waitingForFiles = true;
+        addEventListener("online", retryModel, { once: true });
+        throw error;
+      });
       await pause();
       engraved = await engrave(canvas, ...made, pause);
       await pause();

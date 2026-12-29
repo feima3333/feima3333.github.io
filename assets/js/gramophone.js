@@ -758,27 +758,39 @@ window.yyRetry = function (job, load, address) {
 
   // The drawing is kept in the homepage only; other pages borrow it.
   const engraving = {};
-  function draw() {
+  function takeDrawing(drawing) {
+    if (!drawing?.querySelector(".gr") || !drawing.querySelector(".ga")) return false;
     const art = button.querySelector(".gramophone__art");
-    if (art.firstElementChild) return Promise.resolve();
+    if (button.isConnected && !art.firstElementChild) {
+      art.replaceWith(drawing);
+      button.dispatchEvent(new Event("engraving"));
+    }
+    return true;
+  }
+  function draw() {
+    if (button.querySelector(".gramophone__art").firstElementChild) return Promise.resolve();
     return window.yyRetry(engraving, async function (url) {
       const response = await fetch(url);
       if (!response.ok) throw new Error("No homepage");
       const home = new DOMParser().parseFromString(await response.text(), "text/html");
       const drawing = home.querySelector("[data-gramophone] svg.gramophone__art");
-      if (!drawing?.querySelector(".gr")) throw new Error("No gramophone drawing");
-      if (button.isConnected && art.parentNode === button) art.replaceWith(drawing);
+      if (!takeDrawing(drawing)) throw new Error("No gramophone drawing");
     }, "index.html");
   }
 
+  function drawn() {
+    window.removeEventListener("online", tryDrawing);
+    button.hidden = false;
+  }
+  // A page turn can bring the drawing itself, even if borrowing it failed.
+  button.takeDrawing = function (drawing) {
+    if (takeDrawing(drawing)) drawn();
+  };
   function tryDrawing() {
-    draw().then(function () {
-      window.removeEventListener("online", tryDrawing);
-      button.hidden = false;
-    }, function () {
+    draw().then(drawn, function () {
       // The still picture already has the button's place and can be played now.
       button.hidden = false;
-      window.addEventListener("online", tryDrawing, { once: true });
+      if (!button.querySelector(".gramophone__art").firstElementChild) window.addEventListener("online", tryDrawing, { once: true });
     });
   }
 
