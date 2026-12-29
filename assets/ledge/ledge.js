@@ -206,7 +206,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   crate.group.position.z = 8;
   records.add(crate.group);
   all.add(crate.slides, crate.flies);
-  let roomy = false;
+  let roomy = false, drawnCrate = false;
 
   // The gramophone is drawn finer than the rest. On a phone the lines are fine enough, and there is less to spare.
   const close = fine(renderer, devicePixelRatio > 2 ? 2 : 4), closer = fine(renderer, devicePixelRatio > 2 ? 2 : 4); // The second is for the pen.
@@ -299,7 +299,6 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     axes.push(axes[0] + (ASIDE.dish + (sheet && !phone ? half + air : free / 2)) * scale);
     pen.fit(sheet, smaller, scale);
     crate.root.hidden = !roomy;
-    place.classList.toggle("has-crate", roomy);
     if (!roomy) { crate.close(); crate.settle(); }
     return (dirty = true);
   }
@@ -394,6 +393,12 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
         disc.style.cssText = `left: ${x - r - disc.offsetParent.offsetLeft}px; top: ${y - h / 2 - disc.offsetParent.offsetTop}px; width: ${2 * r}px; height: ${h}px`;
       }
     });
+    // The still box stands there until the first frame that has its drawing.
+    if (drawnCrate !== roomy) {
+      drawnCrate = roomy;
+      place.classList.toggle("crate-joined", roomy && place.classList.contains("is-live"));
+      place.classList.toggle("has-crate", roomy);
+    }
   }
 
   // ── What moves ── the same order and times as the drawing on the homepage (gramophone.css)
@@ -543,7 +548,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     canvas.remove();
     crate.root.remove();
     pen.root.remove();
-    place.classList.remove("is-live");
+    place.classList.remove("is-live", "has-crate", "crate-joined");
     steam.style.translate = disc.style.cssText = "";
   };
 
@@ -586,7 +591,8 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     closer.leave();
     renderer.setSize(1, 1, false);
     sized = "";
-    place.classList.remove("is-live"); // The pictures stand there again when it is opened.
+    drawnCrate = false;
+    place.classList.remove("is-live", "has-crate", "crate-joined"); // The pictures stand there again when it is opened.
   }
   // Asking about a program or a framebuffer would also wait for earlier work from the bookshelf.
   async function ready() {

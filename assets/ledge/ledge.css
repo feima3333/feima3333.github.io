@@ -327,6 +327,9 @@
   visibility: visible;
   transition: none;
 }
+.is-live.crate-joined > .ms-ledge__crate {
+  transition: none;
+}
 
 /* Less room: the ledge stands clear of the text, and the list keeps between the cup and the gramophone. */
 @media (max-width: 1060px) {

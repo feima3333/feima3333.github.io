@@ -278,6 +278,7 @@ body.archive-entering #archive-skip {
   outline: 2px solid #a8541f;
   outline-offset: 3px;
 }
+#ms-publications:focus { outline: none; }
 
 .ms-nav {
   display: flex;
