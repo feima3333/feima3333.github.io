@@ -5,6 +5,7 @@ const root = new URL("../../", import.meta.url);
 const opened = '[data-skin-toggle][aria-busy], [data-skin="manuscript"]'; // The manuscript is there, or on its way.
 const views = new Map();
 let turn = 0;
+let loadSeal;
 
 function nameOf(href) {
   const url = new URL(href, location.href);
@@ -60,9 +61,31 @@ function settle(view) {
   if (!page.body.dataset.skin || document.body.dataset.skin) return;
   document.body.dataset.skin = page.body.dataset.skin;
   document.querySelector(".page").before(...[...page.body.children].filter((part) => part.id.startsWith("archive-")));
-  document.querySelector(".footer__pair").append(page.querySelector("[data-skin-toggle]"));
-  const script = page.querySelector('script[src*="skin-switch"]').getAttribute("src");
-  whenLoaded(Object.assign(document.createElement("script"), { src: new URL(script, root).href }), document.body).catch(function () {});
+  const seal = page.querySelector("[data-skin-toggle]");
+  document.querySelector(".footer__pair").append(seal);
+  const address = new URL(page.querySelector('script[src*="skin-switch"]').getAttribute("src"), root).href;
+  const job = {};
+  loadSeal = () => window.yyRetry(job, async (src) => {
+    const script = Object.assign(document.createElement("script"), { src });
+    try {
+      await whenLoaded(script, document.body);
+      if (!seal.openManuscript) throw new Error("No manuscript seal");
+      seal.removeEventListener("click", asked);
+    } catch (error) {
+      script.remove();
+      throw error;
+    }
+  }, address);
+
+  // A press while the script is on its way still opens the manuscript, if the reader stays here.
+  function asked() {
+    if (seal.openManuscript) return;
+    const id = turn;
+    loadSeal().then(function () {
+      if (id === turn && shown === "index.html") seal.openManuscript();
+    }, function () {});
+  }
+  seal.addEventListener("click", asked);
 }
 
 function show(name) {
@@ -74,6 +97,7 @@ function show(name) {
   document.title = view.title;
   shown = name;
   if (view.page) settle(view);
+  if (name === "index.html") loadSeal?.().catch(function () {});
   const figure = view.main.querySelector("[data-transfer-figure]");
   if (figure) import("./transfer-figure.js?v=107").then((script) => script.mount(figure)).catch(function () {});
   const seal = document.querySelector("[data-skin-toggle]");

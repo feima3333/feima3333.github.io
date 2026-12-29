@@ -9,8 +9,9 @@
   const label = document.querySelector("[data-skin-label]");
   const skip = document.getElementById("archive-skip");
   const status = document.getElementById("archive-status");
-  if (!page || !seal || !skip) return;
+  if (!page || !seal || !skip || seal.openManuscript) return;
 
+  const atHome = () => Boolean(page.querySelector(".hero--profile"));
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const sealText = label ? label.textContent : "";
   let state = "standard"; // standard, loading, entering, open, leaving
@@ -137,7 +138,7 @@
   }
 
   async function enter(instant) {
-    if (state !== "standard") return;
+    if (state !== "standard" || !atHome()) return;
     state = "loading";
     const id = ++request;
     const active = document.activeElement;
@@ -295,9 +296,10 @@
   seal.addEventListener("pointerenter", near);
   seal.addEventListener("pointerleave", away);
   seal.addEventListener("focus", near);
-  seal.addEventListener("click", function () {
+  seal.openManuscript = function () {
     enter(false);
-  });
+  };
+  seal.addEventListener("click", seal.openManuscript);
   skip.addEventListener("click", function () {
     if (stop) stop();
   });
@@ -356,7 +358,7 @@
   if (!saver && window.matchMedia("(hover: none)").matches && "IntersectionObserver" in window) {
     const near = new IntersectionObserver(
       function (entries) {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (!atHome() || !entries.some((entry) => entry.isIntersecting)) return;
         near.disconnect();
         load().then(function (ready) {
           if (!small) ready.ahead();
@@ -370,6 +372,7 @@
   // With a mouse there is time to draw it once beforehand, unseen, while the homepage is left alone.
   if (!saver && !small && hover.matches && !calm.matches && !urlIsOpen()) {
     window.setTimeout(function () {
+      if (!atHome()) return performance.mark("rehearsal over");
       load().then(function (manuscript) {
         manuscript.provide().catch(function () {});
         if (state === "standard") manuscript.rehearse();
