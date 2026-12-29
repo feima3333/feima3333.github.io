@@ -5,7 +5,7 @@
 /* The picture, where the drawing will be and as large. The two change places in one frame,
    since pencil lines seen twice would darken. The widths are those at which the drawing stops growing. */
 .bookshelf__still { position: absolute; inset: 0; }
-.bookshelf__still img { position: absolute; top: 50%; left: 50%; width: min(108%, 660px); max-width: none; transform: translate(-50%, -50%); }
+.bookshelf__still img { position: absolute; top: 50%; left: 50%; width: min(108%, 660px); max-width: none; transform: translate(-50%, -50%); pointer-events: none; } /* The clear edges reach the paper's title. */
 /* Asked for before the drawing is there, the book in the picture comes forward a little: a second copy, cut out. */
 .bookshelf__still picture + picture img { clip-path: polygon(39.8% 20.4%, 46.5% 20.1%, 59.4% 20%, 59.2% 63.5%, 46.9% 68.2%, 40% 67.6%); transform-origin: 47.7% 67%; opacity: 0; transition: transform 0.35s ease-out, opacity 0s 0.35s; }
 .bookshelf__still.is-asked picture + picture img { opacity: 1; transform: translate(-50%, calc(-50% + 3px)) scale(1.035); transition: transform 0.35s ease-out; }

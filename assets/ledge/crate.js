@@ -1,7 +1,7 @@
 // The box of records beside the gramophone. A click lifts one out in its sleeve; the arrows, a swipe or the wheel leaf
 // through them; a click on the one that is out puts it on the gramophone. ledge.js draws it and says when.
 import { DoubleSide, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../bookshelf/three.js?v=2";
-import { outline, shape } from "./glb.js?v=112";
+import { outline, shape } from "./glb.js?v=113";
 
 const RAD = Math.PI / 180;
 // Centimetres: the box, a sleeve, the disc and its label, and the first and the last place in the box.
@@ -169,6 +169,8 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     // One may reach for Escape just as the box shuts by itself.
     const late = !open && event.key === "Escape" && performance.now() - shut < 1000;
     if ((!open && !late) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape" && (late || !root.contains(document.activeElement)) &&
+        document.querySelector('[data-gramophone][aria-expanded="true"]')) return; // Escape belongs to the list now.
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const at = document.activeElement;
     if (by && (at === document.body || root.contains(at))) leaf(by);
@@ -336,6 +338,7 @@ export function createCrate(place, { got, drawn, over, ink, unit, music, record,
     group, slides, flies, root, step, pose, touch, close: () => turn(false),
     // There is nothing to see of it any more. A record on its way has arrived.
     settle() {
+      shut = -Infinity; // A late Escape belongs to this visit only.
       const coming = sleeves.some((thing) => thing.flight?.to);
       for (const thing of sleeves) { thing.flight = null; thing.flying?.removeFromParent(); }
       if (coming) music.landed();
