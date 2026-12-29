@@ -174,6 +174,8 @@
           continue;
         }
         const r = rect(e), area = rect($(still)), x = r.x + r.width / 2, y = r.y + r.height / 2;
+        // The ledge stops drawing off screen. Its last perspective can differ from the still.
+        if (Math.max(r.bottom, area.bottom) < 0 || Math.min(r.top, area.top) > innerHeight) continue;
         if (!r.width || !r.height || (area.width && (x < area.left || x > area.right || y < area.top || y > area.bottom)))
           errors.add("misplaced " + button);
       }
