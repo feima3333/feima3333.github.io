@@ -406,6 +406,13 @@ function make(records) {
     layout();
     if (deep) scene.open(settled);
   }
+  listen(calm, "change", () => {
+    if (!calm.matches) return;
+    settle();
+    live()?.shut(true);
+    root.classList.remove("is-drawn");
+    dress();
+  });
   // The drawing takes the place of the plain sleeves while they are still, and not long after the opening.
   async function follow(visit) {
     await ready();
@@ -822,7 +829,7 @@ function make(records) {
       arrived.forEach((flight) => flight.done()); // The turntable shows its own record from here on.
       layer.style.opacity = light;
       // The plain sleeves go once the drawing covers them.
-      if (fresh) { fresh = false; const visit = shown; setTimeout(() => { if (shown === visit && scene) root.classList.add("is-drawn"); }, 260); }
+      if (fresh) { fresh = false; const visit = shown; setTimeout(() => { if (shown === visit && live()) root.classList.add("is-drawn"); }, 260); }
       if (moving) raf = requestAnimationFrame(frame);
     }
     let shaded = true;

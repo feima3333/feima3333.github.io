@@ -1065,6 +1065,10 @@ async function build(container, shelf, layer, watch, rest, faded, asked) {
     wake(); // If the page was still to be put to sleep, it stays awake, and the layer where it is.
   }
   function landed() {
+    if (CALM) {
+      pictureView = { offset: 0, start: Infinity };
+      kept = null; // The strokes kept while reading have the open book's perspective.
+    }
     const button = spines[all.indexOf(closing)];
     const wakePage = () => {
       settling = null; later = false; bar(); hush(false);
