@@ -224,7 +224,7 @@ class Walk:
         self.log(f"{self.size[0]}x{self.size[1]}")
         self.p.set_viewport_size(self.viewport())
 
-    def drag(self, x, y, dx, dy, cancel=False):
+    def drag(self, x, y, dx, dy, cancel=False, hold=False):
         # Use the browser input pipeline, including capture, scrolling and pointer cancellation.
         p = self.p
         self.log(f"drag({dx},{dy})" + ("-cancel" if cancel else ""))
@@ -245,13 +245,15 @@ class Walk:
 
         for i in range(8):
             finger("Move" if i else "Start", [dict(x=x + dx * i / 7, y=y + dy * i / 7, radiusX=9, radiusY=9)])
-        if dy:
-            p.wait_for_timeout(120)
+        # A fling can consume the next tap even on a plain button. Come to rest before lifting.
+        if dy or hold:
+            p.wait_for_timeout(150)
         finger("Cancel" if cancel else "End", [])
 
     def swipe(self, selector, cancel=False):
         r = self.p.locator(selector).first.bounding_box()
-        self.drag(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2, -96, 0, cancel)
+        self.drag(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2, -96, 0, cancel,
+                  hold=selector == ".ms-crate__pick")
 
     def scroll(self, interrupt=False):
         h = self.size[1]
