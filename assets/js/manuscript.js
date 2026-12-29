@@ -638,8 +638,6 @@ export function createManuscript(rollUpAsked) {
     roll.box.hidden = false;
   }
   let revealed = 0;
-  // Roll up can turn the roll around before it reaches the foot of the page.
-  let edge = 0, wound = 0, shade = 1;
   function reveal(line) {
     revealed = line;
     const rest = Math.round(clamp(innerHeight - line, 0, innerHeight));
@@ -882,10 +880,7 @@ export function createManuscript(rollUpAsked) {
         }
         const drop = 1 - (1 - ramp(t, 0, DROP)) ** 3;
         const f = ramp(t, DROP + HOLD, DROP + HOLD + FALL), fall = smooth(f) * 0.55 + f * f * 0.45;
-        edge = -above + (rest + above) * drop + (tall + 90 - rest) * fall;
-        wound = 1 - fall;
-        shade = drop;
-        const r = pass(edge, wound, shade);
+        const r = pass(-above + (rest + above) * drop + (tall + 90 - rest) * fall, 1 - fall, drop);
         roll.seal(r, ramp(t, DROP + 150, DROP + 800));
       }, () => { behind = rolls = false; done(); }, () => {
         faint(false);
@@ -901,18 +896,13 @@ export function createManuscript(rollUpAsked) {
       return end;
     },
     rollUp(y, done) {
-      if (!unrolled) {
-        lift(y);
-        roll.seal(0, 1);
-        edge = innerHeight + 40;
-        wound = 0;
-        shade = 1;
-        roll.draw(edge, wound);
-      }
-      const way = edge + roll.radius * 2.6;
+      lift(y);
+      roll.seal(0, 1);
+      roll.draw(innerHeight + 40, 0);
+      const low = innerHeight + 40, way = low + roll.radius * 2.6;
       return play(RISE, (t) => {
         const f = smooth(t / RISE);
-        pass(edge - way * f, wound + (1 - wound) * f, shade * (1 - f));
+        pass(low - way * f, f, 1 - f);
       }, done, () => {});
     },
     show() {
