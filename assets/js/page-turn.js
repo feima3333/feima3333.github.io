@@ -93,7 +93,8 @@ async function go(url, back) {
       if (!views.has(name)) views.set(name, view);
     }
   } catch {
-    if (id === turn) back ? location.reload() : location.assign(url);
+    if (id !== turn || (!back && document.querySelector(opened))) return;
+    back ? location.reload() : location.assign(url);
     return;
   }
   // A link starts at the top of the page; Back returns to where the reader was.
