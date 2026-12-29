@@ -234,7 +234,11 @@
   // ── Closing ──
   // The buttons and Escape step back over the entry that opening added.
   function leave() {
-    if (state === "entering" && stop) stop();
+    if (state === "entering" && stop) {
+      stop.cancel(); // Keep the roll where it is while Back takes us home.
+      stop = null;
+      state = "open";
+    }
     if (state !== "open" || stepping) return;
     if (entryIsOurs()) {
       stepping = true; // A double click must not step back twice.
