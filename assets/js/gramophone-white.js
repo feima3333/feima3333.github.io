@@ -104,7 +104,7 @@ const LAMP = (() => {
 })();
 
 // pause: called between the pieces of the work, so that none of it holds up the page.
-export async function engrave(canvas, numbers, picture, pause = async () => {}) {
+export async function engrave(canvas, numbers, picture, pause = async () => {}, hold = () => {}) {
   const gl = canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" });
   if (!gl) throw new Error("No WebGL 2");
   const programs = [[MODEL, INK], [TABLE, SHADE], [SHADOW, NOTHING], [SHEET, FINE]].map((texts) => {
@@ -119,14 +119,19 @@ export async function engrave(canvas, numbers, picture, pause = async () => {}) 
     return program;
   });
   await pause();
+  hold(); // The context may already be back, but the old programs will never finish.
   const later = gl.getExtension("KHR_parallel_shader_compile");
-  for (const program of programs) while (later && !gl.isContextLost() && !gl.getProgramParameter(program, later.COMPLETION_STATUS_KHR)) await new Promise((go) => setTimeout(go, 16));
+  for (const program of programs) while (later && !gl.isContextLost() && !gl.getProgramParameter(program, later.COMPLETION_STATUS_KHR)) {
+    await new Promise((go) => setTimeout(go, 16));
+    hold();
+  }
   const [model, table, shadow, fine] = programs.map((program) => {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || "The shaders failed");
     const names = {};
     return { use: () => gl.useProgram(program), at: (name) => (names[name] ??= gl.getUniformLocation(program, name)) };
   });
   await pause();
+  hold();
 
   // How many vertices and corners there are, then for each part its first corner and how many it has. Then the runs.
   const [many, corners, ...spans] = new Uint16Array(numbers, 0, 16), shape = gl.createVertexArray();
@@ -281,7 +286,10 @@ export async function engrave(canvas, numbers, picture, pause = async () => {}) 
   async function done() {
     const sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    do await new Promise((go) => setTimeout(go, 16)); while (sign && gl.clientWaitSync(sign, 0, 0) === gl.TIMEOUT_EXPIRED);
+    do {
+      await new Promise((go) => setTimeout(go, 16));
+      hold();
+    } while (sign && gl.clientWaitSync(sign, 0, 0) === gl.TIMEOUT_EXPIRED);
     gl.deleteSync(sign);
   }
   return { draw, done, lost: () => gl.isContextLost() };
@@ -497,7 +505,7 @@ function stand(button) {
   async function build() {
     const before = dropped;
     let engraved = null;
-    const hold = () => { if (before !== dropped || engraved.lost()) throw new Error("The graphics card has dropped it."); };
+    const hold = () => { if (before !== dropped || engraved?.lost()) throw new Error("The graphics card has dropped it."); };
     try {
       await pause();
       if (!made) {
@@ -516,7 +524,8 @@ function stand(button) {
         made = files.map((file) => file.value);
       }
       await pause();
-      engraved = await engrave(canvas, ...made, pause);
+      hold();
+      engraved = await engrave(canvas, ...made, pause, hold);
       await pause();
       hold();
       drawing = engraved;
