@@ -276,7 +276,7 @@ window.yyRetry = function (job, load, address) {
   let sleeves = null; // a promise of what draws them
   const drawer = () => {
     if (button.retrySleeves) button.retrySleeves(); // A hand can reach the records before the rehearsal ends.
-    return import("../sleeves/sleeves.js?v=112");
+    return import("../sleeves/sleeves.js?v=113");
   };
   const prepare = (soon, unseen) => drawer().then((m) => m.prepare(records, soon, unseen)).catch(() => {});
   // A hand near the gramophone is reason enough to have them ready.
@@ -610,7 +610,7 @@ window.yyRetry = function (job, load, address) {
     audio = spare.shift() || fresh();
     audio.src = track.src;
     // From now on the site's own pages are swapped in place, so the music goes on.
-    import("./page-turn.js?v=112").then(function () {
+    import("./page-turn.js?v=113").then(function () {
       turning = true;
     }, function () {});
   }

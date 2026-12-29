@@ -1,8 +1,8 @@
 // The manuscript: the homepage set again on vellum, with pencil and script.
 // Its text is read from the homepage, so an edit to index.html also changes it.
 // A roll travels down the screen and leaves the new page behind; closing rolls it up again.
-import { coffee } from "./coffee.js?v=112";
-import { bring, PHONE, retryScripts, soon, still as pictured } from "../ledge/files.js?v=112";
+import { coffee } from "./coffee.js?v=113";
+import { bring, PHONE, retryScripts, soon, still as pictured } from "../ledge/files.js?v=113";
 
 const ART = "assets/img/manuscript/";
 const DROP = 520, HOLD = 330, FALL = 1500, RISE = 950; // Milliseconds.
@@ -36,7 +36,7 @@ function write(home) {
     </div>`;
 
   const paperLink = $(".paper__links a", home);
-  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=112"><img src="assets/bookshelf/shelf.webp?v=112" loading="lazy" draggable="false" alt="${alt}"></picture>`;
+  const shelf = (alt) => `<picture><source media="(max-width: 640px)" srcset="assets/bookshelf/shelf-narrow.webp?v=113"><img src="assets/bookshelf/shelf.webp?v=113" loading="lazy" draggable="false" alt="${alt}"></picture>`;
   const sheet = document.createElement("div");
   sheet.id = "manuscript";
   sheet.tabIndex = -1;
@@ -70,7 +70,7 @@ function write(home) {
       </section>
       <div class="ms-ledge">
         <i class="ms-ledge__front"></i>
-        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=112" loading="${PHONE.matches ? "lazy" : "eager"}" draggable="false" alt="">
+        <img class="ms-ledge__crate" src="assets/ledge/still-crate.webp?v=113" loading="${PHONE.matches ? "lazy" : "eager"}" draggable="false" alt="">
         <img class="ms-ledge__pen" src="${pictured("pen")}" draggable="false" alt="">
         <img class="ms-ledge__gramophone" src="${pictured("gramophone")}" draggable="false" alt="">
         <div class="ms-music"><i class="ms-ledge__disc"></i></div>
@@ -372,7 +372,7 @@ export function createManuscript(rollUpAsked) {
   };
   let renewed = null; // When new ones were begun after the first.
   let missedShelf = null; // Only a new opening retries a missed download.
-  const shelfScript = {}, shelfAddress = new URL("../bookshelf/bookshelf.js?v=112", import.meta.url).href;
+  const shelfScript = {}, shelfAddress = new URL("../bookshelf/bookshelf.js?v=113", import.meta.url).href;
   function loadShelf(again = false) {
     if (again && missedShelf && missedShelf === shelf) shelf = missedShelf = null;
     if (shelf) return shelf;
@@ -535,7 +535,7 @@ export function createManuscript(rollUpAsked) {
     const sent = TOUCH && (brought || sendForLedge());
     brought = false;
     const mine = (ledge = Promise.resolve(sent).then(lull)
-      .then(() => import("../ledge/ledge.js?v=112"))
+      .then(() => import("../ledge/ledge.js?v=113"))
       .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early, pencil, heat, download }))
       .then((made) => (standing = made))
       .catch((error) => {
@@ -837,7 +837,7 @@ export function createManuscript(rollUpAsked) {
       if (!TOUCH && navigator.connection?.saveData) return; // Keyboard focus would otherwise start both drawings.
       // Under a pointer the bookshelf is only fetched: making it here would hold up the click.
       if (!touching) { loadLedge(); loadShelf(); }
-      else if (!shelf && !$('link[rel="modulepreload"][href*="/bookshelf.js"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=112", import.meta.url).href }));
+      else if (!shelf && !$('link[rel="modulepreload"][href*="/bookshelf.js"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL("../bookshelf/bookshelf.js?v=113", import.meta.url).href }));
     },
     // The pointer has left again.
     away() {
