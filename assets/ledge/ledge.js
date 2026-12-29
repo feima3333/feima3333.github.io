@@ -50,7 +50,7 @@ export async function createLedge(place, given) {
   return { show: (unseen) => made?.show(unseen), hide: () => made?.hide(), get stands() { return !!made?.stands; }, get wash() { return made?.wash; } };
 }
 
-async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false, pencil, heat }, hold) {
+async function make(place, { cup, music, disc, button, rest, busy, again = () => {}, keep = () => false, pencil, heat, download }, hold) {
   const canvas = document.createElement("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   canvas.className = "ms-ledge__view";
   canvas.setAttribute("aria-hidden", "true");
@@ -108,10 +108,10 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     labels: paint("crate-labels.webp", true), cup: read("cup.glb"), pen: read("pen.glb"), gramophone: read(player()),
   };
   // What only the box of records wears. It is fetched where there is a box.
-  const own = { wood: later("crate-wood.webp", true), sleeves: later("crate-sleeves.webp", true), crateShade: later("crate-shadow.webp", true) };
-  let furnished = false, furnishing = null;
-  const furnish = () => (furnishing ||= Promise.all(Object.values(own).map((map) => map.fetch())));
-  const [made] = await Promise.race([dropped, Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), !PHONE.matches && furnish().then(() => { furnished = true; })])]);
+  const own = { wood: later("crate-wood.webp", true, download), sleeves: later("crate-sleeves.webp", true, download), crateShade: later("crate-shadow.webp", true, download) };
+  let furnished = false, wantsCrate = !PHONE.matches;
+  const furnish = () => Promise.all(Object.values(own).map((map) => map.fetch()));
+  const [made] = await Promise.race([dropped, Promise.all([Promise.all(Object.entries(files).map(async ([name, file]) => [name, await file])), wantsCrate && furnish().then(() => { furnished = true; }, () => {})])]);
   const got = { ...own, ...Object.fromEntries(made) };
 
   // The stone. Its length follows the page, and the drawing is cut to it, not stretched.
@@ -230,14 +230,14 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
   const nextFrame = () => new Promise(requestAnimationFrame);
   let fitted = null;
   async function fit() {
-    const mine = turn, needed = () => !lost && mine === turn;
+    const mine = turn, needed = () => !lost && mine === turn && wanted && wantsCrate;
     await furnish();
     if (!needed()) return;
     // The reader is looking already. Give the sleeves a frame per strip without waiting for a lull.
-    await Promise.all(Object.values(own).map((map) => hand(renderer, map, needed, nextFrame)));
-    if (!needed()) return;
+    const handed = await Promise.allSettled(Object.values(own).map((map) => hand(renderer, map, needed, nextFrame)));
+    if (!needed() || handed.some((one) => one.status === "rejected")) return;
     furnished = true;
-    if (shown && layout()) wake();
+    if (layout()) wake();
   }
 
   // ── Where things are ──
@@ -265,10 +265,14 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     carve(wide / scale);
     axes = [[cup, MIDDLE.cup], [music, MIDDLE.music]].map(([one, x]) => { const { left, width } = one.getBoundingClientRect(); return left - from.left + width * x - wide / 2; });
     axes.push(axes[1] - ASIDE.music * scale);
-    roomy = !PHONE.matches && (axes[2] - axes[0]) / scale - ASIDE.half - ASIDE.dish >= ASIDE.room;
-    if (roomy && !furnished) { // The window was a phone's until now.
-      roomy = false;
-      fitted ||= fit().catch(() => {});
+    const room = !PHONE.matches && (axes[2] - axes[0]) / scale - ASIDE.half - ASIDE.dish >= ASIDE.room;
+    const gained = room && !wantsCrate;
+    wantsCrate = room;
+    roomy = room && furnished;
+    if (gained && !furnished && !fitted) {
+      // Another chance comes when the box has room again, even if a file was lost.
+      const mine = (fitted = fit().catch(() => {}));
+      mine.then(() => { if (fitted === mine) fitted = null; });
     }
     // The pen lies to the right of the cup, on its sheet where there is room for that.
     const free = (axes[1] - axes[0]) / scale - ASIDE.dish - (roomy ? ASIDE.music + ASIDE.half : ASIDE.base);
@@ -536,7 +540,13 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
       if (map === already) continue;
       await rest();
       if (lost || mine !== turn) return false;
-      await hand(renderer, map, () => !lost && mine === turn, rest);
+      try {
+        await hand(renderer, map, () => !lost && mine === turn, rest);
+      } catch (error) {
+        if (!map.badFile || map.file || map.image) throw error;
+        if (lost || mine !== turn) return false;
+        furnished = false;
+      }
     }
     if (lost || mine !== turn) return false; // It may have left during the last one.
     away = false;
@@ -549,7 +559,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     turn++;
     coming = null;
     for (const map of maps()) map.dispose();
-    if (fitted && !furnished) {
+    if (!furnished) {
       for (const map of Object.values(own)) map.dispose();
       fitted = null;
     }
@@ -698,6 +708,7 @@ async function make(place, { cup, music, disc, button, rest, busy, again = () =>
     hide() {
       finish(true);
       shown = wanted = rolling = false;
+      wantsCrate = false;
       button.sight = plain;
       clearTimeout(leaving);
       if (!keep()) leaving = setTimeout(leave, 20000);

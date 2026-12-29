@@ -535,7 +535,7 @@ export function createManuscript(rollUpAsked) {
     brought = false;
     const mine = (ledge = Promise.resolve(sent).then(lull)
       .then(() => import("../ledge/ledge.js?v=107"))
-      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early, pencil, heat }))
+      .then((module) => module.createLedge(table, { cup: mug.cup, music: corner, disc: $(".ms-ledge__disc", table), button: gramophone, rest: lull, busy: reading, again: () => relay(mine), keep: () => early, pencil, heat, download }))
       .then((made) => (standing = made))
       .catch((error) => {
         console.info("The ledge stays a picture.", error);

@@ -24,7 +24,15 @@ const ASIDE = "createImageBitmap" in window && !/^((?!chrome|android).)*safari/i
 export async function hand(renderer, map, wanted, rest) {
   const { file } = map, bitmap = file && (await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" }).catch(() => null));
   if (file && !bitmap) {
-    map.image = await unpack(file);
+    let image;
+    try {
+      image = await unpack(file);
+    } catch (error) {
+      map.badFile?.(file);
+      throw error;
+    }
+    if (!wanted()) return;
+    map.image = image;
     map.file = null;
   }
   try {
@@ -64,8 +72,8 @@ export async function hand(renderer, map, wanted, rest) {
 async function unpack(source) {
   const image = new Image(), url = URL.createObjectURL(source);
   image.src = url;
-  await image.decode();
-  URL.revokeObjectURL(url);
+  try { await image.decode(); }
+  finally { URL.revokeObjectURL(url); }
   return image;
 }
 async function fill(map, source) {
@@ -79,9 +87,21 @@ async function fill(map, source) {
 // source: a file, or the name of one. A picture as a texture. Its first row is at v = 0, as in a .glb, unless it is turned over.
 export const paint = (source, turned) => fill(cover(turned), source);
 // One that is only fetched when map.fetch() is called.
-export function later(source, turned) {
-  const map = cover(turned);
-  map.fetch = () => fill(map, source);
+export function later(source, turned, download) {
+  const map = cover(turned), job = {};
+  const address = new URL(source, import.meta.url);
+  address.search = new URL(import.meta.url).search;
+  map.fetch = () => download(job, async (url) => {
+    const file = await fetched(url === address.href ? source : url);
+    if (!file.size || (file.type && file.type !== "application/octet-stream" && !file.type.startsWith("image/"))) throw new Error(`No picture for ${source}`);
+    return fill(map, file);
+  }, address.href);
+  // A picture held as a file is only decoded when it goes to the card.
+  map.badFile = (file) => {
+    if (map.file !== file) return;
+    map.file = job.work = null;
+    job.missed = (job.missed || 0) + 1;
+  };
   return map;
 }
 function cover(turned = false) {
