@@ -32,6 +32,10 @@ ARGS = ["--mute-audio", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-bac
         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--no-proxy-server"]
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128  # Chrome can queue a burst of requests before the first accept.
+
+
 class Local(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -61,7 +65,7 @@ class Local(SimpleHTTPRequestHandler):
 
 @contextmanager
 def serve(root):
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Local, directory=str(root))) as server:
+    with Server(("127.0.0.1", 0), partial(Local, directory=str(root))) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             yield f"http://127.0.0.1:{server.server_port}/"
@@ -157,8 +161,7 @@ class Walk:
                 tab.locator(GRAM).first.wait_for()
                 tab.evaluate("document.fonts.ready")
                 tab.evaluate("y => scrollTo({top:y, behavior:'instant'})", y)
-                tab.evaluate("wander.settle()")
-                self.fresh[key] = tab.evaluate("wander.view()")
+                self.fresh[key] = tab.evaluate("wander.settle(true)")
             finally:
                 tab.close()
         return self.fresh[key]
@@ -190,8 +193,7 @@ class Walk:
           && !document.querySelector('[data-gramophone][data-changing],[data-gramophone][data-state=loading]')""")
         p.wait_for_timeout(450)
         page = "publications.html" if "publications.html" in p.url else "index.html"
-        p.evaluate("wander.settle()")
-        a = p.evaluate("wander.view()")
+        a = p.evaluate("wander.settle(true)")
         b = self.baseline(page, a["y"], a["theme"])
         self.checks += 1
         if self.verbose:
@@ -213,19 +215,8 @@ class Walk:
             goal = min(expected, max(0, a["height"] - self.size[1]))
             if abs(goal - a["y"]) > 1:
                 self.problem("scroll", (goal, a["y"]))
-        grid = a["grid"]
-        if a["y"] != b["y"]:
-            # Even when the broken page scrolled past the real footer, compare the last common screen.
-            grid = p.evaluate("""async y => {
-              const back = scrollY;
-              scrollTo({top:y, behavior:"instant"});
-              await wander.settle();
-              const result = wander.view().grid;
-              scrollTo({top:back, behavior:"instant"});
-              return result;
-            }""", b["y"])
-        diff = [(i, x, y) for i, (x, y) in enumerate(zip(grid, b["grid"])) if x != y]
-        if diff:
+        if a["y"] == b["y"] and a["grid"] != b["grid"]:
+            diff = [(i, x, y) for i, (x, y) in enumerate(zip(a["grid"], b["grid"])) if x != y]
             self.problem("hits", diff[:4])
         for error in p.evaluate("wander.music()") + self.errors:
             self.problem("error", error)

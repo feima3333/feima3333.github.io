@@ -99,12 +99,22 @@
     };
   }
   // Wait out page load animations and allow scroll-linked reveals to catch up.
-  async function settle() {
+  async function settle(compare) {
     await document.fonts.ready;
     const head = $(".page-head");
     if (head) await Promise.allSettled(head.getAnimations({ subtree: true })
       .filter((a) => Number.isFinite(a.effect.getTiming().iterations)).map((a) => a.finished));
-    for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame);
+    // Fonts and reveals can move a hit boundary after the first painted frame.
+    const start = performance.now();
+    let last, since, result;
+    do {
+      await new Promise(requestAnimationFrame);
+      result = compare && view();
+      const layout = JSON.stringify(result || [document.documentElement.scrollHeight, scrollY]);
+      if (last !== layout) since = performance.now();
+      last = layout;
+    } while (performance.now() - since < 120 && performance.now() - start < 2000);
+    return result;
   }
   // Sample only during the long rest so measuring the drawings cannot slow a turn.
   async function quiet() {
@@ -280,5 +290,5 @@
     addEventListener("keydown", (e) => { if (e.isTrusted) report(e.code || e.key); }, true);
     addEventListener("touchcancel", () => report("touch-cancel"), true);
   }
-  window.wander = { view, music, settle, quiet, counts, moving, observe, sheet, life, zoom, get tapped() { return tapped; } };
+  window.wander = { music, settle, quiet, counts, moving, observe, sheet, life, zoom, get tapped() { return tapped; } };
 })();
