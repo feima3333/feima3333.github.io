@@ -188,7 +188,11 @@ window.yyRetry = function (job, load, address) {
   button.addEventListener("dragstart", (event) => event.preventDefault());
   // On another screen the canvases may need more pixels even if the window is just as wide.
   let ratio = window.devicePixelRatio;
-  window.addEventListener("resize", () => { ratio = window.devicePixelRatio; place(); });
+  window.addEventListener("resize", () => {
+    ratio = window.devicePixelRatio;
+    place();
+    if (shelf) placeCard(shelf);
+  });
   function watchScale() {
     window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener("change", function () {
       watchScale();
@@ -425,6 +429,19 @@ window.yyRetry = function (job, load, address) {
     follow();
   }
 
+  function placeCard(shelf) {
+    if (button.closest("#manuscript")) return;
+    const box = button.getBoundingClientRect();
+    const wide = document.documentElement.clientWidth;
+    const left = box.left + box.width / 2 > wide / 2;
+    shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
+    shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
+    // Where there is no room beside it, the card stands above it or below.
+    const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
+    const above = !beside && box.top >= shelf.offsetHeight + 16;
+    const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
+    shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
+  }
   // The card in its place.
   function card() {
     const shelf = list();
@@ -434,18 +451,7 @@ window.yyRetry = function (job, load, address) {
     shelf.setAttribute("role", "group");
     shelf.setAttribute("aria-label", "Records");
     button.after(shelf);
-    if (!button.closest("#manuscript")) {
-      const box = button.getBoundingClientRect();
-      const wide = document.documentElement.clientWidth;
-      const left = box.left + box.width / 2 > wide / 2;
-      shelf.style.left = left ? "auto" : Math.min(box.right + 8, wide - shelf.offsetWidth - 8) + "px";
-      shelf.style.right = left ? Math.min(wide - box.left + 8, wide - shelf.offsetWidth - 8) + "px" : "auto";
-      // Where there is no room beside it, the card stands above it or below.
-      const beside = (left ? box.left : wide - box.right) >= shelf.offsetWidth + 16;
-      const above = !beside && box.top >= shelf.offsetHeight + 16;
-      const low = window.innerHeight - (beside ? box.bottom : above ? box.top - 8 : box.bottom + 8 + shelf.offsetHeight);
-      shelf.style.bottom = Math.max(8, Math.min(low, window.innerHeight - shelf.offsetHeight - 8)) + "px";
-    }
+    placeCard(shelf);
     return shelf;
   }
   // The still picture has the same landing place, measured in the engraving's units.
