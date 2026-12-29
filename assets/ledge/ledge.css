@@ -26,6 +26,7 @@
 .ms-ledge__front {
   inset: auto 0 var(--below);
   height: 0;
+  pointer-events: none; /* The stone is still there as the pen comes into view. */
 }
 /* The stone itself: a picture of the 3D for every width, or its veins and its ends would jump when that takes its place. */
 .ms-ledge__front::before {
