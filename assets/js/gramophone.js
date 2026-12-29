@@ -604,7 +604,8 @@ window.yyRetry = function (job, load, address) {
   // not a tap. So every tap here gets three ready, and a record that was dragged to the front takes one of them.
   let spare = [];
   document.addEventListener("click", function (event) {
-    if ([button, shelf, ui && ui.player].some((part) => part && part.contains(event.target))) spare = [fresh(), fresh(), fresh()];
+    const still = !shelf && !open && event.target.matches?.(".ms-ledge__crate");
+    if (still || [button, shelf, ui && ui.player].some((part) => part && part.contains(event.target))) spare = [fresh(), fresh(), fresh()];
   }, true);
   function create() {
     begun = 0;
